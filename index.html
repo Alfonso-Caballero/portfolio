@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Portfolio · Desarrollador de Software</title>
+    <meta
+      name="description"
+      content="Portfolio profesional: desarrollo de software, DevOps y datos."
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <!-- Escena: blanco liso, edificio y suelo mojado -->
+    <div class="world" id="world">
+      <div class="layer tower-layer" id="tower-layer">
+        <svg class="ground" id="ground" aria-hidden="true"></svg>
+        <svg id="tower" viewBox="0 0 600 1500" role="group" aria-label="Edificio interactivo: las ventanas de color se pueden abrir"></svg>
+        <div class="labels" id="labels"></div>
+      </div>
+    </div>
+    <canvas class="rain" id="rain" aria-hidden="true"></canvas>
+    <div class="flash" id="flash" aria-hidden="true"></div>
+
+    <!-- Navegación -->
+    <header class="nav">
+      <button type="button" class="brand" id="brand" aria-label="Volver arriba">
+        <strong id="brand-name"></strong><span id="brand-role"></span>
+      </button>
+      <nav class="nav-items" id="nav-items" aria-label="Secciones"></nav>
+      <div class="nav-end">
+        <a class="nav-cv" id="cv-link" href="#" download>CV</a>
+        <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="nav-items">Menú</button>
+      </div>
+    </header>
+
+    <!-- Presentación -->
+    <section class="intro" id="intro">
+      <p class="kicker">Portfolio — <span id="location"></span></p>
+      <h1 id="name"></h1>
+      <p class="role" id="role"></p>
+      <p class="tagline" id="tagline"></p>
+      <p class="legend">
+        <span class="sq" style="--c: #00c8ff"></span><span class="sq" style="--c: #ff2e97"></span><span class="sq" style="--c: #a8ff00"></span>
+        Las ventanas de neón se abren. Haz clic para entrar.
+      </p>
+      <p class="cue">Desliza para bajar <span aria-hidden="true">↓</span></p>
+    </section>
+
+    <!-- Regla de plantas -->
+    <aside class="ruler" aria-label="Planta actual">
+      <p class="ruler-read"><span>Planta</span><strong id="floor">PH</strong></p>
+      <div class="ruler-track" id="ruler-track"><div class="ruler-cursor" id="ruler-cursor"></div></div>
+    </aside>
+
+    <p class="foot">© <span id="year"></span></p>
+
+    <div class="tip" id="tip" role="tooltip" hidden></div>
+
+    <!-- Sala: contenido de cada lugar del edificio -->
+    <div class="room" id="room" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="room-title" aria-hidden="true">
+      <div class="room-bar">
+        <button type="button" class="back" id="room-back">← Volver al edificio</button>
+        <p class="crumb" id="room-crumb"></p>
+      </div>
+      <div class="room-body" id="room-body"></div>
+    </div>
+
+    <div id="scroll-space" aria-hidden="true"></div>
+
+    <script src="js/data.js"></script>
+    <script src="js/building.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>

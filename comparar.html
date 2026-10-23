@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Comparar diseños</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #1a1a1a;
+        color: #eee;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        height: 44px;
+        padding: 0 16px;
+        font-size: 13px;
+        border-bottom: 1px solid #333;
+      }
+      header a {
+        color: #9cf;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px;
+        height: calc(100% - 44px);
+        background: #333;
+      }
+      .pane {
+        position: relative;
+        overflow: hidden;
+        background: #000;
+      }
+      select {
+        font: inherit;
+        color: #eee;
+        background: #2a2a2a;
+        border: 1px solid #444;
+        border-radius: 4px;
+        padding: 3px 6px;
+      }
+      .pane p {
+        position: absolute;
+        z-index: 2;
+        left: 8px;
+        bottom: 8px;
+        margin: 0;
+        padding: 4px 8px;
+        font-size: 12px;
+        background: rgba(0, 0, 0, 0.7);
+        border-radius: 4px;
+        pointer-events: none;
+      }
+      /* Cada diseño se renderiza a tamaño de escritorio y se escala para caber */
+      iframe {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1440px;
+        border: 0;
+        transform-origin: 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span>Izquierda <select data-pane="0"></select> · Derecha <select data-pane="1"></select></span>
+      <span>Cada panel es la web real a 1440 px de ancho, escalada · <a id="full" href="#" target="_blank">abrir el derecho a pantalla completa</a></span>
+    </header>
+    <div class="split">
+      <div class="pane"><iframe title="Diseño izquierdo"></iframe><p></p></div>
+      <div class="pane"><iframe title="Diseño derecho"></iframe><p></p></div>
+    </div>
+    <script>
+      const DESIGNS = [
+        ["index.html", "Minimal · torre negra (principal)"],
+        ["index.html?tema=blanco", "Minimal · torre blanca"],
+        ["index.html?tema=negro-blanco", "Minimal · torre negra, ventanas blancas"],
+        ["designs/neon/index.html", "Neón"],
+      ];
+      const panes = [...document.querySelectorAll(".pane")];
+      const choose = (i, src) => {
+        const pane = panes[i];
+        pane.querySelector("iframe").src = src;
+        pane.querySelector("p").textContent = DESIGNS.find(([s]) => s === src)[1];
+        document.querySelector(`select[data-pane="${i}"]`).value = src;
+        if (i === 1) document.getElementById("full").href = src;
+      };
+      document.querySelectorAll("select").forEach((sel) => {
+        sel.innerHTML = DESIGNS.map(([s, l]) => `<option value="${s}">${l}</option>`).join("");
+        sel.addEventListener("change", () => choose(+sel.dataset.pane, sel.value));
+      });
+      choose(0, DESIGNS[0][0]);
+      choose(1, DESIGNS[1][0]);
+
+      const fit = () => {
+        document.querySelectorAll(".pane").forEach((pane) => {
+          const frame = pane.querySelector("iframe");
+          const k = pane.clientWidth / 1440;
+          frame.style.height = `${pane.clientHeight / k}px`;
+          frame.style.transform = `scale(${k})`;
+        });
+      };
+      addEventListener("resize", fit);
+      fit();
+    </script>
+  </body>
+</html>

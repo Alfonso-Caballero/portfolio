@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Portfolio · Desarrollador de Software</title>
+    <meta
+      name="description"
+      content="Portfolio profesional: desarrollo de software, DevOps y datos."
+    />
+    <meta name="theme-color" content="#04050a" />
+    <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <!-- Escena: cielo, ciudad y rascacielos -->
+    <div class="world" id="world">
+      <svg class="layer" id="sky-stars" aria-hidden="true"></svg>
+      <svg class="layer" id="sky-far" aria-hidden="true"></svg>
+      <div class="drones" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <svg class="layer" id="sky-mid" aria-hidden="true"></svg>
+      <div class="layer tower-layer" id="tower-layer">
+        <div class="street" id="street" aria-hidden="true"></div>
+        <svg id="tower" viewBox="0 0 600 1670" role="group" aria-label="Rascacielos interactivo: las plantas iluminadas en cian son secciones y las ventanas magenta son proyectos"></svg>
+        <div class="labels" id="labels"></div>
+      </div>
+    </div>
+    <canvas class="rain" id="rain" aria-hidden="true"></canvas>
+    <div class="flash" id="flash" aria-hidden="true"></div>
+
+    <!-- Presentación -->
+    <section class="intro" id="intro">
+      <p class="eyebrow">Portfolio · <span id="location"></span></p>
+      <h1 id="name"></h1>
+      <p class="role" id="role"></p>
+      <p class="tagline" id="tagline"></p>
+      <ul class="legend">
+        <li><i class="sw sw-cyan"></i>Plantas iluminadas: secciones</li>
+        <li><i class="sw sw-magenta"></i>Ventanas magenta: proyectos</li>
+      </ul>
+      <p class="cue"><span></span>Desliza para bajar · Haz clic en una luz para entrar</p>
+    </section>
+
+    <!-- Navegación -->
+    <header class="hud-nav" id="nav">
+      <button type="button" class="brand" id="brand" aria-label="Volver arriba"><span id="brand-initials">TN</span></button>
+      <nav class="nav-items" id="nav-items" aria-label="Secciones"></nav>
+      <a class="nav-cv" id="cv-link" href="#" download>CV</a>
+      <button type="button" class="menu-btn" id="menu-btn" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav-items">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
+      </button>
+    </header>
+
+    <!-- Altímetro -->
+    <aside class="altimeter" id="altimeter" aria-label="Altímetro">
+      <div class="alt-read"><span>Planta</span><strong id="alt-floor">PH</strong></div>
+      <div class="alt-track" id="alt-track"><div class="alt-cursor" id="alt-cursor"></div></div>
+    </aside>
+    <div class="floor-pill" id="floor-pill" aria-hidden="true">Planta PH</div>
+
+    <p class="hud-foot">© <span id="year"></span> <span id="foot-name"></span></p>
+
+    <div class="tip" id="tip" role="tooltip" hidden></div>
+
+    <!-- Sala: contenido de cada lugar del edificio -->
+    <div class="room" id="room" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="room-title" aria-hidden="true">
+      <div class="room-bar">
+        <button type="button" class="back" id="room-back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Volver al edificio
+        </button>
+        <p class="crumb" id="room-crumb"></p>
+      </div>
+      <div class="room-body" id="room-body"></div>
+    </div>
+
+    <div id="scroll-space" aria-hidden="true"></div>
+
+    <script src="../../js/data.js"></script>
+    <script src="building.js"></script>
+    <script src="main.js"></script>
+  </body>
+</html>
