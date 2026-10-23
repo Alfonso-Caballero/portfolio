@@ -7,8 +7,14 @@
   --line: rgba(18, 18, 18, 0.12);
   --accent: #2747ff;
 
-  --font: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font: "Geist", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "Geist Mono", ui-monospace, Menlo, Consolas, monospace;
+  /* Titulares grandes (nombre, salas, correo): serif editorial */
+  --display: "Instrument Serif", Georgia, serif;
+  --display-weight: 400;
+  --display-tracking: -0.02em;
+  --display-leading: 0.95;
+  --display-size: 1.22; /* es estrecha: algo más grande para que ocupe lo mismo */
   --ease: cubic-bezier(0.7, 0, 0.25, 1);
   color-scheme: light;
 }
@@ -332,7 +338,8 @@ polygon.lit {
   fill-opacity: 0.12;
 }
 /* Entrada: los neones arrancan apagados y se encienden parpadeando (sin transición) */
-.powering .lit {
+.powering .lit,
+.igniting .lit {
   transition: none;
 }
 .unlit .lit,
@@ -342,6 +349,7 @@ polygon.lit {
   animation: none;
 }
 .unlit .halo,
+.halo:has(+ .lit.unlit), /* halo de una ventana lateral suelta */
 .unlit .spill {
   display: none;
 }
@@ -433,9 +441,40 @@ polygon.lit {
 }
 .zl.left::before {
   left: calc(100% + 8px);
+  transform-origin: right;
 }
 .zl.right::before {
   right: calc(100% + 8px);
+  transform-origin: left;
+}
+/* La etiqueta se dibuja cuando se enciende su planta: el cuadro junto al edificio,
+   la línea creciendo hacia fuera y por último el texto */
+.zl::before {
+  transition: transform 0.45s var(--ease) 0.15s;
+}
+.zl::after {
+  transition: transform 0.25s var(--ease);
+}
+.zl > span {
+  transition: opacity 0.4s 0.45s, translate 0.5s var(--ease) 0.45s;
+}
+.zl.dormant::before {
+  transform: scaleX(0);
+  transition: none;
+}
+.zl.dormant::after {
+  transform: scale(0);
+  transition: none;
+}
+.zl.dormant > span {
+  opacity: 0;
+  transition: none;
+}
+.zl.left.dormant > span {
+  translate: 10px 0;
+}
+.zl.right.dormant > span {
+  translate: -10px 0;
 }
 .zl::after {
   content: "";
@@ -520,10 +559,11 @@ polygon.lit {
 }
 .intro h1 {
   margin-top: 20px;
-  font-size: clamp(3.2rem, 7vw, 6.2rem);
-  font-weight: 300;
-  line-height: 0.92;
-  letter-spacing: -0.055em;
+  font-size: calc(clamp(3.2rem, 7vw, 6.2rem) * var(--display-size));
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  line-height: var(--display-leading);
+  letter-spacing: var(--display-tracking);
 }
 .role {
   margin-top: 20px;
@@ -886,10 +926,11 @@ html.room-open .intro {
 
 .r-title {
   max-width: 14ch;
-  font-size: clamp(3rem, 9vw, 7.5rem);
-  font-weight: 300;
-  line-height: 0.92;
-  letter-spacing: -0.055em;
+  font-size: calc(clamp(3rem, 9vw, 7.5rem) * var(--display-size));
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  line-height: var(--display-leading);
+  letter-spacing: var(--display-tracking);
 }
 /* El "punto" del título es un cuadrado del color de la ventana */
 .r-title::after {
@@ -1211,8 +1252,9 @@ html.room-open .intro {
   margin-top: 56px;
   padding-bottom: 8px;
   font-size: clamp(1.6rem, 4.6vw, 3.4rem);
-  font-weight: 300;
-  letter-spacing: -0.035em;
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  letter-spacing: calc(var(--display-tracking) * 0.65);
   border-bottom: 3px solid var(--accent);
   overflow-wrap: anywhere;
 }

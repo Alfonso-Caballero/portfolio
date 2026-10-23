@@ -522,6 +522,7 @@ const Building = (() => {
     for (const z of list) {
       const zg = el("g", { class: "hotspot zone", tabindex: 0, role: "button", "aria-label": z.label }, layer);
       let box;
+      let side = []; // ventanas de la cara lateral (no cuelgan del grupo de la zona)
       let focus;
 
       if (z.type === "crown") {
@@ -553,6 +554,7 @@ const Building = (() => {
           neonPane(recessed(zg, w.x, w.y, w.w, row.h, z.color, WIN_DEPTH, T.frame, WIN_OPTS).pane, z.color);
         });
         row.side.forEach((s) => neonPane(s, z.color));
+        side = row.side;
         const t = row.tier;
         const [fx] = P(t.x0, 0, t.z0);
         el("rect", { x: fx, y: row.y - 6, width: t.x1 - t.x0, height: FH + 2, class: "hit" }, zg);
@@ -576,7 +578,7 @@ const Building = (() => {
           handlers.open(target, e, zg);
         }
       });
-      out[z.id] = { g: zg, box, focus, hot };
+      out[z.id] = { g: zg, box, focus, hot, side };
     }
     return out;
   }

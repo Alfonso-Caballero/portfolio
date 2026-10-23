@@ -708,28 +708,98 @@
   layout(true);
   startRain();
 
-  // ── Entrada: el código de la rasgadura se "ejecuta" línea a línea y va encendiendo la torre ──
-  // Parpadeo de tubo de neón al arrancar
-  async function flicker(el, skipped) {
+  // ── Neones que se encienden: en la entrada y al aparecer en pantalla al bajar ──
+  const crownSection = SECTIONS.find((s) => s.type === "crown");
+  const crown = B.zones[crownSection?.id]?.g;
+  const tubes = [...Object.values(B.zones).map((z) => z.g).filter((g) => g !== crown), ...B.projects.map((it) => it.g)];
+  const labelOf = new Map(SECTIONS.filter((s) => B.zones[s.id]).map((s) => [B.zones[s.id].g, labelFor[s.id]]));
+  const sideOf = new Map(Object.values(B.zones).map((z) => [z.g, z.side || []]));
+  const inView = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.bottom > 0 && r.top < innerHeight;
+  };
+  // Enciende o apaga una luz junto con sus ventanas de la cara lateral
+  const setLit = (g, on) => {
+    for (const el of [g, ...(sideOf.get(g) || [])]) el.classList.toggle("unlit", !on);
+  };
+  // Apaga una luz (y oculta la etiqueta de su sección) hasta que le toque encenderse
+  const sleep = (g) => {
+    setLit(g, false);
+    labelOf.get(g)?.classList.add("dormant");
+  };
+  const wake = (g) => {
+    setLit(g, true);
+    labelOf.get(g)?.classList.remove("dormant");
+  };
+
+  // Parpadeo de tubo de neón al arrancar; la etiqueta se dibuja a la vez.
+  // Mientras haya alguno parpadeando, las luces cambian sin transición
+  let igniting = 0;
+  async function flicker(el, skipped = () => false) {
+    labelOf.get(el)?.classList.remove("dormant");
+    tower.classList.toggle("igniting", ++igniting > 0);
     for (const ms of [50, 80, 40, 170, 70, 60]) {
       if (skipped()) break;
-      el.classList.toggle("unlit");
+      setLit(el, el.classList.contains("unlit"));
       await wait(ms * (0.6 + Math.random() * 0.8));
     }
-    el.classList.remove("unlit");
+    setLit(el, true);
+    tower.classList.toggle("igniting", --igniting > 0);
   }
 
+  // Lo que está por debajo de la vista arranca apagado y se enciende al entrar en pantalla,
+  // en orden y un poco escalonado si aparecen varias luces a la vez
+  function igniteOnScroll() {
+    let asleep = tubes.filter((g) => g.getBoundingClientRect().top >= innerHeight);
+    asleep.forEach(sleep);
+    let queue = Promise.resolve();
+    const check = () => {
+      const due = [];
+      asleep = asleep.filter((g) => {
+        const r = g.getBoundingClientRect();
+        if (r.top > innerHeight * 0.88) return true;
+        due.push([g, r]);
+        return false;
+      });
+      due.sort((a, b) => a[1].top - b[1].top);
+      for (const [g, r] of due) {
+        // Si un salto de scroll la ha dejado atrás sin llegar a verse, se enciende sin más
+        if (r.bottom < 0) {
+          wake(g);
+          continue;
+        }
+        queue = queue.then(() => {
+          flicker(g);
+          return wait(140);
+        });
+      }
+      if (!asleep.length) removeEventListener("scroll", onScroll);
+    };
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        check();
+      });
+    };
+    addEventListener("scroll", onScroll, { passive: true });
+  }
+
+  // Entrada: lo que se ve al cargar se enciende de abajo arriba y al final la corona en cascada.
+  // Si hay rasgadura, su código se "ejecuta" línea a línea al ritmo de las luces
   async function powerOn() {
     let done = false;
     const skipped = () => done;
-    const crownSection = SECTIONS.find((s) => s.type === "crown");
-    const crown = B.zones[crownSection?.id]?.g;
-    const tubes = [...Object.values(B.zones).map((z) => z.g).filter((g) => g !== crown), ...B.projects.map((it) => it.g)];
+    const visible = tubes.filter(inView).sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top);
     const crownLights = crown ? [...crown.querySelectorAll(".lit")] : [];
     const finish = () => {
       if (done) return;
       done = true;
-      for (const el of [...tubes, ...crownLights, crown]) el?.classList.remove("unlit");
+      for (const el of [...crownLights, crown]) el?.classList.remove("unlit");
+      visible.forEach(wake);
+      labelOf.get(crown)?.classList.remove("dormant");
       tower.classList.remove("powering");
       ripCode.classList.remove("off");
       ripText.querySelector(".exec")?.classList.remove("exec");
@@ -738,15 +808,11 @@
     const onScroll = () => scrollY > 40 && finish();
     addEventListener("scroll", onScroll, { passive: true });
 
-    // Todo apagado salvo lo que queda fuera de la vista, que ya se ve encendido al bajar
     tower.classList.add("powering");
     ripCode.classList.add("off");
-    const inView = (el) => {
-      const r = el.getBoundingClientRect();
-      return r.bottom > 0 && r.top < innerHeight;
-    };
-    const visible = tubes.filter(inView).sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top);
-    for (const el of [...visible, ...crownLights]) el.classList.add("unlit");
+    visible.forEach(sleep);
+    for (const el of crownLights) el.classList.add("unlit");
+    labelOf.get(crown)?.classList.add("dormant");
 
     // Líneas de código que se ven por la rasgadura, repartidas entre las luces que encienden
     const ripBox = ripEl.getBoundingClientRect();
@@ -781,6 +847,7 @@
     await wait(150);
     // La corona, en cascada desde abajo
     const lights = crownLights.map((el) => [el, el.getBoundingClientRect()]).sort((a, b) => b[1].top - a[1].top || a[1].left - b[1].left);
+    labelOf.get(crown)?.classList.remove("dormant");
     for (const [el] of lights) {
       if (done) return;
       el.classList.remove("unlit");
@@ -809,5 +876,8 @@
     introSeen = sessionStorage.getItem("intro") === "1" && !new URLSearchParams(location.search).has("intro"); // ?intro la fuerza
     sessionStorage.setItem("intro", "1");
   } catch {}
-  if (!initial && !introSeen && !reduceMotion && scrollY < 40) powerOn();
+  if (!initial && !reduceMotion) {
+    igniteOnScroll();
+    if (!introSeen && scrollY < 40) powerOn();
+  }
 })();
