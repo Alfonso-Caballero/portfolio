@@ -14,7 +14,7 @@
   const slug = (s) =>
     s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-  // Paleta: el color solo aparece donde se puede hacer clic
+  // Paleta neón: el color solo aparece donde se puede hacer clic
   const C = { cyan: "#00c8ff", pink: "#ff2e97", lime: "#a8ff00", orange: "#ff6a00", violet: "#7b2dff" };
   const AREA = {
     dev: { label: "Desarrollo", color: C.cyan },
@@ -76,7 +76,7 @@
 
   const B = Building.build(
     tower,
-    { name: P.name, initials: P.initials, theme: THEME, projects: P.projects, zones: SECTIONS, colorOf: (p) => areaOf(p.area).color },
+    { name: P.name, theme: THEME, projects: P.projects, zones: SECTIONS, colorOf: (p) => areaOf(p.area).color },
     {
       hover(target, e, on) {
         if (target.kind === "zone") {

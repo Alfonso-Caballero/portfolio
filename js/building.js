@@ -8,8 +8,10 @@ const Building = (() => {
   const BELOW = 240; // suelo visible delante del edificio
   const HORIZON = GROUND - 70;
   const FH = 30; // altura de planta: plantas altas, con muro entre ventanas
-  const WIN_H = 16; // alto de ventana
-  const WIN_MARGIN = 5; // muro a cada lado de la ventana dentro del vano
+  const WIN_H = 18; // alto de ventana
+  const WIN_MARGIN = 9; // muro a cada lado de la ventana dentro del vano (ventanas estrechas)
+  const WIN_DEPTH = 4.5; // profundidad del hueco de las ventanas
+  const WIN_OPTS = { sill: true, lintel: true };
   const PARAPET = 8;
   const CORNICE = 4;
   const PIER = 6; // pilastras que sobresalen de la fachada
@@ -33,6 +35,9 @@ const Building = (() => {
       bay: "#f3f3f0",
       baySide: "#c2c2bc",
       jamb: "#d9d9d4",
+      jambSide: "#e8e8e3",
+      jambBottom: "#bdbdb7",
+      sill: { top: "#ffffff", front: "#e2e2dc", side: "#c4c4be" },
       frame: INK,
       lobby: "#24282d",
       band: "#f4f4f0",
@@ -54,6 +59,9 @@ const Building = (() => {
       bay: "#070708",
       baySide: "#020202",
       jamb: "#26262a",
+      jambSide: "#2e2e33",
+      jambBottom: "#0e0e10",
+      sill: { top: "#3c3c42", front: "#1a1a1d", side: "#0a0a0b" },
       frame: "#34343a",
       lobby: "#1c1e21",
       band: "#0b0b0c",
@@ -70,6 +78,7 @@ const Building = (() => {
     glassSide: ["#cfd3d7", "#dde0e3", "#c8ccd0"],
   };
   let T = THEMES.light;
+  let DEFS = null; // <defs> del edificio actual (para crear degradados bajo demanda)
 
   const PODIUM = { x0: 120, x1: 480, z0: 0, z1: 120, yBot: GROUND, yTop: GROUND - 100 };
   // Cuerpos del rascacielos, de abajo arriba (retranqueos)
@@ -130,7 +139,7 @@ const Building = (() => {
   }
 
   function defs(svg) {
-    const d = el("defs", {}, svg);
+    const d = (DEFS = el("defs", {}, svg));
     const user = { gradientUnits: "userSpaceOnUse" };
     // Reflejos del cielo continuos por toda la fachada
     const spread = (colors) => colors.map((c, i) => [i / (colors.length - 1), c]);
@@ -140,17 +149,39 @@ const Building = (() => {
     gradient(d, "gWallSide", spread(T.wallSideGrad), { ...user, x1: 0, y1: 0, x2: 0, y2: 1500 });
     gradient(d, "gArch", spread(T.archGrad), { x1: 0, y1: 0, x2: 1, y2: 0 });
     gradient(d, "gShade", [[0, "#000", 0.12], [1, "#000", 0]], { x1: 0, y1: 0, x2: 0, y2: 1 });
+    gradient(d, "gLintel", [[0, "#000", 0.65], [1, "#000", 0]], { x1: 0, y1: 0, x2: 0, y2: 1 });
     const soft = el("filter", { id: "mSoft", x: "-50%", y: "-50%", width: "200%", height: "200%" }, d);
     el("feGaussianBlur", { stdDeviation: 9 }, soft);
-    // Resplandor de neón para las ventanas de color
+    // Brillo de neón ceñido a la ventana (el halo amplio lo pone haloFor, en degradado)
     const neon = el("filter", { id: "mNeon", x: "-150%", y: "-150%", width: "400%", height: "400%" }, d);
-    el("feGaussianBlur", { in: "SourceGraphic", stdDeviation: 5, result: "wide" }, neon);
-    el("feGaussianBlur", { in: "SourceGraphic", stdDeviation: 1.5, result: "tight" }, neon);
+    el("feGaussianBlur", { in: "SourceGraphic", stdDeviation: 2, result: "b" }, neon);
+    el("feGaussianBlur", { in: "SourceGraphic", stdDeviation: 6, result: "mid" }, neon);
     const m = el("feMerge", {}, neon);
-    el("feMergeNode", { in: "wide" }, m);
-    el("feMergeNode", { in: "wide" }, m);
-    el("feMergeNode", { in: "tight" }, m);
+    el("feMergeNode", { in: "mid" }, m);
+    el("feMergeNode", { in: "b" }, m);
+    el("feMergeNode", { in: "b" }, m);
+    el("feMergeNode", { in: "b" }, m);
     el("feMergeNode", { in: "SourceGraphic" }, m);
+  }
+
+  // Degradado radial de halo para un color (se crea la primera vez que se pide)
+  function haloFor(color) {
+    const id = `gHalo-${color.replace(/[^a-z0-9]/gi, "")}`;
+    if (!DEFS.querySelector(`#${id}`)) {
+      const g = el("radialGradient", { id }, DEFS);
+      [[0, 0.9], [0.45, 0.38], [1, 0]].forEach(([offset, a]) => el("stop", { offset, "stop-color": color, "stop-opacity": a }, g));
+    }
+    return `url(#${id})`;
+  }
+
+  // Luz que cae de la ventana sobre el alféizar y el muro: elipse que se apaga hacia abajo
+  function spillFor(color) {
+    const id = `gSpill-${color.replace(/[^a-z0-9]/gi, "")}`;
+    if (!DEFS.querySelector(`#${id}`)) {
+      const g = el("radialGradient", { id, cx: 0.5, cy: 0, r: 0.75 }, DEFS);
+      [[0, 0.55], [0.5, 0.18], [1, 0]].forEach(([offset, a]) => el("stop", { offset, "stop-color": color, "stop-opacity": a }, g));
+    }
+    return `url(#${id})`;
   }
 
   // Caja con las tres caras visibles y aristas marcadas
@@ -232,22 +263,76 @@ const Building = (() => {
   }
 
   // Hueco hundido: se ven el derrame izquierdo e inferior y el vidrio al fondo
-  function recessed(parent, x, y, w, h, glass, depth = 3, frame = T.frame) {
+  // Hueco hundido en el muro. Se ven el derrame lateral (más claro) e inferior (más oscuro)
+  // y el vidrio al fondo. Opciones: lintel (sombra del muro sobre el cristal) y sill (alféizar)
+  function recessed(parent, x, y, w, h, glass, depth = 3, frame = T.frame, opts = {}) {
     const rx = depth * OB.x;
-    const ry = depth * OB.y;
+    const rb = Math.max(-depth * OB.y, depth * 0.35); // alto del derrame inferior
     const g = el("g", {}, parent);
-    el("rect", { x, y, width: w, height: h, fill: T.jamb }, g);
-    const pane = el("rect", { x: x + rx, y, width: w - rx, height: h + ry, fill: glass }, g);
-    // Parteluz en las ventanas anchas
-    if (w > 14 && h < 30) el("path", { d: `M${(x + rx + (w - rx) / 2).toFixed(1)},${y} v${(h + ry).toFixed(1)}`, stroke: "#4a5058", "stroke-width": 0.6 }, g);
+    el("rect", { x, y, width: w, height: h, fill: T.jambBottom || T.jamb, class: "rev-bottom" }, g);
+    el("rect", { x, y, width: rx, height: h, fill: T.jambSide || T.jamb, class: "rev-side" }, g);
+    const pane = el("rect", { x: x + rx, y, width: w - rx, height: h - rb, fill: glass }, g);
+    const pw = w - rx;
+    const ph = h - rb;
+    if (glass === GLASS) {
+      // Reflejo diagonal muy sutil en el vidrio apagado
+      const px = x + rx;
+      el("polygon", { points: pts([px + pw * 0.5, y], [px + pw * 0.78, y], [px + pw * 0.3, y + ph], [px + pw * 0.04, y + ph]), fill: "#ffffff", opacity: 0.06, class: "sheen" }, g);
+    }
+    if (opts.lintel) el("rect", { x: x + rx, y, width: pw, height: ph * 0.42, fill: "url(#gLintel)", class: "lintel" }, g);
     el("rect", { x, y, width: w, height: h, fill: "none", stroke: frame, "stroke-width": 0.8 }, g);
-    return { g, pane, rx, ry };
+    if (opts.sill) {
+      // Alféizar que sobresale bajo la ventana: cara superior, frontal y lateral
+      const sx = x - 1.5;
+      const sw = w + 3;
+      const dx = -2.2 * OB.x;
+      const dy = -2.2 * OB.y;
+      const sy = y + h;
+      el("polygon", { points: pts([sx, sy], [sx + sw, sy], [sx + sw + dx, sy + dy], [sx + dx, sy + dy]), fill: T.sill.top, class: "sill" }, g);
+      el("polygon", { points: pts([sx + sw, sy], [sx + sw + dx, sy + dy], [sx + sw + dx, sy + dy + 1.7], [sx + sw, sy + 1.7]), fill: T.sill.side }, g);
+      el("rect", { x: sx + dx, y: sy + dy, width: sw, height: 1.7, fill: T.sill.front, stroke: T.line, "stroke-width": 0.35 }, g);
+    }
+    return { g, pane, rx, ry: -rb };
   }
 
-  function neonPane(pane, color) {
+  // Ventana encendida: color sólido con brillo ceñido y un halo circular que late.
+  // Si es un hueco con derrames, además la luz tiñe sus paredes y cae sobre el alféizar y el muro
+  function neonPane(pane, color, { halo = true } = {}) {
     pane.setAttribute("fill", color);
     pane.setAttribute("filter", "url(#mNeon)");
     pane.classList.add("lit");
+    if (pane.tagName !== "rect" || !pane.parentNode) return;
+    const g = pane.parentNode;
+    const x = +pane.getAttribute("x");
+    const y = +pane.getAttribute("y");
+    const w = +pane.getAttribute("width");
+    const h = +pane.getAttribute("height");
+
+    const side = g.querySelector(".rev-side");
+    const bottom = g.querySelector(".rev-bottom");
+    if (side && bottom) {
+      side.setAttribute("fill", color);
+      side.setAttribute("fill-opacity", 0.7);
+      bottom.setAttribute("fill", color);
+      bottom.setAttribute("fill-opacity", 0.4);
+      side.classList.add("rev-lit");
+      bottom.classList.add("rev-lit");
+      g.querySelector(".lintel")?.setAttribute("opacity", 0.5);
+      const bx = +bottom.getAttribute("x");
+      const bw = +bottom.getAttribute("width");
+      const by = +bottom.getAttribute("y") + +bottom.getAttribute("height");
+      g.prepend(el("rect", { x: bx - 5, y: by, width: bw + 10, height: 18, fill: spillFor(color), class: "spill" }));
+    }
+
+    if (!halo) return;
+    pane.before(el("circle", {
+      cx: (x + w / 2).toFixed(1),
+      cy: (y + h / 2).toFixed(1),
+      r: (Math.max(w, h) * 1.3).toFixed(1),
+      fill: haloFor(color),
+      class: "halo",
+      style: `animation-delay:${(-Math.random() * 2.6).toFixed(2)}s`,
+    }));
   }
 
   // Reparto de vanos y pilastras en un ancho dado
@@ -284,7 +369,7 @@ const Building = (() => {
       const row = { floor, tier: t, y, h: WIN_H, front: [], side: [] };
       for (let b = 0; b < n; b++) {
         const x = fx + PIER + b * (bw + PIER) + WIN_MARGIN;
-        const win = recessed(front, x, y, ww, WIN_H, GLASS);
+        const win = recessed(front, x, y, ww, WIN_H, GLASS, WIN_DEPTH, T.frame, WIN_OPTS);
         row.front.push({ ...win, floor, x, y, w: ww, cx: x + ww / 2, cy: y + WIN_H / 2 });
       }
       for (let b = 0; b < side.n; b++) {
@@ -350,7 +435,7 @@ const Building = (() => {
       const d = c.z1 - c.z0;
       panes.push(el("rect", { x: d / 2 - 3, y: c.yTop + 7, width: 6, height: c.h - 14, stroke: T.line, "stroke-width": 0.6 }, side));
     }
-    panes.forEach((p) => neonPane(p, color));
+    panes.forEach((p) => neonPane(p, color, { halo: false }));
     spire(zg, SPIRE.base);
     const top = CROWN[0];
     const [fx, fy] = P(top.x0, top.yTop, top.z0);
@@ -363,14 +448,10 @@ const Building = (() => {
   }
 
   // Corona de arcos escalonados tipo Chrysler, extruida, con ventanas triangulares de neón
-  // y las iniciales en la base (torre negra)
-  function crownArches(zg, color, initials) {
+  function crownArches(zg, color) {
     const base = { x0: 250, x1: 350, z0: 40, z1: 80, yBot: LAST.yTop - CORNICE, yTop: LAST.yTop - CORNICE - 34 };
     box(zg, base);
     const [bx, by] = P(base.x0, base.yTop, base.z0);
-    const label = el("text", { x: bx + 50, y: by + 24, "text-anchor": "middle", class: "initials", fill: color, filter: "url(#mNeon)" }, zg);
-    label.textContent = initials;
-    label.classList.add("lit");
 
     const CX = 300;
     const N = 5;
@@ -435,7 +516,7 @@ const Building = (() => {
   }
 
   // Zonas clicables: corona, plantas enteras encendidas y puerta
-  function zones(g, list, rows, doorInfo, handlers, initials) {
+  function zones(g, list, rows, doorInfo, handlers) {
     const out = {};
     const layer = el("g", { class: "zones" }, g);
     for (const z of list) {
@@ -445,7 +526,7 @@ const Building = (() => {
 
       if (z.type === "crown") {
         const ring = el("rect", { class: "ring" }, zg);
-        const c = T.crown === "arches" ? crownArches(zg, z.color, initials) : crownSteps(zg, z.color);
+        const c = T.crown === "arches" ? crownArches(zg, z.color) : crownSteps(zg, z.color);
         for (const k in c.ring) ring.setAttribute(k, c.ring[k]);
         el("rect", { ...c.hit, class: "hit" }, zg);
         box = c.box;
@@ -454,7 +535,7 @@ const Building = (() => {
         const { fx, n, bw } = doorInfo;
         const x = fx + PIER + Math.floor(n / 2) * (bw + PIER);
         el("rect", { x: x - 4, y: GROUND - 44, width: bw + 8, height: 44, class: "ring" }, zg);
-        neonPane(recessed(zg, x, GROUND - 40, bw, 40, z.color, 5).pane, z.color);
+        neonPane(recessed(zg, x, GROUND - 40, bw, 40, z.color, 5, T.frame, { lintel: true }).pane, z.color);
         el("rect", { x: x - 16, y: GROUND - 50, width: bw + 32, height: 50, class: "hit" }, zg);
         box = { x0: fx, x1: fx + PODIUM.x1 - PODIUM.x0, y0: GROUND - 40, y1: GROUND };
         focus = { x: x + bw / 2, y: GROUND - 20 };
@@ -467,10 +548,10 @@ const Building = (() => {
         }
         row.zone = z.id;
         el("rect", { x: row.x0 - 5, y: row.y - 4, width: row.x1 - row.x0 + 10, height: row.h + 8, class: "ring" }, zg);
-        for (const w of row.front) {
+        row.front.forEach((w) => {
           w.g.style.visibility = "hidden";
-          neonPane(recessed(zg, w.x, w.y, w.w, row.h, z.color).pane, z.color);
-        }
+          neonPane(recessed(zg, w.x, w.y, w.w, row.h, z.color, WIN_DEPTH, T.frame, WIN_OPTS).pane, z.color);
+        });
         row.side.forEach((s) => neonPane(s, z.color));
         const t = row.tier;
         const [fx] = P(t.x0, 0, t.z0);
@@ -520,7 +601,7 @@ const Building = (() => {
       const color = colorOf(p);
       const pg = el("g", { class: "hotspot pw", tabindex: 0, role: "button", "aria-label": `Planta ${floor}: ${p.title}` }, layer);
       el("rect", { x: w.x - 4, y: w.y - 4, width: w.w + 8, height: row.h + 8, class: "ring" }, pg);
-      neonPane(recessed(pg, w.x, w.y, w.w, row.h, color).pane, color);
+      neonPane(recessed(pg, w.x, w.y, w.w, row.h, color, WIN_DEPTH, T.frame, WIN_OPTS).pane, color);
       el("rect", { x: w.cx - 15, y: w.cy - 15, width: 30, height: 30, class: "hit" }, pg);
 
       const item = { p, floor, g: pg, focus: { x: w.cx, y: w.cy }, index: i };
@@ -576,7 +657,7 @@ const Building = (() => {
       rooftop(g, t, above(i + 1), tank(i + 1), "back");
     });
 
-    const zoneMap = zones(g, data.zones, rows, doorInfo, handlers, data.initials || "");
+    const zoneMap = zones(g, data.zones, rows, doorInfo, handlers);
     const last = roofs.length - 1;
     rooftop(g, roofs[last], above(last), tank(last), "front");
     const items = placeProjects(g, data.projects, rows, data.colorOf, handlers);

@@ -143,12 +143,6 @@ html.room-open .rain {
 #tower.dark .hotspot .ring {
   stroke: #ffffff;
 }
-.initials {
-  font-family: var(--font);
-  font-weight: 600;
-  font-size: 19px;
-  letter-spacing: 3px;
-}
 .hotspot {
   cursor: pointer;
   outline: none;
@@ -174,6 +168,9 @@ html.room-open .rain {
 }
 .lit {
   transition: fill 0.3s, opacity 0.3s;
+}
+/* Las ventanas se quedan a tope de brillo; los triángulos de la corona zumban */
+polygon.lit {
   animation: hum 3.6s ease-in-out infinite;
 }
 /* Leve zumbido del neón */
@@ -193,6 +190,34 @@ html.room-open .rain {
   fill: #161616;
   filter: none;
   animation: none;
+}
+/* Halo que late detrás de cada ventana encendida */
+.halo {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulse 2.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+.hotspot.hot .halo {
+  animation-duration: 0.8s;
+}
+.pw.muted .halo,
+.pw.muted .spill {
+  display: none;
+}
+.pw.muted .rev-lit {
+  fill-opacity: 0.12;
 }
 
 /* Suelo mojado */
