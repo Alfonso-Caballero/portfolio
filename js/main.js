@@ -168,60 +168,56 @@
       .join("\n");
   }
 
-  // Pladur roto en el borde superior, a la derecha del nombre del menú: un trozo más o menos
-  // rectangular, más ancho que alto, con blanco a su izquierda para que parezca un roto en el
-  // fondo. Están rotos los lados izquierdo, derecho y de abajo (rotura desmigada, con algún trozo
-  // mayor que falta), con un canto fino de yeso y una sombra interior suave
+  // Rasgadura pequeña en la parte superior izquierda: nace en el borde de arriba de la
+  // pantalla y baja estrechándose hasta cerrarse en punta, con las dos orillas de papel roto
   function layoutRip() {
-    let seed = 41;
+    const W = 40; // ancho de la abertura arriba
+    const L = 160; // largo de la rasgadura
+    const PAD = 15;
+    const cx = W / 2 + PAD;
+    ripEl.style.left = `${Math.max(20, innerWidth * 0.03) - cx}px`;
+    ripEl.style.width = `${W + PAD * 2}px`;
+    ripEl.style.height = `${L + PAD}px`;
+    ripCode.style.paddingLeft = `${PAD - 1}px`; // el código empieza en el borde de la rasgadura
+
+    let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    // Hueco libre entre el nombre y el menú
-    const from = $("#brand").getBoundingClientRect().right + 26;
-    const to = navItems.getBoundingClientRect().left - 26;
-    const W = Math.max(70, Math.min(170, to - from));
-    const H = 95;
-    const x0 = from;
-    const x1 = from + W;
-    const crumb = (a) => (rnd() - 0.5) * a + (rnd() < 0.08 ? -(2 + rnd() * 4) : 0);
-    const C = 16; // tamaño de las esquinas inferiores rotas
+    const left = [];
+    const right = [];
+    // Rotura asimétrica: cada orilla con su propio perfil, el eje se tuerce y la irregularidad
+    // combina ondulaciones amplias (deriva) con dientes pequeños del papel
+    let driftL = 0;
+    let driftR = 0;
+    for (let y = 0; y < L; y += 3 + rnd() * 6) {
+      const t = y / L;
+      const axis = cx + 6 * t + 4 * Math.sin(t * Math.PI * 1.6); // eje torcido, punta descentrada
+      // Izquierda: baja casi recta y da un escalón hacia dentro hacia un tercio del recorrido
+      const hl = W * 0.4 * Math.pow(1 - t, 0.55) - (t > 0.34 ? 4 : 0);
+      // Derecha: más ancha arriba, en diagonal, con una panza hacia fuera a media altura
+      const hr = W * 0.6 * Math.pow(1 - t, 1.35) + 5 * Math.sin(Math.min(1, t * 1.4) * Math.PI);
+      driftL = (driftL + (rnd() - 0.5) * 2.4) * 0.8;
+      driftR = (driftR + (rnd() - 0.5) * 3.2) * 0.8;
+      const teeth = 2.2 * (1 - t * 0.6);
+      left.push([axis - Math.max(0.5, hl + driftL + (rnd() - 0.5) * teeth * 0.7), y]);
+      right.push([axis + Math.max(0.5, hr + driftR + (rnd() - 0.5) * teeth * 1.3), y]);
+    }
+    const tip = [cx + 8 + (rnd() - 0.5) * 3, L];
+    const all = [...left, tip, ...[...right].reverse()];
+    ripCode.style.clipPath = `polygon(${all.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(", ")})`;
 
-    const edge = [];
-    // Lado derecho, bajando (se cierra un poco hacia abajo)
-    for (let y = 0; y < H - C; y += 2 + rnd() * 3.5) edge.push([x1 - 5 * (y / H) + crumb(2.6), y]);
-    // Esquina inferior derecha, rota en diagonal
-    for (let t = 0.15; t < 1; t += 0.14 + rnd() * 0.1) edge.push([x1 - 5 - C * t + crumb(2), H - C + C * t + crumb(2)]);
-    // Lado de abajo, hacia la izquierda, con una ligera pendiente
-    for (let x = x1 - 5 - C; x > x0 + 4 + C; x -= 2 + rnd() * 3.5) edge.push([x, H + 5 * ((x - x0) / W) + crumb(2.6)]);
-    // Esquina inferior izquierda
-    for (let t = 0.15; t < 1; t += 0.14 + rnd() * 0.1) edge.push([x0 + 4 + C - C * t + crumb(2), H - C * t + crumb(2)]);
-    // Lado izquierdo, subiendo
-    for (let y = H - C; y > 0; y -= 2 + rnd() * 3.5) edge.push([x0 + 4 * (y / H) + crumb(2.6), y]);
-    edge.push([x0 + crumb(1.5), 0]);
-    // El agujero sube fuera de la pantalla para que el canto solo aparezca en los lados rotos
-    const hole = [[edge[0][0], -20], ...edge, [edge[edge.length - 1][0], -20]];
-
-    const BW = x1 + 20;
-    const BH = H + 26;
-    ripEl.style.left = "0px";
-    ripEl.style.top = "0px";
-    ripEl.style.width = `${BW}px`;
-    ripEl.style.height = `${BH}px`;
-    ripCode.style.paddingLeft = `${(x0 - 2).toFixed(1)}px`; // el código empieza en el borde del roto
-    ripCode.style.clipPath = `polygon(${hole.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(", ")})`;
-
-    const P2 = ([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`;
-    const poly = (pts) => `M${pts.map(P2).join(" L")} Z`;
-    // Canto fino de la placa: el agujero menos su copia apenas desplazada hacia el fondo
-    const back = hole.map(([x, y]) => [x + 2.4, y - 1]);
-    const line = edge.map((p, i) => `${i ? "L" : "M"}${P2(p)}`).join(" ");
-    ripEdge.setAttribute("viewBox", `0 0 ${BW} ${BH}`);
-    ripEdge.style.width = `${BW}px`;
-    ripEdge.style.height = `${BH}px`;
-    ripEdge.innerHTML = `
-      <defs><clipPath id="ripHole"><path d="${poly(hole)}"/></clipPath></defs>
-      <path d="${line}" class="rip-shadow" clip-path="url(#ripHole)"/>
-      <path d="${poly(hole)} ${poly(back)}" fill-rule="evenodd" class="rip-wall" clip-path="url(#ripHole)"/>
-      <path d="${line}" class="rip-edge-line"/>`;
+    // Cada orilla: sombra, borde de papel y fibras que apuntan hacia la abertura
+    const shore = (pts, dir) => {
+      const d = [...pts, tip].map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      let fibers = "";
+      pts.forEach(([x, y], i) => {
+        if (i && rnd() < 0.45) fibers += `M${x.toFixed(1)},${y.toFixed(1)} l${(dir * (1.5 + rnd() * 2.5)).toFixed(1)},${((rnd() - 0.5) * 2.5).toFixed(1)} `;
+      });
+      return `<path d="${d}" class="rip-shadow"/><path d="${d}" class="rip-paper"/><path d="${fibers}" class="rip-fibers"/>`;
+    };
+    ripEdge.setAttribute("viewBox", `0 0 ${W + PAD * 2} ${L + PAD}`);
+    ripEdge.style.width = `${W + PAD * 2}px`;
+    ripEdge.style.height = `${L + PAD}px`;
+    ripEdge.innerHTML = shore(left, 1) + shore(right, -1);
   }
 
   function layout(force) {
@@ -709,7 +705,6 @@
   // ── Arranque ──────────────────────────────────────────────
   ripText.innerHTML = ripSource();
   layout(true);
-  document.fonts?.ready.then(layoutRip);
   startRain();
 
   // Enlace directo a una sala (p. ej. index.html#contacto)

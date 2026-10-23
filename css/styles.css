@@ -206,9 +206,9 @@ html.room-open .rip {
 }
 .rip-shadow {
   fill: none;
-  stroke: rgba(0, 0, 0, 0.45);
-  stroke-width: 5;
-  filter: blur(2px);
+  stroke: rgba(0, 0, 0, 0.22);
+  stroke-width: 7;
+  filter: blur(2.5px);
 }
 .rip-paper {
   fill: none;
@@ -221,16 +221,6 @@ html.room-open .rip {
   stroke: #e4e3de;
   stroke-width: 0.8;
   stroke-linecap: round;
-}
-/* Pladur roto: canto fino de yeso y línea muy suave del corte */
-.rip-wall {
-  fill: #e6e5df;
-}
-.rip-edge-line {
-  fill: none;
-  stroke: #b4b3ad;
-  stroke-width: 0.6;
-  stroke-linejoin: round;
 }
 
 /* Edificio */
