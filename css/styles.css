@@ -129,6 +129,68 @@ html.room-open .rain {
   opacity: 0;
 }
 
+/* Fondo falso: rasgadura en el lado izquierdo con el código fuente detrás */
+.rip {
+  position: fixed;
+  top: 0;
+  z-index: 75; /* por encima de la franja blanca del menú */
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+html.room-open .rip {
+  opacity: 0;
+}
+.rip-code {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0 0 0 10px;
+  overflow: hidden;
+  background: #0b0b0d;
+  color: #00c8ff;
+  font: 10px/1.6 var(--mono);
+  text-shadow: 0 0 4px currentColor;
+  white-space: pre;
+}
+.rip-code code {
+  display: block;
+  will-change: transform;
+}
+.rip-code .k {
+  color: #ff2e97;
+}
+.rip-code .s {
+  color: #a8ff00;
+}
+.rip-code .c {
+  color: #7b2dff;
+  font-style: italic;
+}
+.rip-edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.rip-shadow {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.22);
+  stroke-width: 7;
+  filter: blur(2.5px);
+}
+.rip-paper {
+  fill: none;
+  stroke: #f3f2ee;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+.rip-fibers {
+  fill: none;
+  stroke: #e4e3de;
+  stroke-width: 0.8;
+  stroke-linecap: round;
+}
+
 /* Edificio */
 .plate {
   font-family: var(--font);
@@ -1164,6 +1226,9 @@ html.room-open .intro {
 }
 
 @media (max-width: 760px) {
+  .rip {
+    display: none;
+  }
   .nav {
     align-items: flex-start;
     padding: 16px 16px 0;
@@ -1206,7 +1271,7 @@ html.room-open .intro {
   }
   .intro {
     top: 96px;
-    left: 20px;
+    left: 26px;
     right: 20px;
     transform: none;
   }

@@ -134,6 +134,69 @@
     return { x: r.left + pt.x * k, y: r.top + pt.y * k };
   };
 
+  // ── Fondo falso: rasgadura con el código fuente detrás ────
+  const ripEl = $("#rip");
+  const ripCode = $("#rip-code");
+  const ripText = $("#rip-text");
+  const ripEdge = $("#rip-edge");
+
+  // El código que se ve es el real: las funciones que dibujan el edificio y mueven la cámara
+  function ripSource() {
+    const parts = [layout, render, enter, show, close, Building.build, Building.ground, Building.floorAt];
+    const KEYWORDS = /\b(const|let|function|return|for|if|else|new|of|in|await|async|true|false|null)\b/g;
+    return esc(parts.map((f) => f.toString()).join("\n\n"))
+      .split("\n")
+      .map((line) => {
+        const c = line.indexOf("// ");
+        const code = (c >= 0 ? line.slice(0, c) : line)
+          .replace(/(&quot;.*?&quot;|`.*?`)/g, '<span class="s">$1</span>')
+          .replace(KEYWORDS, '<span class="k">$1</span>');
+        return c >= 0 ? `${code}<span class="c">${line.slice(c)}</span>` : code;
+      })
+      .join("\n");
+  }
+
+  // Rasgadura pequeña en la parte superior izquierda: nace en el borde de arriba de la
+  // pantalla y baja estrechándose hasta cerrarse en punta, con las dos orillas de papel roto
+  function layoutRip() {
+    const W = 20; // ancho de la abertura arriba
+    const L = 140; // largo de la rasgadura
+    const PAD = 15;
+    const cx = W / 2 + PAD;
+    ripEl.style.left = `${Math.max(14, innerWidth * 0.026) - cx}px`;
+    ripEl.style.width = `${W + PAD * 2}px`;
+    ripEl.style.height = `${L + PAD}px`;
+
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const left = [];
+    const right = [];
+    for (let y = 0; y < L; y += 3 + rnd() * 6) {
+      const t = y / L;
+      const half = (W / 2) * Math.pow(1 - t, 0.8);
+      const j = 2.2 * (1 - t * 0.7);
+      left.push([cx - half + (rnd() - 0.5) * j, y]);
+      right.push([cx + half + (rnd() - 0.5) * j, y]);
+    }
+    const tip = [cx + (rnd() - 0.5) * 2, L];
+    const all = [...left, tip, ...[...right].reverse()];
+    ripCode.style.clipPath = `polygon(${all.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(", ")})`;
+
+    // Cada orilla: sombra, borde de papel y fibras que apuntan hacia la abertura
+    const shore = (pts, dir) => {
+      const d = [...pts, tip].map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      let fibers = "";
+      pts.forEach(([x, y], i) => {
+        if (i && rnd() < 0.45) fibers += `M${x.toFixed(1)},${y.toFixed(1)} l${(dir * (1.5 + rnd() * 2.5)).toFixed(1)},${((rnd() - 0.5) * 2.5).toFixed(1)} `;
+      });
+      return `<path d="${d}" class="rip-shadow"/><path d="${d}" class="rip-paper"/><path d="${fibers}" class="rip-fibers"/>`;
+    };
+    ripEdge.setAttribute("viewBox", `0 0 ${W + PAD * 2} ${L + PAD}`);
+    ripEdge.style.width = `${W + PAD * 2}px`;
+    ripEdge.style.height = `${L + PAD}px`;
+    ripEdge.innerHTML = shore(left, 1) + shore(right, -1);
+  }
+
   function layout(force) {
     const Wv = innerWidth;
     const Hv = innerHeight;
@@ -167,6 +230,7 @@
       avoid: [left + 80 * s, left + 600 * s],
     });
 
+    layoutRip();
     placeLabels();
     buildRuler();
     render();
@@ -210,6 +274,7 @@
   function render() {
     const y = clamp(scrollY, 0, G.D);
     towerLayer.style.transform = `translate3d(0, ${-y}px, 0)`;
+    ripText.style.transform = `translate3d(0, ${(-y * 0.35).toFixed(1)}px, 0)`;
 
     const fade = Math.max(0, 1 - y / (G.Hv * 0.3));
     intro.style.opacity = fade;
@@ -615,6 +680,7 @@
   }
 
   // ── Arranque ──────────────────────────────────────────────
+  ripText.innerHTML = ripSource();
   layout(true);
   startRain();
 
