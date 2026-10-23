@@ -1,6 +1,6 @@
 /* ── Tokens ─────────────────────────────────────────────── */
 :root {
-  --paper: #ffffff;
+  --paper: #f7f6f3; /* blanco papel, ligeramente cálido */
   --ink: #121212;
   --grey: #6b6b67;
   --soft: #a2a29d;
@@ -83,7 +83,7 @@ svg {
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--paper);
   transition: transform 1.05s var(--ease);
 }
 .world.zoomed {
@@ -155,6 +155,24 @@ html.room-open .rip {
 .rip-code code {
   display: block;
   will-change: transform;
+}
+.rip-code .ln {
+  display: block;
+}
+/* Entrada: el código empieza apagado y cada línea se enciende al "ejecutarse" */
+.rip-code .ln,
+.rip-code .ln * {
+  transition: color 0.25s, text-shadow 0.25s;
+}
+.rip-code.off .ln:not(.run),
+.rip-code.off .ln:not(.run) * {
+  color: #34373d;
+  text-shadow: none;
+}
+/* Línea en ejecución: una franja con el color de la luz que va a encender */
+.rip-code .ln.exec {
+  background: color-mix(in srgb, var(--exec) 28%, transparent);
+  box-shadow: inset 2px 0 var(--exec);
 }
 .rip-code .k {
   color: #ff2e97;
@@ -313,6 +331,23 @@ polygon.lit {
 .pw.muted .rev-lit {
   fill-opacity: 0.12;
 }
+/* Entrada: los neones arrancan apagados y se encienden parpadeando (sin transición) */
+.powering .lit {
+  transition: none;
+}
+.unlit .lit,
+.lit.unlit {
+  fill: #161616;
+  filter: none;
+  animation: none;
+}
+.unlit .halo,
+.unlit .spill {
+  display: none;
+}
+.unlit .rev-lit {
+  fill-opacity: 0.12;
+}
 
 /* Suelo mojado */
 .ripple {
@@ -444,7 +479,7 @@ polygon.lit {
 .zl.center {
   transform: translate(-50%, -50%);
   padding: 4px 8px;
-  background: rgba(255, 255, 255, 0.9);
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
 }
 .zl.center::before,
 .zl.center::after {
@@ -551,7 +586,7 @@ polygon.lit {
   padding: 22px max(32px, 6vw) 28px;
   pointer-events: none;
   /* franja de niebla para que el menú se lea sobre el edificio */
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.88) 60%, rgba(255, 255, 255, 0) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 97%, transparent) 0%, color-mix(in srgb, var(--paper) 88%, transparent) 60%, transparent 100%);
 }
 html.room-open .nav {
   background: none;
@@ -805,7 +840,7 @@ html.room-open .intro {
   justify-content: space-between;
   gap: 16px;
   padding: 88px max(32px, 6vw) 18px;
-  background: linear-gradient(var(--paper) 78%, rgba(255, 255, 255, 0));
+  background: linear-gradient(var(--paper) 78%, transparent);
 }
 .back {
   padding: 0;

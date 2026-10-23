@@ -163,9 +163,10 @@
           out += `${esc(line.slice(last, m.index))}<span class="${kind}">${esc(m[0])}</span>`;
           last = m.index + m[0].length;
         }
-        return out + esc(line.slice(last));
+        // Cada línea en su bloque: así la entrada puede "ejecutarlas" una a una
+        return `<span class="ln">${out + esc(line.slice(last)) || " "}</span>`;
       })
-      .join("\n");
+      .join("");
   }
 
   // Rasgadura pequeña en la parte superior izquierda: nace en el borde de arriba de la
@@ -707,6 +708,94 @@
   layout(true);
   startRain();
 
+  // ── Entrada: el código de la rasgadura se "ejecuta" línea a línea y va encendiendo la torre ──
+  // Parpadeo de tubo de neón al arrancar
+  async function flicker(el, skipped) {
+    for (const ms of [50, 80, 40, 170, 70, 60]) {
+      if (skipped()) break;
+      el.classList.toggle("unlit");
+      await wait(ms * (0.6 + Math.random() * 0.8));
+    }
+    el.classList.remove("unlit");
+  }
+
+  async function powerOn() {
+    let done = false;
+    const skipped = () => done;
+    const crownSection = SECTIONS.find((s) => s.type === "crown");
+    const crown = B.zones[crownSection?.id]?.g;
+    const tubes = [...Object.values(B.zones).map((z) => z.g).filter((g) => g !== crown), ...B.projects.map((it) => it.g)];
+    const crownLights = crown ? [...crown.querySelectorAll(".lit")] : [];
+    const finish = () => {
+      if (done) return;
+      done = true;
+      for (const el of [...tubes, ...crownLights, crown]) el?.classList.remove("unlit");
+      tower.classList.remove("powering");
+      ripCode.classList.remove("off");
+      ripText.querySelector(".exec")?.classList.remove("exec");
+    };
+    // Si se hace scroll durante la entrada, se enciende todo de golpe
+    const onScroll = () => scrollY > 40 && finish();
+    addEventListener("scroll", onScroll, { passive: true });
+
+    // Todo apagado salvo lo que queda fuera de la vista, que ya se ve encendido al bajar
+    tower.classList.add("powering");
+    ripCode.classList.add("off");
+    const inView = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.bottom > 0 && r.top < innerHeight;
+    };
+    const visible = tubes.filter(inView).sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top);
+    for (const el of [...visible, ...crownLights]) el.classList.add("unlit");
+
+    // Líneas de código que se ven por la rasgadura, repartidas entre las luces que encienden
+    const ripBox = ripEl.getBoundingClientRect();
+    const lines = [...ripText.children].filter((l) => {
+      const r = l.getBoundingClientRect();
+      return r.height && r.top < ripBox.bottom && r.bottom > ripBox.top;
+    });
+    const steps = [...visible.map((g) => ({ g, color: g.querySelector(".lit")?.getAttribute("fill") })), { crown: true, color: crownSection?.color }];
+    let next = 0;
+    // Ejecuta el siguiente trozo de código con el color de la luz que va a encender
+    const run = async (i, color) => {
+      const until = Math.round((lines.length * (i + 1)) / steps.length);
+      for (; next < until; next++) {
+        if (done) return;
+        ripText.querySelector(".exec")?.classList.remove("exec");
+        const line = lines[next];
+        line.style.setProperty("--exec", color || "#ffffff");
+        line.classList.add("exec", "run");
+        await wait(90);
+      }
+    };
+
+    await wait(500);
+    for (const [i, step] of steps.entries()) {
+      await run(i, step.color);
+      if (done) return;
+      if (step.crown) break;
+      // Las ventanas, de abajo arriba, cada una con su parpadeo
+      flicker(step.g, skipped);
+      await wait((lines.length ? 160 : 220) + Math.random() * 140);
+    }
+    await wait(150);
+    // La corona, en cascada desde abajo
+    const lights = crownLights.map((el) => [el, el.getBoundingClientRect()]).sort((a, b) => b[1].top - a[1].top || a[1].left - b[1].left);
+    for (const [el] of lights) {
+      if (done) return;
+      el.classList.remove("unlit");
+      await wait(700 / lights.length);
+    }
+    // Un chasquido de toda la corona y el programa termina: todo el código queda encendido
+    for (const ms of [90, 60, 50, 120]) {
+      if (done) return;
+      crown.classList.toggle("unlit");
+      await wait(ms);
+    }
+    finish();
+    removeEventListener("scroll", onScroll);
+  }
+
   // Enlace directo a una sala (p. ej. index.html#contacto)
   const initial = targetFromKey(location.hash.slice(1));
   if (initial) {
@@ -714,4 +803,11 @@
     render();
     enter(initial, null, null);
   }
+  // La entrada se ve solo la primera vez en cada visita
+  let introSeen = false;
+  try {
+    introSeen = sessionStorage.getItem("intro") === "1" && !new URLSearchParams(location.search).has("intro"); // ?intro la fuerza
+    sessionStorage.setItem("intro", "1");
+  } catch {}
+  if (!initial && !introSeen && !reduceMotion && scrollY < 40) powerOn();
 })();
