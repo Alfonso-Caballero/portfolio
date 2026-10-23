@@ -148,7 +148,7 @@ html.room-open .rip {
   overflow: hidden;
   background: #0b0b0d;
   color: #00c8ff;
-  font: 10px/1.6 var(--mono);
+  font: 9px/1.45 var(--mono);
   text-shadow: 0 0 4px currentColor;
   white-space: pre;
 }
@@ -161,6 +161,38 @@ html.room-open .rip {
 }
 .rip-code .s {
   color: #a8ff00;
+}
+.rip-code .n,
+.rip-code .o {
+  color: #ff6a00;
+}
+.rip-code .b {
+  color: #a374ff;
+}
+/* Nombres: paleta amplia de neones, cada palabra siempre con el mismo color */
+.rip-code .p0 {
+  color: #00c8ff;
+}
+.rip-code .p1 {
+  color: #ffe600;
+}
+.rip-code .p2 {
+  color: #00ffb3;
+}
+.rip-code .p3 {
+  color: #ff3b3b;
+}
+.rip-code .p4 {
+  color: #3d8bff;
+}
+.rip-code .p5 {
+  color: #a8ff00;
+}
+.rip-code .p6 {
+  color: #ff6a00;
+}
+.rip-code .p7 {
+  color: #ff5cf0;
 }
 .rip-code .c {
   color: #7b2dff;

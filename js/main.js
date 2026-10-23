@@ -143,15 +143,27 @@
   // El código que se ve es el real: las funciones que dibujan el edificio y mueven la cámara
   function ripSource() {
     const parts = [layout, render, enter, show, close, Building.build, Building.ground, Building.floorAt];
-    const KEYWORDS = /\b(const|let|function|return|for|if|else|new|of|in|await|async|true|false|null)\b/g;
-    return esc(parts.map((f) => f.toString()).join("\n\n"))
+    // Resaltado por tipo de elemento: comentario, texto, palabra clave, número, llave/paréntesis,
+    // operador y nombre (variables, funciones, propiedades)
+    const TOKENS = /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(const|let|function|return|for|if|else|new|of|in|await|async|true|false|null|this|typeof)\b|\b(\d+(?:\.\d+)?)\b|([{}()[\]])|(=>|===|!==|&&|\|\||[=+\-*/<>!?:%])|([A-Za-z_$][\w$]*)/g;
+    const CLASSES = ["c", "s", "k", "n", "b", "o", "w"];
+    // Cada nombre toma siempre el mismo color de una paleta amplia de neones
+    const tone = (word) => `p${[...word].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 8, 7)}`;
+    return parts
+      .map((f) => f.toString())
+      .join("\n\n")
       .split("\n")
-      .map((line) => {
-        const c = line.indexOf("// ");
-        const code = (c >= 0 ? line.slice(0, c) : line)
-          .replace(/(&quot;.*?&quot;|`.*?`)/g, '<span class="s">$1</span>')
-          .replace(KEYWORDS, '<span class="k">$1</span>');
-        return c >= 0 ? `${code}<span class="c">${line.slice(c)}</span>` : code;
+      .map((raw) => {
+        const line = raw.trimStart(); // sin sangría: cada línea empieza en el borde de la rasgadura
+        let out = "";
+        let last = 0;
+        for (const m of line.matchAll(TOKENS)) {
+          let kind = CLASSES[m.slice(1).findIndex((g) => g !== undefined)];
+          if (kind === "w") kind = tone(m[0]);
+          out += `${esc(line.slice(last, m.index))}<span class="${kind}">${esc(m[0])}</span>`;
+          last = m.index + m[0].length;
+        }
+        return out + esc(line.slice(last));
       })
       .join("\n");
   }
@@ -159,26 +171,37 @@
   // Rasgadura pequeña en la parte superior izquierda: nace en el borde de arriba de la
   // pantalla y baja estrechándose hasta cerrarse en punta, con las dos orillas de papel roto
   function layoutRip() {
-    const W = 20; // ancho de la abertura arriba
-    const L = 140; // largo de la rasgadura
+    const W = 40; // ancho de la abertura arriba
+    const L = 160; // largo de la rasgadura
     const PAD = 15;
     const cx = W / 2 + PAD;
-    ripEl.style.left = `${Math.max(14, innerWidth * 0.026) - cx}px`;
+    ripEl.style.left = `${Math.max(20, innerWidth * 0.03) - cx}px`;
     ripEl.style.width = `${W + PAD * 2}px`;
     ripEl.style.height = `${L + PAD}px`;
+    ripCode.style.paddingLeft = `${PAD - 1}px`; // el código empieza en el borde de la rasgadura
 
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const left = [];
     const right = [];
+    // Rotura asimétrica: cada orilla con su propio perfil, el eje se tuerce y la irregularidad
+    // combina ondulaciones amplias (deriva) con dientes pequeños del papel
+    let driftL = 0;
+    let driftR = 0;
     for (let y = 0; y < L; y += 3 + rnd() * 6) {
       const t = y / L;
-      const half = (W / 2) * Math.pow(1 - t, 0.8);
-      const j = 2.2 * (1 - t * 0.7);
-      left.push([cx - half + (rnd() - 0.5) * j, y]);
-      right.push([cx + half + (rnd() - 0.5) * j, y]);
+      const axis = cx + 6 * t + 4 * Math.sin(t * Math.PI * 1.6); // eje torcido, punta descentrada
+      // Izquierda: baja casi recta y da un escalón hacia dentro hacia un tercio del recorrido
+      const hl = W * 0.4 * Math.pow(1 - t, 0.55) - (t > 0.34 ? 4 : 0);
+      // Derecha: más ancha arriba, en diagonal, con una panza hacia fuera a media altura
+      const hr = W * 0.6 * Math.pow(1 - t, 1.35) + 5 * Math.sin(Math.min(1, t * 1.4) * Math.PI);
+      driftL = (driftL + (rnd() - 0.5) * 2.4) * 0.8;
+      driftR = (driftR + (rnd() - 0.5) * 3.2) * 0.8;
+      const teeth = 2.2 * (1 - t * 0.6);
+      left.push([axis - Math.max(0.5, hl + driftL + (rnd() - 0.5) * teeth * 0.7), y]);
+      right.push([axis + Math.max(0.5, hr + driftR + (rnd() - 0.5) * teeth * 1.3), y]);
     }
-    const tip = [cx + (rnd() - 0.5) * 2, L];
+    const tip = [cx + 8 + (rnd() - 0.5) * 3, L];
     const all = [...left, tip, ...[...right].reverse()];
     ripCode.style.clipPath = `polygon(${all.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(", ")})`;
 
