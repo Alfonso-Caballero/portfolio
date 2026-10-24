@@ -80,6 +80,7 @@
     {
       hover(target, e, on) {
         lightRain(target, on);
+        Sound.hover(on, levelOf(target));
         if (target.kind === "zone") {
           labelFor[target.id]?.classList.toggle("hot", on);
           return;
@@ -719,12 +720,25 @@
   });
   $("#brand").addEventListener("click", () => (state.open ? leave() : scrollToY(0)));
 
+  // Sonido: apagado por defecto (los navegadores solo dejan sonar tras un clic)
+  const soundBtn = $("#sound-btn");
+  soundBtn.addEventListener("click", () => {
+    const on = Sound.toggle();
+    soundBtn.setAttribute("aria-pressed", String(on));
+    soundBtn.classList.toggle("on", on);
+  });
+
   // ── Lluvia fina ───────────────────────────────────────────
   // La luz que se está mirando tiñe las gotas que caen cerca, como una farola bajo la lluvia
   const glow = { target: null, last: null, k: 0 };
   function lightRain(target, on) {
     if (on) glow.target = glow.last = target;
     else if (glow.target === target) glow.target = null;
+  }
+  // Altura de una luz entre 0 (calle) y 1 (corona): de ahí sale su nota
+  function levelOf(t) {
+    const f = Building.floorAt(focusOf(t).y);
+    return f === "PH" ? 1 : typeof f === "number" ? f / (Building.TOP_FLOOR + 1) : 0;
   }
   const colorOfTarget = (t) => (t.kind === "zone" ? SECTIONS.find((s) => s.id === t.id).color : areaOf(t.item.p.area).color);
   const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
