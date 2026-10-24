@@ -190,6 +190,16 @@ const Building = (() => {
     return `url(#${id})`;
   }
 
+  // Charco de luz en el suelo: se apaga al alejarse de la puerta
+  function poolFor(color) {
+    const id = `gPool-${color.replace(/[^a-z0-9]/gi, "")}`;
+    if (!DEFS.querySelector(`#${id}`)) {
+      const g = el("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, DEFS);
+      [[0, 0.6], [0.45, 0.22], [1, 0]].forEach(([offset, a]) => el("stop", { offset, "stop-color": color, "stop-opacity": a }, g));
+    }
+    return `url(#${id})`;
+  }
+
   // Caja con las tres caras visibles y aristas marcadas
   function box(g, b, tone = T.wall, edge = 1.3) {
     const { x0, x1, yTop, yBot, z0, z1 } = b;
@@ -566,8 +576,27 @@ const Building = (() => {
       } else if (z.type === "door") {
         const { fx, n, bw } = doorInfo;
         const x = fx + PIER + Math.floor(n / 2) * (bw + PIER);
+        zg.classList.add("door");
         el("rect", { x: x - 4, y: GROUND - 44, width: bw + 8, height: 44, class: "ring" }, zg);
-        neonPane(recessed(zg, x, GROUND - 40, bw, 40, z.color, 5, T.frame, { lintel: true }).pane, z.color);
+        // Luz que sale por la puerta abierta y cae sobre la acera, hacia el que mira
+        const dx = -80 * OB.x;
+        const dy = -80 * OB.y;
+        el("polygon", { points: pts([x, GROUND], [x + bw, GROUND], [x + bw + 14 + dx, GROUND + dy], [x - 14 + dx, GROUND + dy]), fill: poolFor(z.color), class: "door-pool" }, zg);
+        const r = recessed(zg, x, GROUND - 40, bw, 40, z.color, 5, T.frame, { lintel: true });
+        neonPane(r.pane, z.color);
+        // Dos hojas de cristal correderas que se esconden en la pared al abrirse
+        const px = x + r.rx;
+        const pw = bw - r.rx;
+        const ph = 40 + r.ry;
+        el("rect", { x: px, y: GROUND - 40, width: pw, height: ph }, el("clipPath", { id: "doorway" }, DEFS));
+        const leaves = el("g", { "clip-path": "url(#doorway)" }, r.g);
+        for (const side of [0, 1]) {
+          const lx = px + (side * pw) / 2;
+          const leaf = el("g", { class: `leaf leaf-${side ? "r" : "l"}` }, leaves);
+          el("rect", { x: lx, y: GROUND - 40, width: pw / 2, height: ph, fill: T.glass[0], "fill-opacity": 0.86, stroke: T.frame, "stroke-width": 0.9 }, leaf);
+          const hx = side ? lx + 2.2 : lx + pw / 2 - 2.2; // tirador junto a la junta central
+          el("line", { x1: hx, y1: GROUND - 25, x2: hx, y2: GROUND - 15, stroke: T.frame, "stroke-width": 1, "stroke-linecap": "round" }, leaf);
+        }
         el("rect", { x: x - 16, y: GROUND - 50, width: bw + 32, height: 50, class: "hit" }, zg);
         box = { x0: fx, x1: fx + PODIUM.x1 - PODIUM.x0, y0: GROUND - 40, y1: GROUND };
         focus = { x: x + bw / 2, y: GROUND - 20 };

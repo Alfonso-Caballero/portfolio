@@ -408,12 +408,76 @@ polygon.lit {
   animation: none;
 }
 .unlit .halo,
+.unlit .door-pool,
 .halo:has(+ .lit.unlit), /* halo de una ventana lateral suelta */
 .unlit .spill {
   display: none;
 }
 .unlit .rev-lit {
   fill-opacity: 0.12;
+}
+
+/* Vestíbulo: puertas de cristal correderas que se abren al ponerse encima */
+.leaf {
+  transform-box: fill-box;
+  transition: transform 0.9s var(--ease);
+}
+.door.hot .leaf {
+  transition-delay: 0.12s;
+}
+.door.hot .leaf-l {
+  transform: translateX(-100%);
+}
+.door.hot .leaf-r {
+  transform: translateX(100%);
+}
+/* La luz sale a la acera cuando ya se han abierto */
+.door-pool {
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+.door.hot .door-pool {
+  opacity: 1;
+  transition: opacity 1s 0.4s;
+}
+
+/* Nubes: bruma del color del papel, más cerca que el edificio */
+.clouds {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cloud {
+  position: absolute;
+  will-change: transform;
+}
+.cloud-drift {
+  position: absolute;
+  inset: 0;
+  animation: cloud-drift 60s ease-in-out infinite alternate;
+}
+@keyframes cloud-drift {
+  from {
+    transform: translateX(-4%);
+  }
+  to {
+    transform: translateX(4%);
+  }
+}
+.puff {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--paper) 88%, transparent) 0%,
+    color-mix(in srgb, var(--paper) 55%, transparent) 40%,
+    color-mix(in srgb, var(--paper) 16%, transparent) 75%,
+    transparent 100%
+  );
+}
+/* Panza algo más oscura bajo algunas bocanadas, para que se lea como nube y no como borrón */
+.puff.shade {
+  background: radial-gradient(closest-side, rgba(110, 104, 94, 0.13) 0%, rgba(110, 104, 94, 0.05) 55%, transparent 100%);
 }
 
 /* Suelo mojado */

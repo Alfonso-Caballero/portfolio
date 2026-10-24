@@ -256,6 +256,7 @@
     });
 
     layoutRip();
+    layoutClouds();
     placeLabels();
     buildRuler();
     render();
@@ -271,6 +272,60 @@
       b.classList.toggle("center", G.mobile);
       b.style.left = `${G.left + x * G.s}px`;
       b.style.top = `${y}px`;
+    }
+  }
+
+  // ── Nubes: capas de bruma que la cámara atraviesa al bajar ─
+  // Están más cerca que el edificio, así que suben más deprisa que él (f) al hacer scroll.
+  // La portada queda limpia: la primera capa entra por abajo al empezar a bajar y se cruza
+  // enseguida (pass: scroll, en alturas de pantalla, en el que pasa por el centro)
+  const cloudsEl = $("#clouds");
+  const CLOUDS = [
+    { pass: 0.5, h: 210, f: 1.6, o: 0.9, n: 28 },
+    { y: Building.GROUND * 0.56, h: 150, f: 1.35, o: 0.75, n: 16 },
+  ];
+  let cloudSeed = 11;
+  const cloudRnd = () => (cloudSeed = (cloudSeed * 16807) % 2147483647) / 2147483647;
+  for (const c of CLOUDS) {
+    c.el = document.createElement("div");
+    c.el.className = "cloud";
+    c.el.style.opacity = c.o;
+    const drift = document.createElement("div");
+    drift.className = "cloud-drift";
+    drift.style.animationDelay = `${(-cloudRnd() * 60).toFixed(1)}s`;
+    for (let i = 0; i < c.n; i++) {
+      // Bocanadas concentradas hacia el centro (donde está la torre), con alguna sombra debajo
+      const u = (cloudRnd() + cloudRnd() + cloudRnd()) / 3;
+      const w = 10 + cloudRnd() * 22;
+      const top = 4 + cloudRnd() * 60;
+      const h = 22 + cloudRnd() * 34;
+      const place = (cls, dy) => {
+        const p = document.createElement("i");
+        p.className = cls;
+        p.style.cssText = `left:${(u * 100 - w / 2).toFixed(1)}%;top:${(top + dy).toFixed(1)}%;width:${w.toFixed(1)}%;height:${h.toFixed(1)}%`;
+        drift.append(p);
+      };
+      if (i % 3 === 0) place("puff shade", 14);
+      place("puff", 0);
+    }
+    c.el.append(drift);
+    cloudsEl.append(c.el);
+  }
+
+  function layoutClouds() {
+    for (const c of CLOUDS) {
+      const w = 600 * G.s * 2.6;
+      const h = c.h * G.s;
+      // s0: scroll en el que la capa pasa por el centro de la pantalla
+      let top;
+      if (c.pass != null) {
+        c.s0 = c.pass * G.Hv;
+        top = c.s0 + G.Hv / 2 - h / 2;
+      } else {
+        top = G.topPad + c.y * G.s - h / 2;
+        c.s0 = clamp(top + h / 2 - G.Hv / 2, 0, G.D);
+      }
+      Object.assign(c.el.style, { left: `${G.left + 300 * G.s - w / 2}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` });
     }
   }
 
@@ -305,6 +360,8 @@
     intro.style.opacity = fade;
     intro.style.translate = `0 ${-y * 0.2}px`;
     intro.style.visibility = fade ? "visible" : "hidden";
+
+    for (const c of CLOUDS) c.el.style.transform = `translate3d(0, ${(-(c.f - 1) * (y - c.s0)).toFixed(1)}px, 0)`;
 
     cursor.style.top = `${G.D ? (y / G.D) * 100 : 0}%`;
     const floor = Building.floorAt((y + G.Hv / 2 - G.topPad) / G.s);
@@ -681,7 +738,7 @@
     let H = 0;
     let drops = [];
     const drop = (init) => ({
-      x: Math.random() * W * 1.1,
+      x: Math.random() * (W + H * 0.4), // de más a la derecha: con viento entran en diagonal
       y: init ? Math.random() * H : -30 - Math.random() * 200,
       l: (10 + Math.random() * 18) * dpr,
       v: (9 + Math.random() * 7) * dpr,
@@ -710,6 +767,9 @@
       requestAnimationFrame(frame);
       if (state.open) return;
       ctx.clearRect(0, 0, W, H);
+      // Viento: arriba del todo la lluvia cae muy inclinada y se endereza al bajar a la calle
+      const alt = G.D ? 1 - clamp(scrollY, 0, G.D) / G.D : 0;
+      const slant = 0.07 + 0.32 * alt * alt;
       const L = lightArea();
       if (L) {
         const top = L.y - L.up;
@@ -726,7 +786,7 @@
           ctx.lineWidth = (0.7 + 0.5 * i) * dpr;
           ctx.beginPath();
           ctx.moveTo(x, y);
-          ctx.lineTo(x - s.l * dpr * 0.08, y + s.l * dpr);
+          ctx.lineTo(x - s.l * dpr * slant, y + s.l * dpr);
           ctx.stroke();
         }
       }
@@ -747,10 +807,10 @@
         }
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);
-        ctx.lineTo(d.x - d.l * 0.08, d.y + d.l);
+        ctx.lineTo(d.x - d.l * slant, d.y + d.l);
         ctx.stroke();
         d.y += d.v;
-        d.x -= d.v * 0.08;
+        d.x -= d.v * slant;
         if (d.y > H) Object.assign(d, drop(false));
       }
     };
