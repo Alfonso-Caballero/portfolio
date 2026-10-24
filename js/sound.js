@@ -72,6 +72,31 @@ const Sound = (() => {
     tone(f * 6.3, 0, 0, 0.08, 0.03);
   }
 
+  // "Ding" de ascensor al llegar a la planta: una campana suave y limpia, con eco
+  function ding() {
+    const t = ctx.currentTime;
+    const out = ctx.createGain();
+    out.gain.value = 0.11;
+    out.connect(master);
+    out.connect(reverb);
+    for (const [ratio, peak, decay] of [
+      [1, 1, 1.6],
+      [2, 0.16, 0.6],
+      [3.01, 0.05, 0.3],
+    ]) {
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = 987.77 * ratio; // si5
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(peak, t + 0.004);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+      osc.connect(env).connect(out);
+      osc.start(t);
+      osc.stop(t + decay + 0.05);
+    }
+  }
+
   return {
     get on() {
       return on;
@@ -86,6 +111,9 @@ const Sound = (() => {
     // level: 0 (calle) … 1 (corona); solo suena al entrar en la luz
     hover(entering, level) {
       if (on && entering) drop(level);
+    },
+    ding() {
+      if (on) ding();
     },
   };
 })();

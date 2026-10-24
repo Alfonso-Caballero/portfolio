@@ -42,8 +42,6 @@
 
   // ── Textos ────────────────────────────────────────────────
   document.title = `${P.name} · ${P.role}`;
-  $("#brand-name").textContent = P.name;
-  $("#brand-role").textContent = P.role;
   $("#name").textContent = P.name;
   $("#role").textContent = P.role;
   $("#tagline").textContent = P.tagline;
@@ -57,7 +55,6 @@
   ).join("");
 
   // ── Edificio ──────────────────────────────────────────────
-  const world = $("#world");
   const tower = $("#tower");
   const towerLayer = $("#tower-layer");
   const labelsEl = $("#labels");
@@ -258,8 +255,8 @@
 
     layoutRip();
     layoutClouds();
+    placeStops();
     placeLabels();
-    buildRuler();
     render();
   }
 
@@ -330,26 +327,91 @@
     }
   }
 
-  // ── Regla de plantas ──────────────────────────────────────
-  const track = $("#ruler-track");
-  const cursor = $("#ruler-cursor");
+  // ── Ascensor: hace de barra de scroll ─────────────────────
+  // La cabina baja por su hueco a medida que se baja por el edificio; cada sección es una parada.
+  // Se puede arrastrar la cabina, pulsar una parada (viaje con "ding") o pulsar en el hueco
   const floorOut = $("#floor");
+  const liftDir = $("#lift-dir");
+  const shaft = $("#shaft");
+  const car = $("#car");
+  const liftButtons = $("#lift-buttons");
+  const codeOf = (s) => (s.type === "crown" ? "PH" : s.type === "door" ? "L" : String(s.floors[0]).padStart(2, "0"));
+  liftButtons.innerHTML = SECTIONS.filter((s) => B.zones[s.id])
+    .map(
+      (s) =>
+        `<button type="button" class="lift-btn" data-go="${s.id}" style="--c:${s.color}" aria-label="${s.label} (${placeOf(s)})">` +
+        `<span class="lift-label">${s.label}</span><b>${codeOf(s)}</b></button>`
+    )
+    .join("");
+  const liftBtnOf = (id) => liftButtons.querySelector(`[data-go="${id}"]`);
 
-  function buildRuler() {
-    track.querySelectorAll(".mark").forEach((n) => n.remove());
-    for (const s of SECTIONS) {
-      const z = B.zones[s.id];
-      if (!z) continue;
-      const m = document.createElement("button");
-      m.type = "button";
-      m.className = "mark";
-      m.dataset.go = s.id;
-      m.style.setProperty("--c", s.color);
-      m.style.top = `${G.D ? (scrollFor(z.focus) / G.D) * 100 : 0}%`;
-      m.innerHTML = `<span>${s.label}</span><b></b>`;
-      m.setAttribute("aria-label", `${s.label} (${placeOf(s)})`);
-      track.appendChild(m);
+  // Paradas a la altura del hueco que les corresponde según su posición de scroll; si dos quedan
+  // muy juntas (Proyectos y el vestíbulo, abajo del todo) se separan subiendo la de arriba
+  function placeStops() {
+    const half = car.offsetHeight / 2;
+    const run = shaft.clientHeight - 2 * half;
+    const stops = [...liftButtons.children];
+    const tops = stops.map((b) => half + (G.D ? scrollFor(B.zones[b.dataset.go].focus) / G.D : 0) * run);
+    for (let i = tops.length - 2; i >= 0; i--) tops[i] = Math.min(tops[i], tops[i + 1] - 30);
+    stops.forEach((b, i) => (b.style.top = `${tops[i].toFixed(1)}px`));
+  }
+
+  // La cabina sigue al scroll; en una sección se enciende su parada y la cabina abre las puertas
+  // dejando ver su neón. Dentro de una sala manda la sala abierta
+  function updateLift(y) {
+    const p = G.D ? y / G.D : 0;
+    shaft.style.setProperty("--p", p.toFixed(4));
+    let current = null;
+    if (state.open) current = state.key;
+    else {
+      let best = G.Hv * 0.32;
+      for (const s of SECTIONS) {
+        const z = B.zones[s.id];
+        const d = z && Math.abs(scrollFor(z.focus) - y);
+        if (z && d < best) [best, current] = [d, s.id];
+      }
     }
+    for (const b of liftButtons.children) b.classList.toggle("lit", b.dataset.go === current);
+    const s = SECTIONS.find((x) => x.id === current);
+    car.classList.toggle("open", !!s);
+    if (s) car.style.setProperty("--c", s.color);
+  }
+
+  // Arrastrar la cabina o pulsar en el hueco mueve la cámara a ese punto
+  const shaftPoint = (clientY) => {
+    const r = shaft.getBoundingClientRect();
+    const half = car.offsetHeight / 2;
+    return clamp((clientY - r.top - half) / (r.height - 2 * half), 0, 1) * G.D;
+  };
+  const scrollToShaft = (clientY) => scrollTo({ top: shaftPoint(clientY), behavior: "instant" });
+  car.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    car.setPointerCapture(e.pointerId);
+    car.classList.add("dragging");
+    const move = (ev) => scrollToShaft(ev.clientY);
+    const up = () => {
+      car.classList.remove("dragging");
+      car.removeEventListener("pointermove", move);
+      car.removeEventListener("pointerup", up);
+      car.removeEventListener("pointercancel", up);
+    };
+    car.addEventListener("pointermove", move);
+    car.addEventListener("pointerup", up);
+    car.addEventListener("pointercancel", up);
+  });
+  shaft.addEventListener("click", (e) => {
+    if (e.target === shaft) scrollToY(shaftPoint(e.clientY));
+  });
+
+  // Flecha de subida o bajada mientras la cámara se mueve
+  let lastY = 0;
+  let dirTimer;
+  function showDirection(y) {
+    if (Math.abs(y - lastY) < 1) return;
+    liftDir.dataset.dir = y > lastY ? "down" : "up";
+    lastY = y;
+    clearTimeout(dirTimer);
+    dirTimer = setTimeout(() => delete liftDir.dataset.dir, 260);
   }
 
   function render() {
@@ -364,7 +426,8 @@
 
     for (const c of CLOUDS) c.el.style.transform = `translate3d(0, ${(-(c.f - 1) * (y - c.s0)).toFixed(1)}px, 0)`;
 
-    cursor.style.top = `${G.D ? (y / G.D) * 100 : 0}%`;
+    updateLift(y);
+    showDirection(y);
     const floor = Building.floorAt((y + G.Hv / 2 - G.topPad) / G.s);
     floorOut.textContent = typeof floor === "number" ? String(floor).padStart(2, "0") : floor;
   }
@@ -389,25 +452,46 @@
     resizeTimer = setTimeout(() => layout(false), 150);
   });
 
+  // Viaje en ascensor: arranca y frena con suavidad, y tarda más cuanto más lejos va.
+  // Si el usuario mueve la rueda o toca la pantalla, se para donde esté
   function scrollToY(y) {
     return new Promise((resolve) => {
-      if (Math.abs(scrollY - y) < 2) return resolve();
-      scrollTo({ top: y, behavior: reduceMotion ? "auto" : "smooth" });
+      const from = scrollY;
+      const dist = y - from;
+      if (Math.abs(dist) < 2 || reduceMotion) {
+        scrollTo(0, y);
+        return resolve();
+      }
+      const duration = clamp(500 + Math.abs(dist) * 0.45, 600, 2200);
+      const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
       const t0 = performance.now();
-      const check = () => {
-        if (Math.abs(scrollY - y) < 2 || performance.now() - t0 > 2000) return resolve();
-        requestAnimationFrame(check);
+      let stopped = false;
+      const stop = () => (stopped = true);
+      const opts = { passive: true, once: true };
+      addEventListener("wheel", stop, opts);
+      addEventListener("touchstart", stop, opts);
+      const step = (now) => {
+        const p = Math.min(1, (now - t0) / duration);
+        if (!stopped) scrollTo({ top: from + dist * ease(p), behavior: "instant" });
+        if (p < 1 && !stopped) return requestAnimationFrame(step);
+        removeEventListener("wheel", stop);
+        removeEventListener("touchstart", stop);
+        resolve();
       };
-      requestAnimationFrame(check);
+      requestAnimationFrame(step);
     });
   }
 
   // ── Salas ─────────────────────────────────────────────────
+  // Al abrir una ventana, el ascensor viaja hasta su piso y se pasa la página: debajo del edificio
+  // está el separador del color del sitio y, debajo de este, la sala. Para volver, las hojas
+  // vuelven atrás, con un separador negro
+  const scene = $("#scene");
   const room = $("#room");
   const roomBody = $("#room-body");
   const crumb = $("#room-crumb");
-  const flash = $("#flash");
-  const state = { open: false, busy: false, key: null, pushed: false, returnEl: null, locate: null };
+  const band = $("#push");
+  const state = { open: false, busy: false, key: null, target: null, pushed: false, returnEl: null, locate: null };
 
   const keyOf = (t) => (t.kind === "zone" ? t.id : `proyecto-${slug(t.item.p.title)}`);
   function targetFromKey(key) {
@@ -416,68 +500,157 @@
     return item ? { kind: "project", item } : null;
   }
   const accentOf = (t) => (t.kind === "project" ? areaOf(t.item.p.area).color : SECTIONS.find((s) => s.id === t.id).color);
+  const groupOf = (t) => (t.kind === "zone" ? B.zones[t.id].g : t.item.g);
 
-  function pointFor(target, e) {
-    if (e && e.clientX && tower.contains(e.target)) return { x: e.clientX, y: e.clientY };
-    return toScreen(focusOf(target));
+  // Pasar página: cada pantalla es una hoja del portafolio con el lomo a la izquierda. Entre la
+  // pantalla actual y la nueva hay un separador del color del sitio, con su nombre, como los
+  // separadores de cartulina de un archivador.
+  // Hacia delante, las hojas se levantan desde la derecha y giran hacia quien mira dejando ver
+  // lo que hay debajo; hacia atrás, llegan desde el lomo y se posan, con un pequeño rebote
+  const pageTurn = (deg) => `perspective(${Math.max(2400, innerWidth * 1.7)}px) rotateY(${deg}deg)`;
+  function turn(el, lift) {
+    if (reduceMotion) return Promise.resolve();
+    el.style.transformOrigin = "left center";
+    // Sombra que recorre la hoja mientras gira: más oscura lejos del lomo
+    const shade = document.createElement("i");
+    shade.className = "page-shade";
+    el.append(shade);
+    const frames = lift
+      ? [
+          { transform: pageTurn(0), easing: "cubic-bezier(0.45, 0, 0.8, 0.5)" },
+          { transform: pageTurn(-90) },
+        ]
+      : [
+          { transform: pageTurn(-90), easing: "cubic-bezier(0.2, 0.5, 0.55, 1)" },
+          { transform: pageTurn(2.2), offset: 0.78, easing: "ease-in-out" },
+          { transform: pageTurn(0) },
+        ];
+    const a = el.animate(frames, { duration: lift ? 760 : 900, fill: "forwards" });
+    shade.animate([{ opacity: lift ? 0 : 1 }, { opacity: lift ? 1 : 0 }], { duration: lift ? 760 : 700, fill: "forwards" });
+    return a.finished.then(() => {
+      el.style.transform = lift ? pageTurn(-90) : "";
+      el.style.transformOrigin = lift ? "left center" : "";
+      a.cancel();
+      shade.remove();
+    });
   }
+  const setZ = (els, z) => els.forEach((el) => (el.style.zIndex = z));
 
-  // Entrar: zoom hacia la ventana, su color llena la pantalla y aparece la sala
+  // Al pulsar una luz la página cambia antes de que el ratón salga de ella: se limpia a mano todo
+  // lo que estaba señalado (la luz y su planta lateral, su etiqueta, la lluvia de color, la ficha)
+  function clearHover() {
+    tower.querySelectorAll(".hot").forEach((el) => el.classList.remove("hot"));
+    labelsEl.querySelectorAll(".hot").forEach((el) => el.classList.remove("hot"));
+    glow.target = null;
+    tip.hidden = true;
+  }
+  // Si se navega con teclado o con ratón (para saber si devolver el foco al volver)
+  let usingKeyboard = false;
+  addEventListener("keydown", (e) => e.key === "Tab" && (usingKeyboard = true));
+  addEventListener("pointerdown", () => (usingKeyboard = false));
+
+  // from: la hoja de arriba; to: la que queda al final; swap: cambia el contenido a mitad
+  async function flip(from, to, swap, { color, ink, kicker, title }, dir) {
+    band.style.setProperty("--band", color);
+    band.style.setProperty("--band-ink", ink);
+    $("#push-kicker").textContent = kicker;
+    $("#push-title").textContent = title;
+    root.classList.add("pushing");
+    if (dir > 0) {
+      // Hacia delante: la hoja actual se levanta y deja ver el separador; luego el separador
+      // se levanta y deja ver la nueva
+      setZ([from], 63);
+      setZ([band], 62);
+      band.style.transform = "";
+      band.hidden = false;
+      await turn(from, true);
+      swap();
+      from.style.transform = "";
+      from.style.transformOrigin = "";
+      setZ([from, to], 61);
+      await wait(reduceMotion ? 0 : 380); // el separador con su nombre
+      await turn(band, true);
+    } else {
+      // Hacia atrás: el separador llega y se posa sobre la hoja actual; luego llega la anterior
+      setZ([from], 61);
+      setZ([band], 62);
+      setZ([to], 63);
+      to.style.transform = pageTurn(-90);
+      band.style.transform = pageTurn(-90);
+      band.hidden = false;
+      await turn(band, false);
+      swap();
+      await wait(reduceMotion ? 0 : 380);
+      await turn(to, false);
+    }
+    band.hidden = true;
+    band.style.transform = "";
+    band.style.transformOrigin = "";
+    setZ([from, to, band], "");
+    root.classList.remove("pushing");
+  }
+  const bandFor = (t) => {
+    const v = view(t);
+    return { color: v.accent, ink: "#121212", kicker: v.crumb, title: t.kind === "zone" ? SECTIONS.find((s) => s.id === t.id).label : t.item.p.title };
+  };
+
+  // Abrir (o cambiar de) sala
   async function enter(target, e, returnEl) {
-    if (state.open) return show(target, true);
-    if (state.busy) return;
+    if (state.busy || (state.open && keyOf(target) === state.key)) return;
     state.busy = true;
-    state.returnEl = returnEl || null;
     tip.hidden = true;
     setMenu(false);
+    clearHover();
+    const y = scrollFor(focusOf(target));
+    const called = target.kind === "zone" ? liftBtnOf(target.id) : null;
 
-    const pt = pointFor(target, e);
-    root.classList.add("locked", "room-open");
-    world.style.transformOrigin = `${pt.x}px ${pt.y}px`;
-    flash.style.setProperty("--fx", `${pt.x}px`);
-    flash.style.setProperty("--fy", `${pt.y}px`);
-    flash.style.setProperty("--accent", accentOf(target));
-    world.classList.add("zoomed");
-    await wait(reduceMotion ? 0 : 280);
-    flash.classList.add("full");
-    await wait(reduceMotion ? 0 : 760);
-    show(target, false);
+    if (!state.open) {
+      // Desde el edificio: el ascensor viaja hasta el piso y luego se pasa la página
+      state.returnEl = returnEl || null;
+      if (Math.abs(scrollY - y) > 4) {
+        called?.classList.add("called");
+        await scrollToY(y);
+        called?.classList.remove("called");
+        Sound.ding();
+      }
+      await flip(scene, room, () => show(target), bandFor(target), 1);
+    } else {
+      // De sala a sala: el ascensor viaja por detrás mientras el separador lo tapa
+      await flip(room, room, () => {
+        scrollTo({ top: y, behavior: "instant" });
+        show(target);
+      }, bandFor(target), 1);
+      Sound.ding();
+    }
     state.busy = false;
   }
 
-  function show(target, switching) {
+  function show(target) {
     const v = view(target);
+    if (state.target) groupOf(state.target).classList.remove("selected");
+    state.target = target;
     state.key = keyOf(target);
-    const fill = () => {
-      room.style.setProperty("--accent", v.accent);
-      flash.style.setProperty("--accent", v.accent);
-      crumb.innerHTML = `<i></i>${v.crumb}`;
-      roomBody.innerHTML = v.html;
-      room.scrollTop = 0;
-    };
+    groupOf(target).classList.add("selected");
+    room.style.setProperty("--accent", v.accent);
+    crumb.innerHTML = `<i></i>${v.crumb}`;
+    roomBody.innerHTML = v.html;
+    room.scrollTop = 0;
     if (location.hash !== `#${state.key}`) {
-      if (switching || state.pushed) history.replaceState({ room: state.key }, "", `#${state.key}`);
+      if (state.pushed) history.replaceState({ room: state.key }, "", `#${state.key}`);
       else {
         history.pushState({ room: state.key }, "", `#${state.key}`);
         state.pushed = true;
       }
     }
-    markNav();
-
-    if (switching) {
-      roomBody.classList.remove("in");
-      setTimeout(() => {
-        fill();
-        roomBody.classList.add("in");
-      }, reduceMotion ? 0 : 220);
-      return;
+    if (!state.open) {
+      state.open = true;
+      root.classList.add("room-open");
+      room.classList.add("open");
+      room.setAttribute("aria-hidden", "false");
+      scene.inert = true;
     }
-    fill();
-    state.open = true;
-    world.inert = true;
-    room.classList.add("open");
-    room.setAttribute("aria-hidden", "false");
-    requestAnimationFrame(() => roomBody.classList.add("in"));
+    markNav();
+    roomBody.classList.add("in");
     room.focus({ preventScroll: true });
   }
 
@@ -490,24 +663,24 @@
     }
   }
 
-  // Salir: la sala se desvanece, el color se recoge en la ventana y la cámara se aleja
+  // Volver al edificio: se vuelve la página hacia atrás; llega el separador negro y, sobre él,
+  // la hoja del edificio en el mismo piso
   async function close() {
     state.busy = true;
-    state.open = false;
-    state.pushed = false;
-    state.key = null;
-    markNav();
-    roomBody.classList.remove("in");
-    room.classList.remove("open");
-    room.setAttribute("aria-hidden", "true");
-    world.inert = false;
-    filterProjects("all");
-    await wait(reduceMotion ? 0 : 320);
-    flash.classList.remove("full");
-    await wait(reduceMotion ? 0 : 260);
-    world.classList.remove("zoomed");
-    await wait(reduceMotion ? 0 : 1050);
-    root.classList.remove("locked", "room-open");
+    const floor = Building.floorAt((clamp(scrollY, 0, G.D) + G.Hv / 2 - G.topPad) / G.s);
+    await flip(room, scene, () => {
+      state.open = false;
+      state.pushed = false;
+      state.key = null;
+      if (state.target) groupOf(state.target).classList.remove("selected");
+      state.target = null;
+      markNav();
+      room.classList.remove("open");
+      room.setAttribute("aria-hidden", "true");
+      root.classList.remove("room-open");
+      scene.inert = false;
+      filterProjects("all");
+    }, { color: "#121212", ink: "#f4f4f0", kicker: typeof floor === "number" ? `Planta ${String(floor).padStart(2, "0")}` : floor === "PH" ? "Ático" : "Vestíbulo", title: "Edificio" }, -1);
     state.busy = false;
 
     if (state.locate) {
@@ -518,7 +691,9 @@
       it.g.focus({ preventScroll: true });
       setTimeout(() => it.g.classList.remove("ping"), 3200);
     } else {
-      state.returnEl?.focus?.({ preventScroll: true });
+      // Con teclado, el foco vuelve a la ventana o botón de origen; con ratón no hace falta (y la
+      // dejaría señalada, con el resto de luces atenuadas)
+      if (usingKeyboard) state.returnEl?.focus?.({ preventScroll: true });
     }
   }
 
@@ -526,25 +701,16 @@
     const t = targetFromKey(location.hash.slice(1));
     if (state.open) {
       state.pushed = false;
-      if (t) show(t, true);
+      if (t) enter(t);
       else close();
     } else if (t) {
-      go(t);
+      enter(t);
     }
   });
 
-  // Viajar hasta el lugar y entrar
-  async function go(target, returnEl) {
-    if (!target) return;
-    if (state.open) {
-      if (keyOf(target) !== state.key) show(target, true);
-      return;
-    }
-    if (state.busy) return;
-    setMenu(false);
-    await scrollToY(scrollFor(focusOf(target)));
-    await wait(reduceMotion ? 0 : 120);
-    enter(target, null, returnEl);
+  // Ir a una sección desde el menú o el ascensor
+  function go(target, returnEl) {
+    if (target) enter(target, null, returnEl);
   }
 
   // ── Contenido de cada sala ────────────────────────────────
@@ -682,9 +848,9 @@
 
   room.addEventListener("click", (e) => {
     const goBtn = e.target.closest("[data-go]");
-    if (goBtn) return show(targetFromKey(goBtn.dataset.go), true);
+    if (goBtn) return enter(targetFromKey(goBtn.dataset.go));
     const proj = e.target.closest("[data-project]");
-    if (proj) return show({ kind: "project", item: B.projects.find((i) => i.index === +proj.dataset.project) }, true);
+    if (proj) return enter({ kind: "project", item: B.projects.find((i) => i.index === +proj.dataset.project) });
     const loc = e.target.closest("[data-locate]");
     if (loc) {
       state.locate = B.projects.find((i) => i.index === +loc.dataset.locate);
@@ -712,13 +878,13 @@
 
   function markNav() {
     navItems.querySelectorAll("button").forEach((b) => b.classList.toggle("is-active", b.dataset.go === state.key));
+    updateLift(clamp(scrollY, 0, G.D));
   }
 
   document.addEventListener("click", (e) => {
     const b = e.target.closest(".nav [data-go], .ruler [data-go]");
     if (b) go(targetFromKey(b.dataset.go), b);
   });
-  $("#brand").addEventListener("click", () => (state.open ? leave() : scrollToY(0)));
 
   // Sonido: apagado por defecto (los navegadores solo dejan sonar tras un clic)
   const soundBtn = $("#sound-btn");
@@ -779,7 +945,6 @@
     const sheen = Array.from({ length: 34 }, () => ({ u: Math.random() * 2 - 1, f: Math.random(), l: 12 + Math.random() * 16, v: 10 + Math.random() * 6 }));
     const frame = () => {
       requestAnimationFrame(frame);
-      if (state.open) return;
       ctx.clearRect(0, 0, W, H);
       // Viento: arriba del todo la lluvia cae muy inclinada y se endereza al bajar a la calle
       const alt = G.D ? 1 - clamp(scrollY, 0, G.D) / G.D : 0;

@@ -19,6 +19,8 @@
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body>
+    <!-- Pantalla del edificio: todo lo que se aparta cuando entra una sala -->
+    <div class="scene" id="scene">
     <!-- Escena: blanco liso, edificio y suelo mojado -->
     <div class="world" id="world">
       <div class="layer tower-layer" id="tower-layer">
@@ -36,20 +38,6 @@
       <pre class="rip-code" id="rip-code"><code id="rip-text"></code></pre>
       <svg class="rip-edge" id="rip-edge"></svg>
     </div>
-    <div class="flash" id="flash" aria-hidden="true"></div>
-
-    <!-- Navegación -->
-    <header class="nav">
-      <button type="button" class="brand" id="brand" aria-label="Volver arriba">
-        <strong id="brand-name"></strong><span id="brand-role"></span>
-      </button>
-      <nav class="nav-items" id="nav-items" aria-label="Secciones"></nav>
-      <div class="nav-end">
-        <button type="button" class="nav-sound" id="sound-btn" aria-pressed="false"><i aria-hidden="true"><b></b><b></b><b></b></i>Sonido</button>
-        <a class="nav-cv" id="cv-link" href="#" download>CV</a>
-        <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="nav-items">Menú</button>
-      </div>
-    </header>
 
     <!-- Presentación -->
     <section class="intro" id="intro">
@@ -64,13 +52,36 @@
       <p class="cue">Desliza para bajar <span aria-hidden="true">↓</span></p>
     </section>
 
-    <!-- Regla de plantas -->
-    <aside class="ruler" aria-label="Planta actual">
-      <p class="ruler-read"><span>Planta</span><strong id="floor">PH</strong></p>
-      <div class="ruler-track" id="ruler-track"><div class="ruler-cursor" id="ruler-cursor"></div></div>
+    <p class="foot">© <span id="year"></span></p>
+    </div>
+
+    <!-- Separador de color entre una hoja y la siguiente, con el nombre del sitio -->
+    <div class="push" id="push" aria-hidden="true" hidden><p class="push-label"><span id="push-kicker"></span><strong id="push-title"></strong></p></div>
+
+    <!-- Navegación -->
+    <header class="nav">
+      <a class="nav-cv" id="cv-link" href="#" download>CV</a>
+      <nav class="nav-items" id="nav-items" aria-label="Secciones"></nav>
+      <div class="nav-end">
+        <button type="button" class="nav-sound" id="sound-btn" aria-pressed="false"><i aria-hidden="true"><b></b><b></b><b></b></i>Sonido</button>
+        <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="nav-items">Menú</button>
+      </div>
+    </header>
+
+
+    <!-- Ascensor: hace de barra de scroll. La cabina baja por su hueco al bajar por el edificio
+         y cada sección es una parada -->
+    <aside class="ruler lift" aria-label="Ascensor">
+      <p class="ruler-read"><span>Planta</span></p>
+      <p class="lift-display"><i class="lift-dir" id="lift-dir" aria-hidden="true"></i><strong id="floor">PH</strong></p>
+      <div class="shaft" id="shaft">
+        <i class="pulley" aria-hidden="true"></i>
+        <i class="cable" id="cable" aria-hidden="true"></i>
+        <div class="car" id="car" aria-hidden="true"><i class="car-door car-door-l"></i><i class="car-door car-door-r"></i></div>
+        <nav class="lift-buttons" id="lift-buttons" aria-label="Plantas"></nav>
+      </div>
     </aside>
 
-    <p class="foot">© <span id="year"></span></p>
 
     <div class="tip" id="tip" role="tooltip" hidden></div>
 

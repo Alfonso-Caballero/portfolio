@@ -90,10 +90,11 @@ svg {
   z-index: 0;
   overflow: hidden;
   background: var(--paper);
-  transition: transform 1.05s var(--ease);
 }
-.world.zoomed {
-  transform: scale(14);
+/* Pantalla del edificio: se desliza entera cuando entra o sale una sala */
+.scene {
+  position: fixed;
+  inset: 0;
 }
 
 .layer {
@@ -130,9 +131,6 @@ svg.layer,
   height: 100%;
   pointer-events: none;
   transition: opacity 0.4s;
-}
-html.room-open .rain {
-  opacity: 0;
 }
 
 /* Fondo falso: rasgadura en el lado izquierdo con el código fuente detrás */
@@ -340,7 +338,8 @@ polygon.lit {
 .rev-lit {
   transition: opacity 0.3s, transform 0.4s var(--ease);
 }
-#tower:has(.hotspot.hot) .hotspot:not(.hot) :is(.lit, .halo, .spill, .rev-lit) {
+/* (también mientras hay una sala abierta: su ventana queda encendida y el resto atenuado) */
+#tower:has(.hotspot.hot, .hotspot.selected) .hotspot:not(.hot):not(.selected) :is(.lit, .halo, .spill, .rev-lit) {
   opacity: 0.25;
   animation: none;
 }
@@ -648,18 +647,52 @@ polygon.lit {
   display: none;
 }
 
-/* ── Transición de entrada: el color de la ventana llena la pantalla ── */
-.flash {
+/* ── Separador entre hojas: una hoja del color del sitio al que se va, con su nombre ── */
+.push {
   position: fixed;
   inset: 0;
-  z-index: 30;
+  z-index: 64;
+  display: grid;
+  place-items: center;
   pointer-events: none;
-  background: var(--accent);
-  clip-path: circle(0px at var(--fx, 50%) var(--fy, 50%));
-  transition: clip-path 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+  background: var(--band);
+  color: var(--band-ink);
 }
-.flash.full {
-  clip-path: circle(150vmax at var(--fx, 50%) var(--fy, 50%));
+.push[hidden] {
+  display: none;
+}
+/* Sombra que recorre la hoja mientras se pasa: más oscura lejos del lomo */
+.page-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(to right, rgba(18, 18, 18, 0) 0%, rgba(18, 18, 18, 0.1) 45%, rgba(18, 18, 18, 0.42) 100%);
+}
+.push-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin: 0;
+  padding: 0 8vw;
+  text-align: center;
+}
+.push-label span {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.push-label strong {
+  max-width: 16ch;
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  font-size: calc(clamp(3rem, 9vw, 7.5rem) * var(--display-size));
+  line-height: var(--display-leading);
+  letter-spacing: var(--display-tracking);
 }
 
 /* ── Presentación ───────────────────────────────────────── */
@@ -751,31 +784,16 @@ polygon.lit {
   /* franja de niebla para que el menú se lea sobre el edificio */
   background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 97%, transparent) 0%, color-mix(in srgb, var(--paper) 88%, transparent) 60%, transparent 100%);
 }
-html.room-open .nav {
+html.room-open .nav,
+html.pushing .nav {
   background: none;
+}
+/* Mientras pasa el bloque de color, el ascensor se aparta */
+html.pushing .ruler {
+  opacity: 0;
 }
 .nav > * {
   pointer-events: auto;
-}
-.brand {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 0;
-  border: 0;
-  background: none;
-  line-height: 1.25;
-  text-align: left;
-  cursor: pointer;
-}
-.brand strong {
-  font-size: 0.95rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.brand span {
-  font-size: 0.8rem;
-  color: var(--grey);
 }
 .nav-items {
   display: flex;
@@ -784,6 +802,7 @@ html.room-open .nav {
 .nav-items button {
   position: relative;
   display: inline-flex;
+  white-space: nowrap;
   align-items: baseline;
   gap: 6px;
   padding: 4px 0;
@@ -890,19 +909,18 @@ html.room-open .nav {
 /* ── Regla de plantas ───────────────────────────────────── */
 .ruler {
   position: fixed;
-  z-index: 20;
+  z-index: 65; /* también por encima de las salas: desde ellas se cambia de planta */
   right: max(24px, 3vw);
   top: 50%;
   transform: translateY(-50%);
-  height: 54vh;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 16px;
+  align-items: center;
+  gap: 10px;
   transition: opacity 0.4s;
 }
 .ruler-read {
-  text-align: right;
+  text-align: center;
 }
 .ruler-read span {
   display: block;
@@ -912,59 +930,185 @@ html.room-open .nav {
   text-transform: uppercase;
   color: var(--grey);
 }
-.ruler-read strong {
-  display: block;
-  font-family: var(--mono);
-  font-weight: 400;
-  font-size: 2rem;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+/* Indicador del ascensor: el número de planta en la serif de los titulares */
+.lift-display {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+}
+.lift-display strong {
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  font-size: 2.6rem;
+  line-height: 1;
+  letter-spacing: var(--display-tracking);
   font-variant-numeric: tabular-nums;
 }
-.ruler-track {
+/* Flecha de dirección: se marca mientras la cámara sube o baja */
+.lift-dir {
+  position: absolute;
+  right: -12px;
+  top: 6px;
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-bottom: 5px solid var(--line);
+  transition: border-color 0.2s, transform 0.2s;
+}
+.lift-dir[data-dir] {
+  border-bottom-color: var(--ink);
+}
+.lift-dir[data-dir="down"] {
+  transform: rotate(180deg);
+}
+
+/* Hueco del ascensor: dos guías finas, con la polea arriba y el cable hasta la cabina.
+   --p (0…1) es la posición de la cabina; la fija el JS con el scroll */
+.shaft {
+  --car: 22px;
   position: relative;
-  flex: 1;
-  width: 14px;
-  background: repeating-linear-gradient(180deg, rgba(18, 18, 18, 0.35) 0 1px, transparent 1px 9px) right / 6px 100% no-repeat,
-    linear-gradient(rgba(18, 18, 18, 0.25), rgba(18, 18, 18, 0.25)) right / 1px 100% no-repeat;
-}
-.ruler-cursor {
-  position: absolute;
-  right: 0;
   width: 16px;
-  height: 2px;
-  translate: 0 -50%;
-  background: var(--ink);
+  height: 46vh;
+  margin-top: 16px;
+  border-left: 1px solid rgba(18, 18, 18, 0.28);
+  border-right: 1px solid rgba(18, 18, 18, 0.28);
+  cursor: pointer;
 }
-.mark {
+.pulley {
   position: absolute;
-  right: 22px;
+  left: 50%;
+  top: -13px;
+  width: 9px;
+  height: 9px;
+  translate: -50% 0;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+}
+.cable {
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 1px;
+  height: calc(var(--p, 0) * (100% - var(--car)) + 4px);
+  background: var(--ink);
+  pointer-events: none;
+}
+/* Cabina: caja de tinta con dos puertas; en una sección se abren y dejan ver su neón */
+.car {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  top: calc(var(--p, 0) * (100% - var(--car)));
+  height: var(--car);
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  background: var(--c, var(--paper));
+  cursor: grab;
+  touch-action: none;
+  transition: box-shadow 0.4s;
+}
+.car.dragging {
+  cursor: grabbing;
+}
+.car.open {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent);
+}
+.car-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: var(--paper);
+  transition: transform 0.55s var(--ease) 0.1s;
+}
+.car-door-l {
+  left: 0;
+  border-right: 1px solid var(--ink);
+}
+.car-door-r {
+  right: 0;
+  border-left: 1px solid var(--ink);
+}
+.car.open .car-door-l {
+  transform: translateX(-100%);
+}
+.car.open .car-door-r {
+  transform: translateX(100%);
+}
+
+/* Paradas: a la izquierda del hueco, a la altura de su sección (la fija el JS) */
+.lift-btn {
+  position: absolute;
+  right: calc(100% + 1px);
   translate: 0 -50%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 3px 0;
+  gap: 10px;
+  padding: 0;
   border: 0;
   background: none;
-  white-space: nowrap;
   cursor: pointer;
 }
-.mark b {
+/* Rellano: un tramo de línea que une la parada con el hueco */
+.lift-btn::after {
+  content: "";
   width: 8px;
-  height: 8px;
-  background: var(--c);
+  height: 1px;
+  margin-left: -10px;
+  background: rgba(18, 18, 18, 0.28);
 }
-.mark span {
-  font-size: 0.78rem;
+.lift-btn b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(18, 18, 18, 0.3);
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.56rem;
   font-weight: 500;
-  opacity: 0;
-  transform: translateX(6px);
-  transition: opacity 0.25s, transform 0.25s;
+  color: var(--grey);
+  transition: border-color 0.25s, color 0.25s, background 0.25s, box-shadow 0.25s;
 }
-.ruler:hover .mark span,
-.mark:focus-visible span {
-  opacity: 1;
-  transform: none;
+.lift-btn:hover b,
+.lift-btn:focus-visible b {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+/* Encendida: se rellena con el neón de su sección */
+.lift-btn.lit b,
+.lift-btn.called b {
+  border-color: var(--c);
+  background: var(--c);
+  color: var(--ink);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 55%, transparent);
+}
+/* Llamada y de camino: parpadea suave hasta llegar */
+.lift-btn.called b {
+  animation: called 0.9s ease-in-out infinite;
+}
+@keyframes called {
+  50% {
+    background: var(--paper);
+    box-shadow: none;
+  }
+}
+.lift-label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--soft);
+  transition: color 0.25s;
+}
+.lift-btn:hover .lift-label,
+.lift-btn:focus-visible .lift-label {
+  color: var(--grey);
+}
+.lift-btn.lit .lift-label {
+  color: var(--ink);
 }
 .foot {
   position: fixed;
@@ -976,7 +1120,6 @@ html.room-open .nav {
   color: var(--soft);
   transition: opacity 0.4s;
 }
-html.room-open .ruler,
 html.room-open .foot,
 html.room-open .intro {
   opacity: 0 !important;
@@ -1025,6 +1168,7 @@ html.room-open .intro {
 }
 
 /* ── Salas ──────────────────────────────────────────────── */
+/* Sala a pantalla completa: entra y sale empujada por el bloque de color */
 .room {
   position: fixed;
   inset: 0;
@@ -1034,14 +1178,11 @@ html.room-open .intro {
   scrollbar-width: thin;
   scrollbar-color: rgba(18, 18, 18, 0.3) transparent;
   background: var(--paper);
-  opacity: 0;
+  container: room / inline-size;
   visibility: hidden;
-  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
 }
 .room.open {
-  opacity: 1;
   visibility: visible;
-  transition: opacity 0.45s ease;
 }
 .room:focus {
   outline: none;
@@ -1090,18 +1231,11 @@ html.room-open .intro {
   max-width: 1280px;
   margin: 0 auto;
   padding: 5vh max(32px, 6vw) 140px;
-  opacity: 0;
-  transform: translateY(22px);
-  transition: opacity 0.6s ease, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.room-body.in {
-  opacity: 1;
-  transform: none;
 }
 
 .r-title {
   max-width: 14ch;
-  font-size: calc(clamp(3rem, 9vw, 7.5rem) * var(--display-size));
+  font-size: calc(clamp(3rem, 9cqi, 7.5rem) * var(--display-size));
   font-family: var(--display);
   font-weight: var(--display-weight);
   line-height: var(--display-leading);
@@ -1426,7 +1560,7 @@ html.room-open .intro {
   gap: 16px;
   margin-top: 56px;
   padding-bottom: 8px;
-  font-size: clamp(1.6rem, 4.6vw, 3.4rem);
+  font-size: clamp(1.6rem, 4.6cqi, 3.4rem);
   font-family: var(--display);
   font-weight: var(--display-weight);
   letter-spacing: calc(var(--display-tracking) * 0.65);
@@ -1466,6 +1600,43 @@ html.room-open .intro {
 }
 
 /* ── Responsive ─────────────────────────────────────────── */
+/* En escritorio se navega con el ascensor: el menú de arriba se queda con nombre, sonido y CV */
+/* El panel de las salas es más estrecho que la pantalla: el contenido se adapta a su ancho */
+@container room (max-width: 720px) {
+  .cols {
+    grid-template-columns: 1fr;
+  }
+  .col + .col {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .row-tag {
+    justify-content: flex-start;
+  }
+  .prow {
+    grid-template-columns: 40px minmax(0, 1fr) 20px;
+    gap: 14px;
+  }
+  .prow-area {
+    display: none;
+  }
+}
+
+@media (min-width: 901px) {
+  .nav-items {
+    display: none;
+  }
+  /* Hueco a la derecha de las salas para el ascensor */
+  .room-body {
+    padding-right: calc(max(24px, 3vw) + 190px);
+  }
+}
+
 @media (max-width: 1100px) {
   .nav-items {
     gap: 16px;
@@ -1483,11 +1654,11 @@ html.room-open .intro {
     height: auto;
     transform: none;
   }
-  .ruler-track {
+  .shaft {
     display: none;
   }
-  .ruler-read strong {
-    font-size: 1.3rem;
+  .lift-display strong {
+    font-size: 1.9rem;
   }
   .foot {
     display: none;
@@ -1510,6 +1681,12 @@ html.room-open .intro {
 }
 
 @media (max-width: 760px) {
+  /* En móvil el botón de sonido se queda solo con el icono */
+  .nav-sound {
+    gap: 0;
+    padding: 9px 6px;
+    font-size: 0;
+  }
   .rip {
     display: none;
   }
@@ -1599,7 +1776,7 @@ html.room-open .intro {
     animation: none !important;
   }
   .world,
-  .flash,
+  .push,
   .room,
   .room-body {
     transition: none !important;
