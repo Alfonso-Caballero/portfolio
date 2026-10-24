@@ -10,10 +10,10 @@
     />
     <meta name="theme-color" content="#f7f6f3" />
     <script>
-      // Modo noche antes de pintar nada, para que no se vea un destello del modo día
+      // Por defecto, de día; de noche solo si el visitante lo eligió en otra visita. Se aplica antes
+      // de pintar nada para que no se vea un destello del modo día
       try {
-        const m = localStorage.getItem("modo");
-        if (m ? m === "noche" : matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.mode = "noche";
+        if (localStorage.getItem("modo") === "noche") document.documentElement.dataset.mode = "noche";
       } catch {}
     </script>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
@@ -49,16 +49,12 @@
 
     <!-- Presentación -->
     <section class="intro" id="intro">
-      <p class="kicker">Portfolio — <span id="location"></span></p>
+      <p class="kicker">Portfolio</p>
       <h1 id="name"></h1>
-      <p class="role" id="role"></p>
-      <p class="tagline" id="tagline"></p>
-      <p class="legend">
-        <span class="sq" style="--c: #00c8ff"></span><span class="sq" style="--c: #ff2e97"></span><span class="sq" style="--c: #a8ff00"></span>
-        Las ventanas de neón se abren. Haz clic para entrar.
-      </p>
-      <p class="cue">Desliza para bajar <span aria-hidden="true">↓</span></p>
     </section>
+
+    <!-- Cable de la entrada: el subrayado de "PORTFOLIO" llega hasta el edificio y lo enciende -->
+    <svg class="fuse" id="fuse" aria-hidden="true" hidden><path class="fuse-line" /><circle class="fuse-spark" r="3" /></svg>
 
     <p class="foot">© <span id="year"></span></p>
     </div>

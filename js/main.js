@@ -42,10 +42,8 @@
 
   // ── Textos ────────────────────────────────────────────────
   document.title = `${P.name} · ${P.role}`;
-  $("#name").textContent = P.name;
-  $("#role").textContent = P.role;
-  $("#tagline").textContent = P.tagline;
-  $("#location").textContent = P.location;
+  // Cada palabra del nombre en su caja: la lluvia las lava palabra a palabra (ver washName)
+  $("#name").innerHTML = P.name.split(" ").map((w) => `<span class="w">${esc(w)}</span>`).join(" ");
   $("#cv-link").href = P.links.cv;
   $("#year").textContent = new Date().getFullYear();
 
@@ -601,6 +599,7 @@
 
     if (!state.open) {
       // Desde el edificio: el ascensor viaja hasta el piso y luego se pasa la página
+      explored = true;
       state.returnEl = returnEl || null;
       if (Math.abs(scrollY - y) > 4) {
         called?.classList.add("called");
@@ -890,8 +889,8 @@
     soundBtn.classList.toggle("on", on);
   });
 
-  // Día y noche: por defecto, lo que prefiera el sistema (se aplica ya en el <head>); la elección
-  // se recuerda en este navegador. Al cambiar, los neones se vuelven a encender parpadeando
+  // Día y noche: por defecto, de día (se aplica ya en el <head>); la elección se recuerda en este
+  // navegador
   const modeBtn = $("#mode-btn");
   const isNight = () => root.dataset.mode === "noche";
   function setMode(night) {
@@ -977,6 +976,9 @@
   const colorOfTarget = (t) => (t.kind === "zone" ? SECTIONS.find((s) => s.id === t.id).color : areaOf(t.item.p.area).color);
   const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
+  // Dónde están las gotas en cada momento (las usa el nombre mojado de la prueba ?nombre=lluvia)
+  const rainNow = { drops: [], slant: 0.08, dpr: 1 };
+
   function startRain() {
     if (reduceMotion) return;
     const c = $("#rain");
@@ -1017,6 +1019,7 @@
       // Viento: arriba del todo la lluvia cae muy inclinada y se endereza al bajar a la calle
       const alt = G.D ? 1 - clamp(scrollY, 0, G.D) / G.D : 0;
       const slant = 0.07 + 0.32 * alt * alt;
+      Object.assign(rainNow, { drops, slant, dpr });
       const L = lightArea();
       if (L) {
         const top = L.y - L.up;
@@ -1065,10 +1068,88 @@
     frame();
   }
 
+  // La lluvia lava la tinta del nombre: cada gota que lo cruza deja un rastro más claro que se va
+  // secando hasta que la tinta vuelve. Un lienzo encima del nombre lo pinta en el color del papel,
+  // a medias, y solo deja ver la parte mojada; el rastro se guarda en otro lienzo que se va borrando
+  function washName() {
+    const h1 = $("#name");
+    const PAD = 24;
+    const view = document.createElement("canvas");
+    view.className = "name-wet";
+    h1.append(view);
+    const wet = document.createElement("canvas");
+    const vctx = view.getContext("2d");
+    const wctx = wet.getContext("2d");
+    let box = null;
+    const size = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const r = h1.getBoundingClientRect();
+      box = { w: r.width + 2 * PAD, h: r.height + 2 * PAD, dpr };
+      for (const c of [view, wet]) {
+        c.width = box.w * dpr;
+        c.height = box.h * dpr;
+      }
+      Object.assign(view.style, { left: `${-PAD}px`, top: `${-PAD}px`, width: `${box.w}px`, height: `${box.h}px` });
+    };
+    size();
+    addEventListener("resize", size);
+    const frame = () => {
+      requestAnimationFrame(frame);
+      if (state.open || intro.style.visibility === "hidden") return;
+      const r = h1.getBoundingClientRect();
+      const ox = r.left - PAD;
+      const oy = r.top - PAD;
+      const k = box.dpr;
+      // El rastro se seca: se borra un poco cada fotograma
+      wctx.globalCompositeOperation = "destination-out";
+      wctx.fillStyle = "rgba(0, 0, 0, 0.035)";
+      wctx.fillRect(0, 0, wet.width, wet.height);
+      // Cada gota que pasa por encima moja su trazo, con un borde suave
+      wctx.globalCompositeOperation = "source-over";
+      wctx.lineCap = "round";
+      const { drops, slant, dpr } = rainNow;
+      for (const d of drops) {
+        const x = d.x / dpr - ox;
+        const y = d.y / dpr - oy;
+        const l = d.l / dpr;
+        if (x < -10 || x > box.w + 10 || y + l < 0 || y > box.h) continue;
+        for (const [width, alpha] of [[16, 0.1], [7, 0.34]]) {
+          wctx.strokeStyle = `rgba(0, 0, 0, ${alpha})`;
+          wctx.lineWidth = width * k;
+          wctx.beginPath();
+          wctx.moveTo(x * k, y * k);
+          wctx.lineTo((x - l * slant) * k, (y + l) * k);
+          wctx.stroke();
+        }
+      }
+      // El nombre lavado, recortado a lo mojado
+      const cs = getComputedStyle(h1);
+      vctx.setTransform(k, 0, 0, k, 0, 0);
+      vctx.globalCompositeOperation = "source-over";
+      vctx.clearRect(0, 0, box.w, box.h);
+      vctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      vctx.letterSpacing = cs.letterSpacing;
+      // En el color del papel y a medias: la lluvia lava la tinta sin llegar a borrarla del todo
+      vctx.fillStyle = getComputedStyle(root).getPropertyValue("--paper").trim();
+      vctx.globalAlpha = 0.62;
+      const ascent = vctx.measureText("A").fontBoundingBoxAscent;
+      for (const w of h1.querySelectorAll(".w")) {
+        const wr = w.getBoundingClientRect();
+        vctx.fillText(w.textContent, wr.left - ox, wr.top - oy + ascent);
+      }
+      vctx.globalAlpha = 1;
+      vctx.setTransform(1, 0, 0, 1, 0, 0);
+      vctx.globalCompositeOperation = "destination-in";
+      vctx.drawImage(wet, 0, 0);
+    };
+    frame();
+  }
+
   // ── Arranque ──────────────────────────────────────────────
   ripText.innerHTML = ripSource();
   layout(true);
   startRain();
+  if (!reduceMotion) washName();
 
   // ── Neones que se encienden: en la entrada y al aparecer en pantalla al bajar ──
   const crownSection = SECTIONS.find((s) => s.type === "crown");
@@ -1141,6 +1222,58 @@
     addEventListener("scroll", onScroll, { passive: true });
   }
 
+  // Cable de la entrada: el subrayado de "PORTFOLIO" se dibuja de izquierda a derecha y sigue, con
+  // una chispa en la punta, hasta la luz más baja que se ve del edificio. Al llegar, empieza el
+  // encendido. Recorre esquinas redondeadas, como un cable que baja junto a la torre
+  const fuse = $("#fuse");
+  const fuseLine = fuse.querySelector(".fuse-line");
+  const spark = fuse.querySelector(".fuse-spark");
+  function runFuse(target, skipped) {
+    const k = $(".kicker").getBoundingClientRect();
+    const t = target.getBoundingClientRect();
+    const uy = k.bottom + 5; // a la altura del subrayado
+    const tx = t.left + 3;
+    const ty = t.top + t.height / 2;
+    const cx = Math.max(k.right + 32, tx - 44); // donde el cable gira para bajar
+    const r = Math.min(14, Math.abs(ty - uy) / 2);
+    const dir = ty > uy ? 1 : -1;
+    const ex = k.right - parseFloat(getComputedStyle($(".kicker")).letterSpacing); // fin del subrayado
+    fuseLine.setAttribute(
+      "d",
+      `M${k.left},${uy} H${cx - r} Q${cx},${uy} ${cx},${uy + r * dir} V${ty - r * dir} Q${cx},${ty} ${cx + r * Math.sign(tx - cx)},${ty} H${tx}`
+    );
+    const len = fuseLine.getTotalLength();
+    fuseLine.style.strokeDasharray = `${len} ${len}`;
+    fuseLine.style.strokeDashoffset = len;
+    fuse.classList.remove("spent");
+    fuse.removeAttribute("hidden"); // en un SVG no existe la propiedad .hidden
+    const duration = clamp(len * 1.15, 1000, 1900);
+    const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
+    const t0 = performance.now();
+    return new Promise((done) => {
+      const step = (now) => {
+        if (skipped()) return done();
+        const p = Math.min(1, (now - t0) / duration);
+        const d = len * ease(p);
+        fuseLine.style.strokeDashoffset = len - d;
+        const pt = fuseLine.getPointAtLength(d);
+        spark.setAttribute("cx", pt.x.toFixed(1));
+        spark.setAttribute("cy", pt.y.toFixed(1));
+        // En cuanto el cable deja atrás la palabra, queda su subrayado fijo
+        if (pt.x > ex) root.classList.remove("wiring");
+        if (p < 1) requestAnimationFrame(step);
+        else done();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  // El cable se apaga poco a poco; el subrayado de "PORTFOLIO" se queda
+  function spendFuse() {
+    root.classList.remove("wiring");
+    fuse.classList.add("spent");
+    setTimeout(() => fuse.setAttribute("hidden", ""), 1300);
+  }
+
   // Entrada: lo que se ve al cargar se enciende de abajo arriba y al final la corona en cascada.
   // Si hay rasgadura, su código se "ejecuta" línea a línea al ritmo de las luces
   async function powerOn() {
@@ -1156,6 +1289,7 @@
       tower.classList.remove("powering");
       ripCode.classList.remove("off");
       ripText.querySelector(".exec")?.classList.remove("exec");
+      spendFuse();
     };
     // Si se hace scroll durante la entrada, se enciende todo de golpe
     const onScroll = () => scrollY > 40 && finish();
@@ -1163,6 +1297,7 @@
 
     tower.classList.add("powering");
     ripCode.classList.add("off");
+    root.classList.add("wiring");
     visible.forEach(sleep);
     for (const el of crownLights) el.classList.add("unlit");
 
@@ -1187,7 +1322,11 @@
       }
     };
 
-    await wait(500);
+    // El cable lleva la corriente hasta la luz más baja que se ve y ahí empieza el encendido
+    await wait(350);
+    await runFuse(visible[0] || crown, skipped);
+    if (done) return;
+    setTimeout(spendFuse, 900);
     for (const [i, step] of steps.entries()) {
       await run(i, step.color);
       if (done) return;
@@ -1214,6 +1353,28 @@
     removeEventListener("scroll", onScroll);
   }
 
+  // Invitación a tocar el edificio (no hay ascensor ni textos que lo digan): si pasa un rato sin
+  // que se toque nada, una de las luces que se ven "llama" con una subida de tensión, y cada poco
+  // otra distinta. Deja de hacerlo en cuanto se entra por primera vez en una sala
+  let explored = false;
+  function inviteToTouch() {
+    let idle = performance.now();
+    const touched = () => (idle = performance.now());
+    for (const ev of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(ev, touched, { passive: true });
+    addEventListener("scroll", touched, { passive: true });
+    const id = setInterval(() => {
+      if (explored) return clearInterval(id);
+      if (state.open || state.busy || performance.now() - idle < 4500) return;
+      if (tower.querySelector(".hot") || tower.classList.contains("powering")) return; // algo señalado o la entrada aún en marcha
+      const lights = [...tubes, crown].filter((g) => g && inView(g) && !g.classList.contains("unlit"));
+      if (!lights.length) return;
+      const g = lights[Math.floor(Math.random() * lights.length)];
+      g.classList.add("calling");
+      setTimeout(() => g.classList.remove("calling"), 1300);
+      idle = performance.now(); // la siguiente, unos segundos después
+    }, 500);
+  }
+
   // Enlace directo a una sala (p. ej. index.html#contacto)
   const initial = targetFromKey(location.hash.slice(1));
   if (initial) {
@@ -1230,5 +1391,6 @@
   if (!initial && !reduceMotion) {
     igniteOnScroll();
     if (!introSeen && scrollY < 40) powerOn();
+    inviteToTouch();
   }
 })();

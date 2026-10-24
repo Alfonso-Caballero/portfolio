@@ -386,6 +386,18 @@ polygon.lit {
     opacity: 1;
   }
 }
+/* Una luz que "llama" para invitar a tocar el edificio: la misma subida de tensión que al pasar
+   el ratón, dos veces seguidas, y un destello del halo */
+.hotspot.calling .lit {
+  filter: url(#mNeonHot);
+  animation: surge 0.34s steps(1) 2;
+}
+.hotspot.calling polygon.lit {
+  animation: surge 0.34s steps(1) 2, hum 3.6s ease-in-out 0.68s infinite;
+}
+.hotspot.calling .halo {
+  animation: pulse-hot 1.1s ease-in-out;
+}
 /* ...y el resto de luces baja para que destaque */
 .halo,
 .spill,
@@ -639,11 +651,62 @@ polygon.lit {
   transition: opacity 0.4s;
 }
 .kicker {
+  position: relative;
+  display: inline-block;
   font-family: var(--mono);
   font-size: 0.72rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--grey);
+}
+/* "PORTFOLIO" subrayado en rosa. En la entrada, el subrayado lo dibuja el cable que va hasta el
+   edificio (ver .fuse) y este aparece cuando el cable ya ha pasado */
+.kicker::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0.14em; /* sin el espaciado de después de la última letra */
+  bottom: -6px;
+  height: 2px;
+  background: #ff2e97;
+  box-shadow: 0 0 6px rgba(255, 46, 151, 0.55);
+}
+html.wiring .kicker::after {
+  opacity: 0;
+}
+/* El cable: una línea rosa de esquinas redondeadas con una chispa blanca en la punta */
+.fuse {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.fuse[hidden] {
+  display: none;
+}
+.fuse-line {
+  fill: none;
+  stroke: #ff2e97;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgba(255, 46, 151, 0.7));
+  transition: opacity 1.2s ease;
+}
+.fuse.spent .fuse-line {
+  opacity: 0;
+}
+.fuse-spark {
+  fill: #ffffff;
+  stroke: none;
+  filter: drop-shadow(0 0 3px #ff2e97) drop-shadow(0 0 9px #ff2e97);
+  transition: opacity 0.3s;
+}
+.fuse.spent .fuse-spark {
+  opacity: 0;
 }
 .intro h1 {
   margin-top: 20px;
@@ -653,51 +716,14 @@ polygon.lit {
   line-height: var(--display-leading);
   letter-spacing: var(--display-tracking);
 }
-.role {
-  margin-top: 20px;
-  font-size: 1.15rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+/* La lluvia lava la tinta del nombre: un lienzo encima lo repinta en el color del papel donde
+   acaban de pasar gotas (ver washName en main.js) */
+#name {
+  position: relative;
 }
-.tagline {
-  margin-top: 10px;
-  max-width: 42ch;
-  font-size: 1rem;
-  color: var(--grey);
-}
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin-top: 30px;
-  font-size: 0.84rem;
-}
-.legend .sq {
-  width: 10px;
-  height: 10px;
-  background: var(--c);
-}
-.legend .sq:nth-child(3) {
-  margin-right: 8px;
-}
-.cue {
-  margin-top: 36px;
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--soft);
-}
-.cue span {
-  display: inline-block;
-  margin-left: 4px;
-  animation: bob 1.8s ease-in-out infinite;
-}
-@keyframes bob {
-  50% {
-    transform: translateY(4px);
-  }
+.name-wet {
+  position: absolute;
+  pointer-events: none;
 }
 
 /* ── Navegación ─────────────────────────────────────────── */
@@ -840,6 +866,12 @@ html[data-mode="noche"] .nav-mode .rays {
   align-items: center;
   gap: 10px;
   transition: opacity 0.4s;
+}
+/* En el edificio no hay ascensor: se explora tocando las luces. Aparece dentro de las salas, para
+   pasar de una a otra sin volver */
+html:not(.room-open) .ruler {
+  opacity: 0;
+  pointer-events: none;
 }
 .ruler-read {
   text-align: center;
@@ -1654,15 +1686,6 @@ html.room-open .intro {
   }
   .intro h1 {
     font-size: clamp(2.8rem, 14vw, 3.6rem);
-  }
-  .tagline {
-    font-size: 0.95rem;
-  }
-  .legend {
-    font-size: 0.78rem;
-  }
-  .cue {
-    display: none;
   }
   .room-bar {
     padding: 78px 20px 14px;
