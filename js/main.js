@@ -79,6 +79,7 @@
     { name: P.name, theme: THEME, projects: P.projects, zones: SECTIONS, colorOf: (p) => areaOf(p.area).color },
     {
       hover(target, e, on) {
+        lightRain(target, on);
         if (target.kind === "zone") {
           labelFor[target.id]?.classList.toggle("hot", on);
           return;
@@ -662,6 +663,15 @@
   $("#brand").addEventListener("click", () => (state.open ? leave() : scrollToY(0)));
 
   // ── Lluvia fina ───────────────────────────────────────────
+  // La luz que se está mirando tiñe las gotas que caen cerca, como una farola bajo la lluvia
+  const glow = { target: null, last: null, k: 0 };
+  function lightRain(target, on) {
+    if (on) glow.target = glow.last = target;
+    else if (glow.target === target) glow.target = null;
+  }
+  const colorOfTarget = (t) => (t.kind === "zone" ? SECTIONS.find((s) => s.id === t.id).color : areaOf(t.item.p.area).color);
+  const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
   function startRain() {
     if (reduceMotion) return;
     const c = $("#rain");
@@ -684,13 +694,57 @@
     };
     size();
     addEventListener("resize", size);
+    // Zona iluminada: una elipse centrada en la luz, que se extiende más hacia abajo
+    const lightArea = () => {
+      glow.k += ((glow.target ? 1 : 0) - glow.k) * 0.12;
+      if (glow.k < 0.01 || !glow.last) return null;
+      const t = glow.last;
+      const p = toScreen(focusOf(t));
+      const w = (t.kind === "zone" ? B.zones[t.id].box.x1 - B.zones[t.id].box.x0 : 20) * G.s;
+      const rx = (w / 2 + 120) * dpr;
+      return { x: p.x * dpr, y: (p.y + 30) * dpr, rx, up: 110 * dpr, down: 230 * dpr, rgb: rgbOf(colorOfTarget(t)), k: glow.k };
+    };
+    // Gotas de más que solo se ven dentro de la luz (en coordenadas relativas a la zona iluminada)
+    const sheen = Array.from({ length: 34 }, () => ({ u: Math.random() * 2 - 1, f: Math.random(), l: 12 + Math.random() * 16, v: 10 + Math.random() * 6 }));
     const frame = () => {
       requestAnimationFrame(frame);
       if (state.open) return;
       ctx.clearRect(0, 0, W, H);
-      ctx.lineWidth = 0.8 * dpr;
+      const L = lightArea();
+      if (L) {
+        const top = L.y - L.up;
+        const span = L.up + L.down;
+        for (const s of sheen) {
+          const x = L.x + s.u * L.rx;
+          const y = top + s.f * span;
+          const dy = (y - L.y) / (y < L.y ? L.up : L.down);
+          const i = Math.max(0, 1 - s.u * s.u - dy * dy) * L.k;
+          s.f += (s.v * dpr) / span;
+          if (s.f > 1) Object.assign(s, { f: 0, u: Math.random() * 2 - 1 });
+          if (i <= 0) continue;
+          ctx.strokeStyle = `rgba(${L.rgb.join(", ")}, ${(0.75 * i).toFixed(3)})`;
+          ctx.lineWidth = (0.7 + 0.5 * i) * dpr;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x - s.l * dpr * 0.08, y + s.l * dpr);
+          ctx.stroke();
+        }
+      }
       for (const d of drops) {
-        ctx.strokeStyle = `rgba(18, 18, 18, ${d.o})`;
+        let i = 0;
+        if (L) {
+          const dx = (d.x - L.x) / L.rx;
+          const dy = (d.y + d.l / 2 - L.y) / (d.y < L.y ? L.up : L.down);
+          i = Math.max(0, 1 - dx * dx - dy * dy) * L.k;
+        }
+        if (i > 0) {
+          const [r, g, b] = L.rgb.map((v) => Math.round(18 + (v - 18) * Math.min(1, i * 1.6)));
+          ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${(d.o + (0.9 - d.o) * i).toFixed(3)})`;
+          ctx.lineWidth = (0.8 + 0.6 * i) * dpr;
+        } else {
+          ctx.strokeStyle = `rgba(18, 18, 18, ${d.o})`;
+          ctx.lineWidth = 0.8 * dpr;
+        }
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);
         ctx.lineTo(d.x - d.l * 0.08, d.y + d.l);

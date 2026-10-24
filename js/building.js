@@ -162,6 +162,12 @@ const Building = (() => {
     el("feMergeNode", { in: "b" }, m);
     el("feMergeNode", { in: "b" }, m);
     el("feMergeNode", { in: "SourceGraphic" }, m);
+    // El mismo brillo con más tensión, para la luz que se está mirando
+    const hot = el("filter", { id: "mNeonHot", x: "-200%", y: "-200%", width: "500%", height: "500%" }, d);
+    el("feGaussianBlur", { in: "SourceGraphic", stdDeviation: 2.5, result: "b" }, hot);
+    el("feGaussianBlur", { in: "SourceGraphic", stdDeviation: 9, result: "mid" }, hot);
+    const mh = el("feMerge", {}, hot);
+    for (const n of ["mid", "mid", "b", "b", "b", "SourceGraphic"]) el("feMergeNode", { in: n }, mh);
   }
 
   // Degradado radial de halo para un color (se crea la primera vez que se pide)
@@ -451,7 +457,7 @@ const Building = (() => {
   function crownArches(zg, color) {
     const base = { x0: 250, x1: 350, z0: 40, z1: 80, yBot: LAST.yTop - CORNICE, yTop: LAST.yTop - CORNICE - 34 };
     box(zg, base);
-    const [bx, by] = P(base.x0, base.yTop, base.z0);
+    const [bx] = P(base.x0, base.yTop, base.z0);
 
     const CX = 300;
     const N = 5;
@@ -491,10 +497,33 @@ const Building = (() => {
 
     const apex = topArch.yb - topArch.w;
     const [ax0] = P(CX - at(0).w, 0, at(0).z);
+    // Contorno al pasar el ratón: sigue la silueta de toda la corona (arcos delanteros y traseros
+    // y la base) a unos pasos de distancia, abierto por abajo
+    const PAD = 7;
+    const domes = [];
+    for (let i = 0; i < N; i++) {
+      const a = at(i);
+      for (const z of [a.z, a.z + DEPTH]) domes.push({ cx: CX + z * OB.x, cy: a.yb + z * OB.y, r: a.w + PAD });
+    }
+    const [, boxTop] = P(base.x1, base.yTop, base.z1);
+    const [boxRight] = P(base.x1, base.yTop, base.z1);
+    const [, botL] = P(base.x0, base.yBot, base.z0);
+    const [, botR] = P(base.x1, base.yBot, base.z1);
+    const xL = Math.min(...domes.map((d) => d.cx - d.r));
+    const xR = Math.max(boxRight + PAD, ...domes.map((d) => d.cx + d.r));
+    const topAt = (x) => {
+      let y = x >= bx - PAD && x <= boxRight + PAD ? boxTop - PAD : Infinity;
+      for (const d of domes) if (Math.abs(x - d.cx) <= d.r) y = Math.min(y, d.cy - Math.sqrt(d.r * d.r - (x - d.cx) ** 2));
+      return y;
+    };
+    const outline = [`M${xL.toFixed(1)},${botL.toFixed(1)}`];
+    for (let x = xL; x < xR; x += 1) outline.push(`L${x.toFixed(1)},${topAt(x).toFixed(1)}`);
+    outline.push(`L${xR.toFixed(1)},${topAt(xR - 0.01).toFixed(1)} L${xR.toFixed(1)},${botR.toFixed(1)}`);
+
     return {
       box: { x0: bx, x1: bx + 100 + (base.z1 - base.z0) * OB.x, y0: apex, y1: base.yBot },
       focus: { x: CX + at(0).z * OB.x, y: base.yTop - 30 + at(0).z * OB.y },
-      ring: { x: bx - 6, y: by - 6, width: 112, height: base.yBot - base.yTop + 12 },
+      ring: { class: "ring outline", d: outline.join(" ") },
       hit: { x: ax0, y: apex - 10, width: at(0).w * 2 + 10, height: base.yBot - apex + 10 },
     };
   }
@@ -523,10 +552,12 @@ const Building = (() => {
       const zg = el("g", { class: "hotspot zone", tabindex: 0, role: "button", "aria-label": z.label }, layer);
       let box;
       let side = []; // ventanas de la cara lateral (no cuelgan del grupo de la zona)
+      let sideLights = null;
       let focus;
 
       if (z.type === "crown") {
-        const ring = el("rect", { class: "ring" }, zg);
+        // Con arcos, el contorno sigue la silueta de la corona; si no, es un rectángulo
+        const ring = el(T.crown === "arches" ? "path" : "rect", { class: "ring" }, zg);
         const c = T.crown === "arches" ? crownArches(zg, z.color) : crownSteps(zg, z.color);
         for (const k in c.ring) ring.setAttribute(k, c.ring[k]);
         el("rect", { ...c.hit, class: "hit" }, zg);
@@ -553,6 +584,11 @@ const Building = (() => {
           w.g.style.visibility = "hidden";
           neonPane(recessed(zg, w.x, w.y, w.w, row.h, z.color, WIN_DEPTH, T.frame, WIN_OPTS).pane, z.color);
         });
+        // Las de la cara lateral se agrupan (dentro de esa cara) para que respondan con su planta
+        if (row.side.length) {
+          sideLights = el("g", { class: "hotspot side-lights" }, row.side[0].parentNode);
+          row.side.forEach((s) => sideLights.append(s));
+        }
         row.side.forEach((s) => neonPane(s, z.color));
         side = row.side;
         const t = row.tier;
@@ -565,6 +601,7 @@ const Building = (() => {
       const target = { kind: "zone", id: z.id };
       const hot = (on) => {
         zg.classList.toggle("hot", on);
+        sideLights?.classList.toggle("hot", on);
         handlers.hover(target, null, on);
       };
       zg.addEventListener("pointerenter", () => hot(true));

@@ -261,6 +261,14 @@ html.room-open .rip {
 #tower.dark .hotspot .ring {
   stroke: #ffffff;
 }
+/* El contorno de la corona va por fuera, sobre el papel: en tinta */
+#tower .hotspot .ring.outline {
+  stroke: var(--ink);
+}
+/* Ventanas laterales de una planta: siguen a su planta pero no se pueden pulsar */
+.side-lights {
+  pointer-events: none;
+}
 .hotspot {
   cursor: pointer;
   outline: none;
@@ -276,7 +284,7 @@ html.room-open .rip {
   opacity: 0;
   transition: opacity 0.2s;
 }
-.hotspot.hot .ring,
+/* Con el ratón no hay recuadro (la luz ya responde); con el teclado sí */
 .hotspot:focus-visible .ring,
 .pw.ping .ring {
   opacity: 1;
@@ -301,8 +309,40 @@ polygon.lit {
     opacity: 0.86;
   }
 }
+/* Al pasar por encima: subida de tensión, un parpadeo rápido y más brillo */
 .hotspot.hot .lit {
-  animation-duration: 0.9s;
+  filter: url(#mNeonHot);
+  animation: surge 0.34s steps(1);
+}
+.hotspot.hot polygon.lit {
+  animation: surge 0.34s steps(1), hum 0.9s ease-in-out 0.34s infinite;
+}
+@keyframes surge {
+  0% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.35;
+  }
+  40% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.6;
+  }
+  80% {
+    opacity: 1;
+  }
+}
+/* ...y el resto de luces baja para que destaque */
+.halo,
+.spill,
+.rev-lit {
+  transition: opacity 0.3s, transform 0.4s var(--ease);
+}
+#tower:has(.hotspot.hot) .hotspot:not(.hot) :is(.lit, .halo, .spill, .rev-lit) {
+  opacity: 0.25;
+  animation: none;
 }
 .pw.muted .lit {
   fill: #161616;
@@ -328,7 +368,26 @@ polygon.lit {
   }
 }
 .hotspot.hot .halo {
-  animation-duration: 0.8s;
+  animation: pulse-hot 1.1s ease-in-out infinite;
+}
+@keyframes pulse-hot {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1.15);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.5);
+  }
+}
+/* La luz que cae sobre la fachada se alarga */
+.spill {
+  transform-box: fill-box;
+  transform-origin: top;
+}
+.hotspot.hot .spill {
+  transform: scale(1.15, 1.8);
 }
 .pw.muted .halo,
 .pw.muted .spill {
