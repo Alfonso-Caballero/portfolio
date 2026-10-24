@@ -57,9 +57,7 @@
   // ── Edificio ──────────────────────────────────────────────
   const tower = $("#tower");
   const towerLayer = $("#tower-layer");
-  const labelsEl = $("#labels");
   const tip = $("#tip");
-  const labelFor = {};
 
   const placeTip = (e) => {
     const w = tip.offsetWidth;
@@ -78,22 +76,33 @@
       hover(target, e, on) {
         lightRain(target, on);
         Sound.hover(on, levelOf(target));
-        if (target.kind === "zone") {
-          labelFor[target.id]?.classList.toggle("hot", on);
-          return;
-        }
-        if (!on || e.pointerType !== "mouse") {
+        // Ficha al pasar por encima: la planta y qué hay en ella. Con ratón sigue al puntero; al llegar
+        // con el teclado a una planta se coloca junto a ella. En pantallas táctiles no hace falta
+        const touch = e && e.pointerType && e.pointerType !== "mouse";
+        if (!on || touch || (!e && target.kind === "project")) {
           tip.hidden = true;
           return;
         }
-        const it = target.item;
-        const a = areaOf(it.p.area);
-        tip.style.setProperty("--c", a.color);
+        let color, meta, title;
+        if (target.kind === "zone") {
+          const s = SECTIONS.find((x) => x.id === target.id);
+          [color, meta, title] = [s.color, `${s.n} — ${placeOf(s)}`, s.label];
+        } else {
+          const it = target.item;
+          const a = areaOf(it.p.area);
+          [color, meta, title] = [a.color, `Planta ${it.floor} — ${a.label}`, esc(it.p.title)];
+        }
+        tip.style.setProperty("--c", color);
         tip.innerHTML = `
-          <span class="tip-meta"><i></i>Planta ${it.floor} — ${a.label}</span>
-          <strong>${esc(it.p.title)}</strong>`;
+          <span class="tip-meta"><i></i>${meta}</span>
+          <strong>${title}</strong>`;
         tip.hidden = false;
-        placeTip(e);
+        if (e) placeTip(e);
+        else {
+          const z = B.zones[target.id];
+          const p = toScreen({ x: z.box.x1, y: (z.box.y0 + z.box.y1) / 2 });
+          placeTip({ clientX: p.x, clientY: p.y - 30 });
+        }
       },
       move(e) {
         if (!tip.hidden) placeTip(e);
@@ -101,21 +110,6 @@
       open: (target, e, el) => enter(target, e, el),
     }
   );
-
-  for (const s of SECTIONS) {
-    const zone = B.zones[s.id];
-    if (!zone) continue;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = `zl ${s.side}`;
-    b.style.setProperty("--c", s.color);
-    b.innerHTML = `<span class="zl-n">${s.n}</span><span class="zl-name">${s.label}</span>`;
-    b.addEventListener("mouseenter", () => zone.hot(true));
-    b.addEventListener("mouseleave", () => zone.hot(false));
-    b.addEventListener("click", () => enter({ kind: "zone", id: s.id }, null, b));
-    labelsEl.appendChild(b);
-    labelFor[s.id] = b;
-  }
 
   // ── Cámara: el scroll baja por el edificio ────────────────
   const groundSvg = $("#ground");
@@ -255,22 +249,9 @@
 
     layoutRip();
     layoutClouds();
+    layoutMoon();
     placeStops();
-    placeLabels();
     render();
-  }
-
-  function placeLabels() {
-    for (const s of SECTIONS) {
-      const z = B.zones[s.id];
-      const b = labelFor[s.id];
-      if (!z) continue;
-      const y = G.topPad + ((z.box.y0 + z.box.y1) / 2) * G.s;
-      const x = G.mobile ? z.focus.x : s.side === "left" ? z.box.x0 : z.box.x1;
-      b.classList.toggle("center", G.mobile);
-      b.style.left = `${G.left + x * G.s}px`;
-      b.style.top = `${y}px`;
-    }
   }
 
   // ── Nubes: capas de bruma que la cámara atraviesa al bajar ─
@@ -325,6 +306,20 @@
       }
       Object.assign(c.el.style, { left: `${G.left + 300 * G.s - w / 2}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` });
     }
+  }
+
+  // Luna (modo noche): detrás de la corona, sin meterse bajo el menú; al bajar sube más despacio
+  // que el edificio, como algo que está mucho más lejos
+  const moon = $("#moon");
+  let moonGeo = null; // centro y radio, en coordenadas del edificio sin desplazar
+  function layoutMoon() {
+    const c = B.zones[SECTIONS.find((s) => s.type === "crown")?.id]?.box;
+    if (!c) return;
+    const d = Math.min((c.x1 - c.x0) * G.s * 3.3, G.Hv * 0.6);
+    const cx = G.left + ((c.x0 + c.x1) / 2) * G.s;
+    const cy = Math.max(G.topPad + ((c.y0 + c.y1) / 2) * G.s, 96 + d / 2);
+    Object.assign(moon.style, { width: `${d}px`, height: `${d}px`, left: `${cx - d / 2}px`, top: `${cy - d / 2}px` });
+    moonGeo = { cx, cy, r: d / 2 };
   }
 
   // ── Ascensor: hace de barra de scroll ─────────────────────
@@ -424,6 +419,7 @@
     intro.style.translate = `0 ${-y * 0.2}px`;
     intro.style.visibility = fade ? "visible" : "hidden";
 
+    moon.style.transform = `translate3d(0, ${(y * 0.25).toFixed(1)}px, 0)`;
     for (const c of CLOUDS) c.el.style.transform = `translate3d(0, ${(-(c.f - 1) * (y - c.s0)).toFixed(1)}px, 0)`;
 
     updateLift(y);
@@ -537,10 +533,9 @@
   const setZ = (els, z) => els.forEach((el) => (el.style.zIndex = z));
 
   // Al pulsar una luz la página cambia antes de que el ratón salga de ella: se limpia a mano todo
-  // lo que estaba señalado (la luz y su planta lateral, su etiqueta, la lluvia de color, la ficha)
+  // lo que estaba señalado (la luz y su planta lateral, la lluvia de color, la ficha)
   function clearHover() {
     tower.querySelectorAll(".hot").forEach((el) => el.classList.remove("hot"));
-    labelsEl.querySelectorAll(".hot").forEach((el) => el.classList.remove("hot"));
     glow.target = null;
     tip.hidden = true;
   }
@@ -891,7 +886,80 @@
   soundBtn.addEventListener("click", () => {
     const on = Sound.toggle();
     soundBtn.setAttribute("aria-pressed", String(on));
+    soundBtn.setAttribute("aria-label", on ? "Desactivar sonido" : "Activar sonido");
     soundBtn.classList.toggle("on", on);
+  });
+
+  // Día y noche: por defecto, lo que prefiera el sistema (se aplica ya en el <head>); la elección
+  // se recuerda en este navegador. Al cambiar, los neones se vuelven a encender parpadeando
+  const modeBtn = $("#mode-btn");
+  const isNight = () => root.dataset.mode === "noche";
+  function setMode(night) {
+    if (night) root.dataset.mode = "noche";
+    else delete root.dataset.mode;
+    modeBtn.setAttribute("aria-pressed", String(night));
+    modeBtn.setAttribute("aria-label", night ? "Modo día" : "Modo noche");
+    modeBtn.title = night ? "Modo día" : "Modo noche";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(root).getPropertyValue("--paper").trim());
+  }
+  setMode(isNight());
+  // El cambio de modo es quitar o poner el plano de papel: de día a noche, el papel se contrae
+  // hasta quedar convertido en la luna; de noche a día, la luna se expande hasta cubrirlo todo.
+  // Se hace con una transición de vista del navegador (si no la tiene, cambia sin más)
+  modeBtn.addEventListener("click", async () => {
+    const night = !isNight();
+    Sound.mode(night);
+    try {
+      localStorage.setItem("modo", night ? "noche" : "dia");
+    } catch {}
+    if (!document.startViewTransition || reduceMotion || !moonGeo) setMode(night);
+    else {
+      // Si la luna está a la vista (en el edificio, sin haber bajado mucho) el gesto acaba o empieza
+      // en ella; si no (dentro de una sala o más abajo), en la bombilla del menú: se apaga o se
+      // enciende la luz. La luna sube al bajar un cuarto menos que el edificio
+      let x = moonGeo.cx;
+      let y = moonGeo.cy - 0.75 * clamp(scrollY, 0, G.D);
+      let r = moonGeo.r;
+      if (state.open || y + r * 0.5 < 0) {
+        const b = modeBtn.getBoundingClientRect();
+        [x, y, r] = [b.left + b.width / 2, b.top + b.height / 2, 0];
+      }
+      const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 40;
+      const big = `circle(${far.toFixed(0)}px at ${x.toFixed(0)}px ${y.toFixed(0)}px)`;
+      const small = `circle(${r.toFixed(0)}px at ${x.toFixed(0)}px ${y.toFixed(0)}px)`;
+      root.classList.toggle("to-night", night);
+      root.classList.toggle("to-day", !night);
+      const vt = document.startViewTransition(() => setMode(night));
+      let anim = null;
+      try {
+        await vt.ready;
+        // Al final de la contracción el círculo de papel se funde con la luna real, y al inicio de
+        // la expansión la luna se funde con el papel: así no hay saltos en ningún extremo
+        const ease = "cubic-bezier(0.7, 0, 0.2, 1)";
+        const frames = night
+          ? [
+              { clipPath: big, opacity: 1, easing: ease },
+              { clipPath: small, opacity: 1, offset: 0.84 },
+              { clipPath: small, opacity: 0 },
+            ]
+          : [
+              { clipPath: small, opacity: 0 },
+              { clipPath: small, opacity: 1, offset: 0.16, easing: ease },
+              { clipPath: big, opacity: 1 },
+            ];
+        // fill: se queda en el estado final hasta que el navegador retira la transición; sin esto, la
+        // capa vuelve un instante a pantalla completa y se ve un destello
+        anim = root.animate(frames, { duration: 1300, fill: "forwards", pseudoElement: night ? "::view-transition-old(root)" : "::view-transition-new(root)" });
+        await vt.finished;
+      } catch {
+        // Si se vuelve a pulsar antes de acabar, esta transición se salta (el modo ya se aplica igual)
+      } finally {
+        // Se retira al acabar: si se quedara congelada, en el siguiente cambio se aplicaría a la nueva
+        // capa y la escondería de golpe, dejando ver el fondo
+        anim?.cancel();
+      }
+      root.classList.remove("to-night", "to-day");
+    }
   });
 
   // ── Lluvia fina ───────────────────────────────────────────
@@ -969,6 +1037,7 @@
           ctx.stroke();
         }
       }
+      const base = isNight() ? [226, 230, 240] : [18, 18, 18]; // de noche, gotas claras
       for (const d of drops) {
         let i = 0;
         if (L) {
@@ -977,11 +1046,11 @@
           i = Math.max(0, 1 - dx * dx - dy * dy) * L.k;
         }
         if (i > 0) {
-          const [r, g, b] = L.rgb.map((v) => Math.round(18 + (v - 18) * Math.min(1, i * 1.6)));
+          const [r, g, b] = L.rgb.map((v, k) => Math.round(base[k] + (v - base[k]) * Math.min(1, i * 1.6)));
           ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${(d.o + (0.9 - d.o) * i).toFixed(3)})`;
           ctx.lineWidth = (0.8 + 0.6 * i) * dpr;
         } else {
-          ctx.strokeStyle = `rgba(18, 18, 18, ${d.o})`;
+          ctx.strokeStyle = `rgba(${base.join(", ")}, ${d.o})`;
           ctx.lineWidth = 0.8 * dpr;
         }
         ctx.beginPath();
@@ -1005,7 +1074,6 @@
   const crownSection = SECTIONS.find((s) => s.type === "crown");
   const crown = B.zones[crownSection?.id]?.g;
   const tubes = [...Object.values(B.zones).map((z) => z.g).filter((g) => g !== crown), ...B.projects.map((it) => it.g)];
-  const labelOf = new Map(SECTIONS.filter((s) => B.zones[s.id]).map((s) => [B.zones[s.id].g, labelFor[s.id]]));
   const sideOf = new Map(Object.values(B.zones).map((z) => [z.g, z.side || []]));
   const inView = (el) => {
     const r = el.getBoundingClientRect();
@@ -1015,21 +1083,14 @@
   const setLit = (g, on) => {
     for (const el of [g, ...(sideOf.get(g) || [])]) el.classList.toggle("unlit", !on);
   };
-  // Apaga una luz (y oculta la etiqueta de su sección) hasta que le toque encenderse
-  const sleep = (g) => {
-    setLit(g, false);
-    labelOf.get(g)?.classList.add("dormant");
-  };
-  const wake = (g) => {
-    setLit(g, true);
-    labelOf.get(g)?.classList.remove("dormant");
-  };
+  // Apaga una luz hasta que le toque encenderse, o la enciende sin más
+  const sleep = (g) => setLit(g, false);
+  const wake = (g) => setLit(g, true);
 
-  // Parpadeo de tubo de neón al arrancar; la etiqueta se dibuja a la vez.
+  // Parpadeo de tubo de neón al arrancar.
   // Mientras haya alguno parpadeando, las luces cambian sin transición
   let igniting = 0;
   async function flicker(el, skipped = () => false) {
-    labelOf.get(el)?.classList.remove("dormant");
     tower.classList.toggle("igniting", ++igniting > 0);
     for (const ms of [50, 80, 40, 170, 70, 60]) {
       if (skipped()) break;
@@ -1092,7 +1153,6 @@
       done = true;
       for (const el of [...crownLights, crown]) el?.classList.remove("unlit");
       visible.forEach(wake);
-      labelOf.get(crown)?.classList.remove("dormant");
       tower.classList.remove("powering");
       ripCode.classList.remove("off");
       ripText.querySelector(".exec")?.classList.remove("exec");
@@ -1105,7 +1165,6 @@
     ripCode.classList.add("off");
     visible.forEach(sleep);
     for (const el of crownLights) el.classList.add("unlit");
-    labelOf.get(crown)?.classList.add("dormant");
 
     // Líneas de código que se ven por la rasgadura, repartidas entre las luces que encienden
     const ripBox = ripEl.getBoundingClientRect();
@@ -1140,7 +1199,6 @@
     await wait(150);
     // La corona, en cascada desde abajo
     const lights = crownLights.map((el) => [el, el.getBoundingClientRect()]).sort((a, b) => b[1].top - a[1].top || a[1].left - b[1].left);
-    labelOf.get(crown)?.classList.remove("dormant");
     for (const [el] of lights) {
       if (done) return;
       el.classList.remove("unlit");

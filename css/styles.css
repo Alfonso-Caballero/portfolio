@@ -18,6 +18,17 @@
   --ease: cubic-bezier(0.7, 0, 0.25, 1);
   color-scheme: light;
 }
+/* Modo noche: el mismo dibujo en negativo, como tinta blanca sobre papel negro. La torre sigue
+   siendo negra, pero sus aristas se dibujan con línea clara; los neones son lo más luminoso */
+html[data-mode="noche"] {
+  --paper: #0b0b0c;
+  --ink: #ece9e2;
+  --grey: #9c9a93;
+  --soft: #6f6e69;
+  --line: rgba(236, 233, 226, 0.14);
+  --mist: #1c1c1f; /* bruma, algo más clara que el fondo */
+  color-scheme: dark;
+}
 
 /* ── Base ───────────────────────────────────────────────── */
 *,
@@ -28,6 +39,7 @@
 
 html {
   background: var(--paper);
+  transition: background-color 0.5s;
   scrollbar-width: none; /* la regla de plantas hace de barra de scroll */
 }
 html::-webkit-scrollbar {
@@ -259,6 +271,48 @@ html.room-open .rip {
 #tower.dark .hotspot .ring {
   stroke: #ffffff;
 }
+/* Cambio de día a noche y al revés: sin el fundido por defecto del navegador; lo hace todo el
+   recorte circular sobre la luna (ver main.js). De día a noche va encima el día, que se contrae */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.to-night::view-transition-old(root) {
+  z-index: 2;
+}
+/* De noche a día, la capa del día nace invisible: solo se ve a medida que la animación la
+   descubre desde la luna (sin esto, a veces asomaba entera un instante antes de empezar) */
+html.to-day::view-transition-new(root) {
+  opacity: 0;
+}
+/* De noche la torre se dibuja con tinta blanca: las aristas (el color de línea de la torre negra,
+   #2f2f34) en blanco roto y los marcos de las ventanas (#34343a) con un trazo más tenue */
+html[data-mode="noche"] #tower [stroke="#2f2f34"] {
+  stroke: #e9e6df;
+}
+html[data-mode="noche"] #tower [stroke="#34343a"] {
+  stroke: rgba(233, 230, 223, 0.32);
+}
+/* La antena (negro puro) se dibuja en claro; los charcos, algo más claros que el fondo */
+html[data-mode="noche"] #tower [fill="#111111"] {
+  fill: #e9e6df;
+}
+html[data-mode="noche"] #ground [fill="#111111"] {
+  fill: #19191c;
+}
+/* Luna de cartel Art Déco detrás de la corona, solo de noche */
+.moon {
+  position: absolute;
+  display: none;
+  border-radius: 50%;
+  background: #ece9e2;
+  pointer-events: none;
+  will-change: transform;
+}
+html[data-mode="noche"] .moon {
+  display: block;
+}
 /* El contorno de la corona va por fuera, sobre el papel: en tinta */
 #tower .hotspot .ring.outline {
   stroke: var(--ink);
@@ -468,9 +522,9 @@ polygon.lit {
   border-radius: 50%;
   background: radial-gradient(
     closest-side,
-    color-mix(in srgb, var(--paper) 88%, transparent) 0%,
-    color-mix(in srgb, var(--paper) 55%, transparent) 40%,
-    color-mix(in srgb, var(--paper) 16%, transparent) 75%,
+    color-mix(in srgb, var(--mist, var(--paper)) 88%, transparent) 0%,
+    color-mix(in srgb, var(--mist, var(--paper)) 55%, transparent) 40%,
+    color-mix(in srgb, var(--mist, var(--paper)) 16%, transparent) 75%,
     transparent 100%
   );
 }
@@ -523,128 +577,6 @@ polygon.lit {
   50% {
     opacity: 0;
   }
-}
-
-/* Etiquetas de zona */
-.labels {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.zl {
-  position: absolute;
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  font-size: 0.88rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.zl.left {
-  transform: translate(calc(-100% - 56px), -50%);
-}
-.zl.right {
-  transform: translate(56px, -50%);
-}
-.zl::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  width: 40px;
-  height: 1px;
-  background: var(--ink);
-  opacity: 0.4;
-}
-.zl.left::before {
-  left: calc(100% + 8px);
-  transform-origin: right;
-}
-.zl.right::before {
-  right: calc(100% + 8px);
-  transform-origin: left;
-}
-/* La etiqueta se dibuja cuando se enciende su planta: el cuadro junto al edificio,
-   la línea creciendo hacia fuera y por último el texto */
-.zl::before {
-  transition: transform 0.45s var(--ease) 0.15s;
-}
-.zl::after {
-  transition: transform 0.25s var(--ease);
-}
-.zl > span {
-  transition: opacity 0.4s 0.45s, translate 0.5s var(--ease) 0.45s;
-}
-.zl.dormant::before {
-  transform: scaleX(0);
-  transition: none;
-}
-.zl.dormant::after {
-  transform: scale(0);
-  transition: none;
-}
-.zl.dormant > span {
-  opacity: 0;
-  transition: none;
-}
-.zl.left.dormant > span {
-  translate: 10px 0;
-}
-.zl.right.dormant > span {
-  translate: -10px 0;
-}
-.zl::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  margin-top: -3.5px;
-  background: var(--c);
-}
-.zl.left::after {
-  left: calc(100% + 49px);
-}
-.zl.right::after {
-  right: calc(100% + 49px);
-}
-.zl-n {
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  color: var(--soft);
-}
-.zl-name {
-  position: relative;
-}
-.zl-name::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -3px;
-  height: 2px;
-  background: var(--c);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.35s var(--ease);
-}
-.zl:hover .zl-name::after,
-.zl.hot .zl-name::after {
-  transform: scaleX(1);
-}
-.zl.center {
-  transform: translate(-50%, -50%);
-  padding: 4px 8px;
-  background: color-mix(in srgb, var(--paper) 90%, transparent);
-}
-.zl.center::before,
-.zl.center::after {
-  display: none;
 }
 
 /* ── Separador entre hojas: una hoja del color del sitio al que se va, con su nombre ── */
@@ -850,57 +782,47 @@ html.pushing .ruler {
   transform: translate(-2px, -2px);
   box-shadow: 4px 4px 0 #ff2e97;
 }
-/* Botón de sonido: tres barras quietas mientras está apagado; se mueven al activarlo */
-.nav-sound {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 4px;
+/* Iconos del menú: bombilla (día/noche) y altavoz (sonido), solo dibujo, sin texto */
+.nav-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   border: 0;
   background: none;
-  font-size: 0.86rem;
-  font-weight: 500;
   color: var(--grey);
   cursor: pointer;
   transition: color 0.2s;
 }
-.nav-sound:hover,
-.nav-sound.on {
+.nav-icon:hover,
+.nav-icon:focus-visible {
   color: var(--ink);
 }
-.nav-sound i {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 11px;
+.nav-icon svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.nav-sound b {
-  width: 2px;
-  height: 5px;
-  background: currentColor;
+.nav-icon path {
+  transition: opacity 0.3s;
 }
-.nav-sound b:nth-child(2) {
-  height: 10px;
+/* Bombilla: de día encendida, con sus rayos; de noche apagada */
+html[data-mode="noche"] .nav-mode .rays {
+  opacity: 0;
 }
-.nav-sound b:nth-child(3) {
-  height: 7px;
+/* Altavoz: con ondas si suena; con una x si está apagado */
+.nav-sound .waves,
+.nav-sound.on .mute {
+  opacity: 0;
 }
-.nav-sound.on b {
-  animation: eq 0.9s ease-in-out infinite alternate;
+.nav-sound.on .waves {
+  opacity: 1;
 }
-.nav-sound.on b:nth-child(2) {
-  animation-delay: -0.4s;
-}
-.nav-sound.on b:nth-child(3) {
-  animation-delay: -0.7s;
-}
-@keyframes eq {
-  from {
-    height: 3px;
-  }
-  to {
-    height: 11px;
-  }
+.nav-sound.on {
+  color: var(--ink);
 }
 .menu-btn {
   display: none;
@@ -973,8 +895,8 @@ html.pushing .ruler {
   width: 16px;
   height: 46vh;
   margin-top: 16px;
-  border-left: 1px solid rgba(18, 18, 18, 0.28);
-  border-right: 1px solid rgba(18, 18, 18, 0.28);
+  border-left: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
   cursor: pointer;
 }
 .pulley {
@@ -1058,14 +980,14 @@ html.pushing .ruler {
   width: 8px;
   height: 1px;
   margin-left: -10px;
-  background: rgba(18, 18, 18, 0.28);
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
 }
 .lift-btn b {
   display: grid;
   place-items: center;
   width: 22px;
   height: 22px;
-  border: 1px solid rgba(18, 18, 18, 0.3);
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
   background: var(--paper);
   font-family: var(--mono);
   font-size: 0.56rem;
@@ -1176,7 +1098,7 @@ html.room-open .intro {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(18, 18, 18, 0.3) transparent;
+  scrollbar-color: color-mix(in srgb, var(--ink) 30%, transparent) transparent;
   background: var(--paper);
   container: room / inline-size;
   visibility: hidden;
@@ -1681,12 +1603,6 @@ html.room-open .intro {
 }
 
 @media (max-width: 760px) {
-  /* En móvil el botón de sonido se queda solo con el icono */
-  .nav-sound {
-    gap: 0;
-    padding: 9px 6px;
-    font-size: 0;
-  }
   .rip {
     display: none;
   }
@@ -1747,9 +1663,6 @@ html.room-open .intro {
   }
   .cue {
     display: none;
-  }
-  .zl {
-    font-size: 0.74rem;
   }
   .room-bar {
     padding: 78px 20px 14px;

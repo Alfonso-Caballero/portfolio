@@ -42,19 +42,18 @@ const Sound = (() => {
   }
 
   // La gota: un "plip" que sube de tono de golpe y, encima, un "tin" vítreo brevísimo.
-  // Una leve variación de tono en cada una para que no suene mecánica
-  function drop(level) {
-    const f = noteFor(level) * Math.pow(2, (Math.random() - 0.5) * 0.03);
-    const t = ctx.currentTime;
+  // decay alarga la cola (para notas más calmadas) y glass deja o quita el tin
+  function plip(f, at = 0, { decay = 0.12, level = 0.19, glass = true } = {}) {
+    const t = ctx.currentTime + at;
     const out = ctx.createGain();
-    out.gain.value = 0.19;
+    out.gain.value = level;
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.frequency.value = 6500;
     out.connect(lp);
     lp.connect(master);
     lp.connect(reverb);
-    const tone = (from, to, glide, peak, decay) => {
+    const tone = (from, to, glide, peak, length) => {
       const osc = ctx.createOscillator();
       osc.type = "sine";
       osc.frequency.setValueAtTime(from, t);
@@ -62,15 +61,23 @@ const Sound = (() => {
       const env = ctx.createGain();
       env.gain.setValueAtTime(0, t);
       env.gain.linearRampToValueAtTime(peak, t + 0.002);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + length);
       osc.connect(env).connect(out);
       osc.start(t);
-      osc.stop(t + decay + 0.05);
+      osc.stop(t + length + 0.05);
     };
-    tone(f * 0.55, f * 1.08, 0.05, 1, 0.12);
-    tone(f * 4.18, 0, 0, 0.22, 0.05); // el cristal
-    tone(f * 6.3, 0, 0, 0.08, 0.03);
+    tone(f * 0.55, f * 1.08, 0.05, 1, decay);
+    if (glass) {
+      tone(f * 4.18, 0, 0, 0.22, 0.05); // el cristal
+      tone(f * 6.3, 0, 0, 0.08, 0.03);
+    }
   }
+  // Al pasar por una luz: su nota, con una leve variación para que no suene mecánica
+  const drop = (level) => plip(noteFor(level) * Math.pow(2, (Math.random() - 0.5) * 0.03));
+  // Botones: una sola gota, sin melodía. Al activar el sonido, una gota de cristal
+  const hello = () => plip(880);
+  // Al pasar a noche, una gota más grave y suave, sin el tin; al volver al día, más aguda y brillante
+  const modeChange = (night) => (night ? plip(523.3, 0, { decay: 0.32, level: 0.17, glass: false }) : plip(1046.5));
 
   // "Ding" de ascensor al llegar a la planta: una campana suave y limpia, con eco
   function ding() {
@@ -105,7 +112,8 @@ const Sound = (() => {
       if (!ctx) build();
       on = !on;
       if (on) ctx.resume();
-      master.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.15);
+      master.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.02);
+      if (on) hello();
       return on;
     },
     // level: 0 (calle) … 1 (corona); solo suena al entrar en la luz
@@ -114,6 +122,9 @@ const Sound = (() => {
     },
     ding() {
       if (on) ding();
+    },
+    mode(night) {
+      if (on) modeChange(night);
     },
   };
 })();

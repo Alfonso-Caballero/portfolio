@@ -628,13 +628,14 @@ const Building = (() => {
       }
 
       const target = { kind: "zone", id: z.id };
-      const hot = (on) => {
+      const hot = (on, e = null) => {
         zg.classList.toggle("hot", on);
         sideLights?.classList.toggle("hot", on);
-        handlers.hover(target, null, on);
+        handlers.hover(target, e, on);
       };
-      zg.addEventListener("pointerenter", () => hot(true));
-      zg.addEventListener("pointerleave", () => hot(false));
+      zg.addEventListener("pointerenter", (e) => hot(true, e));
+      zg.addEventListener("pointermove", (e) => handlers.move(e));
+      zg.addEventListener("pointerleave", (e) => hot(false, e));
       zg.addEventListener("focus", () => hot(true));
       zg.addEventListener("blur", () => hot(false));
       zg.addEventListener("click", (e) => handlers.open(target, e, zg));
