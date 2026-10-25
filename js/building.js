@@ -16,7 +16,9 @@ const Building = (() => {
   const CORNICE = 4;
   const PIER = 6; // pilastras que sobresalen de la fachada
   const BAY = 32; // ancho aproximado de cada vano de ventanas
-  const OB = { x: 0.55, y: -0.18 }; // proyección oblicua: desplazamiento por unidad de profundidad
+  const OBLIQUE = { x: 0.55, y: -0.18 }; // proyección oblicua: desplazamiento por unidad de profundidad
+  let OB = OBLIQUE; // en alzado (solo la fachada de frente) la profundidad no se ve: { x: 0, y: 0 }
+  let ELEV = false; // alzado: el relieve se marca con biseles de luz (arriba e izquierda) y sombra
   const INK = "#111111"; // charcos y antena
   const GLASS = "url(#gGlass)"; // vidrio oscuro con un reflejo sutil
   const GLASS_SIDE = "url(#gGlassSide)";
@@ -79,6 +81,8 @@ const Building = (() => {
   };
   let T = THEMES.light;
   let DEFS = null; // <defs> del edificio actual (para crear degradados bajo demanda)
+  let BEACON = null; // baliza de la antena y recorrido de la corriente que baja por la aguja
+  let CROWN_INFO = null; // caja y centro de la corona (para la luna)
 
   const PODIUM = { x0: 120, x1: 480, z0: 0, z1: 120, yBot: GROUND, yTop: GROUND - 100 };
   // Cuerpos del rascacielos, de abajo arriba (retranqueos)
@@ -207,6 +211,17 @@ const Building = (() => {
     el("polygon", { points: pts(P(x0, yTop, z0), P(x1, yTop, z0), P(x1, yTop, z1), P(x0, yTop, z1)), fill: tone.top, ...stroke }, g);
     el("polygon", { points: pts(P(x1, yTop, z0), P(x1, yTop, z1), P(x1, yBot, z1), P(x1, yBot, z0)), fill: tone.side, ...stroke }, g);
     el("polygon", { points: pts(P(x0, yTop, z0), P(x1, yTop, z0), P(x1, yBot, z0), P(x0, yBot, z0)), fill: tone.front, ...stroke }, g);
+    if (ELEV) bevel(g, x0, yTop, x1 - x0, yBot - yTop, tone);
+  }
+
+  // Bisel de alzado: la luz llega de arriba a la izquierda, así que el canto de arriba y el de la
+  // izquierda brillan (el color de la cara superior) y el de la derecha queda en sombra
+  function bevel(g, x, y, w, h, tone, size = 1.4) {
+    const s = Math.min(size, w / 4, h / 4);
+    const b = el("g", { class: "bevel", "pointer-events": "none" }, g);
+    el("rect", { x, y, width: w, height: s, fill: tone.top }, b);
+    el("rect", { x, y, width: s, height: h, fill: tone.top, opacity: 0.55 }, b);
+    el("rect", { x: x + w - s, y: y + s, width: s, height: h - s, fill: tone.side }, b);
   }
 
   function cornice(g, v) {
@@ -223,6 +238,17 @@ const Building = (() => {
     const left = { a: t.x0 - 3, b: next.x0 };
     const right = { a: next.x1, b: t.x1 + 3 };
     const thin = { stroke: T.line, "stroke-width": 0.6, fill: "none" };
+
+    // En alzado, en vez de barandillas y máquinas (que de frente se leen como bultos sueltos), un
+    // pináculo escalonado sobre cada pilastra de esquina: marca la silueta de los retranqueos
+    if (ELEV) {
+      if (part === "back") finial(g, t.x0 + PIER / 2, base);
+      else {
+        finial(g, t.x1 - PIER / 2, base);
+        if (withTank) waterTank(g, next.x1 + (t.x1 - next.x1) / 2 - 3, base, t.z0 + 26);
+      }
+      return;
+    }
 
     // Barandilla en el borde delantero y en el lateral izquierdo
     const rail = (pa, pb) => {
@@ -241,40 +267,46 @@ const Building = (() => {
     if (part === "back") {
       rail(P(left.a, base, z0), P(left.a, base, z1));
       rail(P(left.a, base, z0), P(left.b - 2, base, z0));
-      // Máquinas de climatización y respiradero en la franja izquierda
+      // Franja izquierda: depósito de agua o máquinas de climatización, y un respiradero. Todo va
+      // a este lado: en el derecho taparían las ventanas laterales de la planta de título de encima
       const lw = left.b - left.a;
       if (lw > 16) {
-        box(g, { x0: left.a + 4, x1: left.a + 4 + Math.min(18, lw - 8), z0: t.z0 + 14, z1: t.z0 + 32, yTop: base - 10, yBot: base }, T.kit, 0.8);
+        if (withTank) waterTank(g, left.a + lw / 2, base, t.z0 + 4);
+        else box(g, { x0: left.a + 4, x1: left.a + 4 + Math.min(18, lw - 8), z0: t.z0 + 14, z1: t.z0 + 32, yTop: base - 10, yBot: base }, T.kit, 0.8);
         box(g, { x0: left.a + 6, x1: left.a + 11, z0: t.z0 + 46, z1: t.z0 + 51, yTop: base - 16, yBot: base }, T.kit, 0.7);
       }
       return;
     }
 
+    // Franja derecha: solo la barandilla
     rail(P(right.a + 2, base, z0), P(right.b, base, z0));
-    // Franja derecha: depósito de agua o máquinas
-    const rw = right.b - right.a;
-    if (rw < 16) return;
-    if (withTank) {
-      const cx = right.a + rw / 2;
-      const tz = t.z0 + 26;
-      let legs = "";
-      for (const [dx, dz] of [[-6, 0], [6, 0], [-6, 14], [6, 14]]) {
-        const [x, y] = P(cx + dx, base, tz + dz);
-        legs += `M${x.toFixed(1)},${y.toFixed(1)} v-11 `;
-      }
-      el("path", { d: legs, stroke: T.line, "stroke-width": 1, fill: "none" }, g);
-      const tank = { x0: cx - 8, x1: cx + 8, z0: tz - 1, z1: tz + 15, yTop: base - 32, yBot: base - 11 };
-      box(g, tank, T.tank, 0.9);
-      // Aros del depósito
-      const [hx, hy] = P(tank.x0, tank.yBot - 6, tank.z0);
-      el("path", { d: `M${hx.toFixed(1)},${hy.toFixed(1)} h16 M${hx.toFixed(1)},${(hy - 8).toFixed(1)} h16`, stroke: T.line, "stroke-width": 0.6 }, g);
-      // Tejado cónico
-      const apex = P(cx, tank.yTop - 10, tz + 7);
-      el("polygon", { points: pts(P(tank.x1, tank.yTop, tank.z0), P(tank.x1, tank.yTop, tank.z1), apex), fill: T.tank.side, stroke: T.line, "stroke-width": 0.8 }, g);
-      el("polygon", { points: pts(P(tank.x0, tank.yTop, tank.z0), P(tank.x1, tank.yTop, tank.z0), apex), fill: T.tank.front, stroke: T.line, "stroke-width": 0.8 }, g);
-    } else {
-      box(g, { x0: right.a + 4, x1: right.a + 4 + Math.min(18, rw - 8), z0: t.z0 + 20, z1: t.z0 + 38, yTop: base - 10, yBot: base }, T.kit, 0.8);
-      box(g, { x0: right.a + 7, x1: right.a + 11, z0: t.z0 + 52, z1: t.z0 + 56, yTop: base - 18, yBot: base }, T.kit, 0.7);
+  }
+
+  // Depósito de agua sobre patas, con aros y tejado cónico
+  function waterTank(g, cx, base, tz) {
+    let legs = "";
+    for (const [dx, dz] of [[-6, 0], [6, 0], [-6, 14], [6, 14]]) {
+      const [x, y] = P(cx + dx, base, tz + dz);
+      legs += `M${x.toFixed(1)},${y.toFixed(1)} v-11 `;
+    }
+    el("path", { d: legs, stroke: T.line, "stroke-width": 1, fill: "none" }, g);
+    const tank = { x0: cx - 8, x1: cx + 8, z0: tz - 1, z1: tz + 15, yTop: base - 32, yBot: base - 11 };
+    box(g, tank, T.tank, 0.9);
+    // Aros del depósito
+    const [hx, hy] = P(tank.x0, tank.yBot - 6, tank.z0);
+    el("path", { d: `M${hx.toFixed(1)},${hy.toFixed(1)} h16 M${hx.toFixed(1)},${(hy - 8).toFixed(1)} h16`, stroke: T.line, "stroke-width": 0.6 }, g);
+    // Tejado cónico
+    const apex = P(cx, tank.yTop - 10, tz + 7);
+    el("polygon", { points: pts(P(tank.x1, tank.yTop, tank.z0), P(tank.x1, tank.yTop, tank.z1), apex), fill: T.tank.side, stroke: T.line, "stroke-width": 0.8 }, g);
+    el("polygon", { points: pts(P(tank.x0, tank.yTop, tank.z0), P(tank.x1, tank.yTop, tank.z0), apex), fill: T.tank.front, stroke: T.line, "stroke-width": 0.8 }, g);
+  }
+
+  // Pináculo Art Deco de tres escalones sobre una pilastra de esquina (alzado)
+  function finial(g, cx, base) {
+    let y = base;
+    for (const [w, h] of [[PIER + 5, 6], [PIER + 1, 7], [PIER - 2.5, 6]]) {
+      box(g, { x0: cx - w / 2, x1: cx + w / 2, z0: 0, z1: 0, yTop: y - h, yBot: y }, T.cornice, 0.8);
+      y -= h;
     }
   }
 
@@ -282,7 +314,8 @@ const Building = (() => {
   // Hueco hundido en el muro. Se ven el derrame lateral (más claro) e inferior (más oscuro)
   // y el vidrio al fondo. Opciones: lintel (sombra del muro sobre el cristal) y sill (alféizar)
   function recessed(parent, x, y, w, h, glass, depth = 3, frame = T.frame, opts = {}) {
-    const rx = depth * OB.x;
+    // En alzado se deja un derrame lateral fino, como la sombra del muro dentro del hueco
+    const rx = ELEV ? depth * 0.3 : depth * OB.x;
     const rb = Math.max(-depth * OB.y, depth * 0.35); // alto del derrame inferior
     const g = el("g", {}, parent);
     el("rect", { x, y, width: w, height: h, fill: T.jambBottom || T.jamb, class: "rev-bottom" }, g);
@@ -302,7 +335,7 @@ const Building = (() => {
       const sx = x - 1.5;
       const sw = w + 3;
       const dx = -2.2 * OB.x;
-      const dy = -2.2 * OB.y;
+      const dy = ELEV ? 1.2 : -2.2 * OB.y; // en alzado, el canto de arriba (con luz) y el frente debajo
       const sy = y + h;
       el("polygon", { points: pts([sx, sy], [sx + sw, sy], [sx + sw + dx, sy + dy], [sx + dx, sy + dy]), fill: T.sill.top, class: "sill" }, g);
       el("polygon", { points: pts([sx + sw, sy], [sx + sw + dx, sy + dy], [sx + sw + dx, sy + dy + 1.7], [sx + sw, sy + 1.7]), fill: T.sill.side }, g);
@@ -366,6 +399,8 @@ const Building = (() => {
     const { n, w: bw } = bays(w, t.odd);
     const depth = t.z1 - t.z0;
     const side = bays(depth);
+    // En el tramo más estrecho el muro a los lados de la ventana lateral se reduce para que quepa
+    const sm = Math.min(WIN_MARGIN, (side.w - 6) / 2);
     const front = el("g", {}, g);
     const sideG = el("g", { transform: sideMatrix(t) }, g);
 
@@ -389,7 +424,7 @@ const Building = (() => {
         row.front.push({ ...win, floor, x, y, w: ww, cx: x + ww / 2, cy: y + WIN_H / 2 });
       }
       for (let b = 0; b < side.n; b++) {
-        row.side.push(el("rect", { x: PIER + b * (side.w + PIER) + WIN_MARGIN, y: yLocal, width: side.w - 2 * WIN_MARGIN, height: WIN_H, fill: GLASS_SIDE, stroke: T.frame, "stroke-width": 0.6 }, sideG));
+        row.side.push(el("rect", { x: PIER + b * (side.w + PIER) + sm, y: yLocal, width: side.w - 2 * sm, height: WIN_H, fill: GLASS_SIDE, stroke: T.frame, "stroke-width": 0.6 }, sideG));
       }
       row.x0 = row.front[0].x;
       row.x1 = row.front[n - 1].x + row.front[n - 1].w;
@@ -451,7 +486,7 @@ const Building = (() => {
       const d = c.z1 - c.z0;
       panes.push(el("rect", { x: d / 2 - 3, y: c.yTop + 7, width: 6, height: c.h - 14, stroke: T.line, "stroke-width": 0.6 }, side));
     }
-    panes.forEach((p) => neonPane(p, color, { halo: false }));
+    if (color) panes.forEach((p) => neonPane(p, color, { halo: false }));
     spire(zg, SPIRE.base);
     const top = CROWN[0];
     const [fx, fy] = P(top.x0, top.yTop, top.z0);
@@ -468,6 +503,12 @@ const Building = (() => {
     const base = { x0: 250, x1: 350, z0: 40, z1: 80, yBot: LAST.yTop - CORNICE, yTop: LAST.yTop - CORNICE - 34 };
     box(zg, base);
     const [bx] = P(base.x0, base.yTop, base.z0);
+    // En alzado, la base de la corona lleva estrías verticales, como un friso Art Deco
+    if (ELEV) {
+      let d = "";
+      for (let x = base.x0 + 8; x < base.x1 - 4; x += 7) d += `M${x},${base.yTop + 5} V${base.yBot - 4} `;
+      el("path", { d, stroke: T.cornice.top, "stroke-width": 1, opacity: 0.6, "pointer-events": "none" }, zg);
+    }
 
     const CX = 300;
     const N = 5;
@@ -501,7 +542,8 @@ const Building = (() => {
         }
         const da = 2.8 / r;
         const pt = (rr, aa) => `${(CX + rr * Math.cos(aa)).toFixed(1)},${(a.yb - rr * Math.sin(aa)).toFixed(1)}`;
-        neonPane(el("polygon", { points: `${pt(r + 4, ang)} ${pt(r - 3.5, ang - da)} ${pt(r - 3.5, ang + da)}` }, lights), color);
+        const tri = el("polygon", { points: `${pt(r + 4, ang)} ${pt(r - 3.5, ang - da)} ${pt(r - 3.5, ang + da)}`, fill: GLASS }, lights);
+        if (color) neonPane(tri, color); // apagada (sin sección): vidrio oscuro
       }
     }
 
@@ -538,6 +580,10 @@ const Building = (() => {
     };
   }
 
+  // La corona: de arcos (torre negra) o escalonada (torre blanca). color: el de su sección, o null
+  // si no es una sección (apagada, solo de adorno)
+  const drawCrown = (zg, color) => (T.crown === "arches" ? crownArches : crownSteps)(zg, color);
+
   // Aguja: tronco de pirámide con dos caras visibles, anillos y antena
   function spire(zg, baseY, zc = 60, half = 14) {
     const b = { x0: 300 - half, x1: 300 + half, z0: zc - 6, z1: zc + 6 };
@@ -552,6 +598,51 @@ const Building = (() => {
     const [ax, ay] = P(300, SPIRE.tip, zc);
     el("rect", { x: ax - 0.7, y: ay - 36, width: 1.4, height: 36, fill: INK }, zg);
     el("rect", { x: ax - 1.8, y: ay - 39, width: 3.6, height: 3.6, fill: INK }, zg);
+    // La corriente de la entrada: un destello que baja por la antena y la aguja. Va antes que los
+    // arcos delanteros de la corona, así que al llegar abajo se mete detrás de ellos
+    const spark = el("circle", { cx: ax, cy: ay - 39, r: 1.8, class: "spire-spark" }, zg);
+    // Baliza de aviso en la punta, como la de los rascacielos de verdad
+    const beacon = el("circle", { cx: ax, cy: ay - 41.5, r: 2.2, class: "beacon" }, zg);
+    BEACON = { beacon, spark, path: [[ax, ay - 39], [ax, ay], P(300, baseY, zc - 6)] };
+  }
+
+  // Una planta entera encendida en neón con el color de su sección, con su contorno y su zona de
+  // clic. Las ventanas de la cara lateral se agrupan (dentro de esa cara) para que respondan con ella
+  function lightRow(zg, row, z) {
+    row.zone = z.id;
+    // En su propio grupo: así la entrada puede apagarla y encenderla entera (con su halo, sus
+    // reflejos y sus ventanas laterales) aunque vaya dentro de otra zona, como la corona
+    const rg = el("g", { class: "title-row" }, zg);
+    el("rect", { x: row.x0 - 5, y: row.y - 4, width: row.x1 - row.x0 + 10, height: row.h + 8, class: "ring" }, rg);
+    row.front.forEach((w) => {
+      w.g.style.visibility = "hidden";
+      neonPane(recessed(rg, w.x, w.y, w.w, row.h, z.color, WIN_DEPTH, T.frame, WIN_OPTS).pane, z.color);
+    });
+    let sideLights = null;
+    if (row.side.length) {
+      sideLights = el("g", { class: "hotspot side-lights" }, row.side[0].parentNode);
+      row.side.forEach((s) => sideLights.append(s));
+    }
+    row.side.forEach((s) => neonPane(s, z.color));
+    const t = row.tier;
+    const [fx] = P(t.x0, 0, t.z0);
+    el("rect", { x: fx, y: row.y - 6, width: t.x1 - t.x0, height: FH + 2, class: "hit" }, rg);
+    row.g = rg;
+    return { side: row.side, sideLights };
+  }
+
+  // El cuerpo de una sección: sus plantas encendidas (z.floors, la de título)
+  function frameBody(zg, rows, z) {
+    const side = [];
+    let sideLights = null;
+    for (const f of z.floors) {
+      const row = rows[f];
+      if (!row) continue;
+      const r = lightRow(zg, row, z);
+      side.push(...r.side);
+      sideLights = r.sideLights || sideLights;
+    }
+    return { side, sideLights };
   }
 
   // Zonas clicables: corona, plantas enteras encendidas y puerta
@@ -567,21 +658,27 @@ const Building = (() => {
 
       if (z.type === "crown") {
         // Con arcos, el contorno sigue la silueta de la corona; si no, es un rectángulo
-        const ring = el(T.crown === "arches" ? "path" : "rect", { class: "ring" }, zg);
-        const c = T.crown === "arches" ? crownArches(zg, z.color) : crownSteps(zg, z.color);
+        const c = drawCrown(zg, z.color);
+        const ring = el(c.ring.d ? "path" : "rect", { class: "ring" }, zg);
+        zg.prepend(ring);
+        CROWN_INFO = c;
         for (const k in c.ring) ring.setAttribute(k, c.ring[k]);
         el("rect", { ...c.hit, class: "hit" }, zg);
         box = c.box;
         focus = c.focus;
+        // La corona tiene además su cuerpo (el último), enmarcado como los demás
+        if (z.floors) ({ side, sideLights } = frameBody(zg, rows, z));
       } else if (z.type === "door") {
         const { fx, n, bw } = doorInfo;
         const x = fx + PIER + Math.floor(n / 2) * (bw + PIER);
         zg.classList.add("door");
         el("rect", { x: x - 4, y: GROUND - 44, width: bw + 8, height: 44, class: "ring" }, zg);
         // Luz que sale por la puerta abierta y cae sobre la acera, hacia el que mira
+        // En alzado la acera no se ve en profundidad: la luz se abre hacia abajo, delante de la puerta
         const dx = -80 * OB.x;
-        const dy = -80 * OB.y;
-        el("polygon", { points: pts([x, GROUND], [x + bw, GROUND], [x + bw + 14 + dx, GROUND + dy], [x - 14 + dx, GROUND + dy]), fill: poolFor(z.color), class: "door-pool" }, zg);
+        const dy = ELEV ? 34 : -80 * OB.y;
+        const spread = ELEV ? 26 : 14;
+        el("polygon", { points: pts([x, GROUND], [x + bw, GROUND], [x + bw + spread + dx, GROUND + dy], [x - spread + dx, GROUND + dy]), fill: poolFor(z.color), class: "door-pool" }, zg);
         const r = recessed(zg, x, GROUND - 40, bw, 40, z.color, 5, T.frame, { lintel: true });
         neonPane(r.pane, z.color);
         // Dos hojas de cristal correderas que se esconden en la pared al abrirse
@@ -601,30 +698,19 @@ const Building = (() => {
         box = { x0: fx, x1: fx + PODIUM.x1 - PODIUM.x0, y0: GROUND - 40, y1: GROUND };
         focus = { x: x + bw / 2, y: GROUND - 20 };
       } else {
-        // Una planta entera encendida en neón
+        // Su cuerpo del edificio, con la planta de título (la última)
         const row = rows[z.floors[0]];
         if (!row) {
           zg.remove();
           continue;
         }
-        row.zone = z.id;
-        el("rect", { x: row.x0 - 5, y: row.y - 4, width: row.x1 - row.x0 + 10, height: row.h + 8, class: "ring" }, zg);
-        row.front.forEach((w) => {
-          w.g.style.visibility = "hidden";
-          neonPane(recessed(zg, w.x, w.y, w.w, row.h, z.color, WIN_DEPTH, T.frame, WIN_OPTS).pane, z.color);
-        });
-        // Las de la cara lateral se agrupan (dentro de esa cara) para que respondan con su planta
-        if (row.side.length) {
-          sideLights = el("g", { class: "hotspot side-lights" }, row.side[0].parentNode);
-          row.side.forEach((s) => sideLights.append(s));
-        }
-        row.side.forEach((s) => neonPane(s, z.color));
-        side = row.side;
+        ({ side, sideLights } = frameBody(zg, rows, z));
         const t = row.tier;
         const [fx] = P(t.x0, 0, t.z0);
-        el("rect", { x: fx, y: row.y - 6, width: t.x1 - t.x0, height: FH + 2, class: "hit" }, zg);
         box = { x0: fx, x1: fx + (t.x1 - t.x0) + (t.z1 - t.z0) * OB.x, y0: row.y, y1: row.y + row.h };
-        focus = { x: (row.x0 + row.x1) / 2, y: row.y + row.h / 2 };
+        // Al parar en la sección, la cámara centra el cuerpo entero, de su primera planta al título
+        const [bottom, top] = z.body ? [rows[z.body.first], rows[z.body.last]] : [row, row];
+        focus = { x: (row.x0 + row.x1) / 2, y: (top.y + bottom.y + bottom.h) / 2 };
       }
 
       const target = { kind: "zone", id: z.id };
@@ -645,29 +731,32 @@ const Building = (() => {
           handlers.open(target, e, zg);
         }
       });
-      out[z.id] = { g: zg, box, focus, hot, side };
+      out[z.id] = { g: zg, box, focus, hot, side, rows: [...zg.querySelectorAll(".title-row")] };
     }
     return out;
   }
 
-  // Ventanas-proyecto: las únicas con color además de las zonas
-  function placeProjects(g, projects, rows, colorOf, handlers) {
+  // Ventanas de cada elemento (estudio, proyecto, área de habilidades): la planta y el color
+  // vienen dados; aquí solo se elige la ventana de esa planta
+  function placeItems(g, list, rows, handlers) {
     const layer = el("g", { class: "projects-layer" }, g);
-    const used = new Set();
     const items = [];
 
-    projects.forEach((p, i) => {
-      const fallback = TOP_FLOOR - Math.round(((i + 0.5) * (TOP_FLOOR - 5)) / projects.length);
-      let floor = Math.min(TOP_FLOOR, Math.max(5, Math.round(p.floor) || fallback));
-      while (rows[floor]?.zone) floor = floor < TOP_FLOOR ? floor + 1 : floor - 1;
+    let prev = -9; // columna de la ventana anterior
+    list.forEach((p, i) => {
+      const floor = Math.min(TOP_FLOOR, Math.max(5, p.floor));
       const row = rows[floor];
-      const cands = row.front.filter((w) => !used.has(w));
-      if (!cands.length) return;
-      const w = cands[Math.abs(hash(p.title)) % cands.length];
-      used.add(w);
+      if (!row || row.zone || !row.front.length) return;
+      // Cada una lejos de la columna de la anterior (a dos o más), para que dos plantas seguidas no
+      // parezcan una sola luz alta
+      const n = row.front.length;
+      let col = Math.abs(hash(p.title)) % n;
+      for (let k = 0; k < n && Math.abs(col - prev) < 2; k++) col = (col + 1) % n;
+      prev = col;
+      const w = row.front[col];
       w.g.style.visibility = "hidden";
 
-      const color = colorOf(p);
+      const color = p.color;
       const pg = el("g", { class: "hotspot pw", tabindex: 0, role: "button", "aria-label": `Planta ${floor}: ${p.title}` }, layer);
       el("rect", { x: w.x - 4, y: w.y - 4, width: w.w + 8, height: row.h + 8, class: "ring" }, pg);
       neonPane(recessed(pg, w.x, w.y, w.w, row.h, color, WIN_DEPTH, T.frame, WIN_OPTS).pane, color);
@@ -698,14 +787,16 @@ const Building = (() => {
 
   function build(svg, data, handlers) {
     T = THEMES[data.theme] || THEMES.light;
+    OB = data.view === "alzado" ? { x: 0, y: 0 } : OBLIQUE;
+    ELEV = data.view === "alzado";
     svg.replaceChildren();
     svg.classList.toggle("dark", !!T.dark);
     defs(svg);
     const g = el("g", {}, svg);
 
-    // Sombra difusa de la base
+    // Sombra difusa de la base (en alzado, una franja a ras de suelo)
     el("polygon", {
-      points: pts(P(110, GROUND + 3, -8), P(490, GROUND + 3, -8), P(490, GROUND, PODIUM.z1 + 8), P(110, GROUND, PODIUM.z1 + 8)),
+      points: ELEV ? pts([112, GROUND - 2], [488, GROUND - 2], [488, GROUND + 7], [112, GROUND + 7]) : pts(P(110, GROUND + 3, -8), P(490, GROUND + 3, -8), P(490, GROUND, PODIUM.z1 + 8), P(110, GROUND, PODIUM.z1 + 8)),
       fill: "#000",
       opacity: 0.1,
       filter: "url(#mSoft)",
@@ -726,11 +817,14 @@ const Building = (() => {
       rooftop(g, t, above(i + 1), tank(i + 1), "back");
     });
 
+    CROWN_INFO = null;
     const zoneMap = zones(g, data.zones, rows, doorInfo, handlers);
+    // Sin sección en la corona, se dibuja igual, apagada (solo de adorno)
+    if (!CROWN_INFO) CROWN_INFO = drawCrown(el("g", { class: "crown-deco" }, g), null);
     const last = roofs.length - 1;
     rooftop(g, roofs[last], above(last), tank(last), "front");
-    const items = placeProjects(g, data.projects, rows, data.colorOf, handlers);
-    return { projects: items, zones: zoneMap };
+    const items = placeItems(g, data.items, rows, handlers);
+    return { items, zones: zoneMap, crown: CROWN_INFO, beacon: BEACON };
   }
 
   // Planta en una coordenada Y del SVG: número, "PH" (corona) o "L" (vestíbulo)
@@ -746,13 +840,15 @@ const Building = (() => {
   }
 
   // Suelo blanco con charcos planos
-  function ground(svg, W, H, { base, avoid }) {
+  // clear: [x0, x1, y0, y1], un hueco sin charcos ni salpicaduras (donde se queda la leyenda)
+  function ground(svg, W, H, { base, avoid, clear }) {
     svg.replaceChildren();
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.style.width = `${W}px`;
     svg.style.height = `${H}px`;
     const r = rng(5);
 
+    const inClear = (x, y, rx) => clear && x + rx > clear[0] && x - rx < clear[1] && y > clear[2] && y < clear[3];
     // Elipses horizontales, todas con la misma proporción
     const FLAT = 0.16;
     const count = Math.round(W / 60);
@@ -762,6 +858,7 @@ const Building = (() => {
       const y = behind ? 6 + r() * (base - 12) : base + 16 + r() * (H - base - 34);
       if (behind && x > avoid[0] && x < avoid[1]) continue;
       const rx = 12 + r() ** 1.6 * (behind ? 30 : 64);
+      if (inClear(x, y, rx)) continue;
       const g = el("g", { class: "puddle", transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` }, svg);
       el("ellipse", { cx: 0, cy: 0, rx: rx.toFixed(1), ry: (rx * FLAT).toFixed(1), fill: INK }, g);
       const blobs = Math.floor(r() * 3);
@@ -792,9 +889,11 @@ const Building = (() => {
     // Gotas que salpican el suelo seco
     const splashes = Math.round(W / 45);
     for (let i = 0; i < splashes; i++) {
+      const [sx, sy] = [r() * W, base + 10 + r() * (H - base - 20)];
+      if (inClear(sx, sy, 6)) continue;
       el("ellipse", {
-        cx: (r() * W).toFixed(1),
-        cy: (base + 10 + r() * (H - base - 20)).toFixed(1),
+        cx: sx.toFixed(1),
+        cy: sy.toFixed(1),
         rx: 6,
         ry: 6 * FLAT,
         class: "splash",
@@ -803,5 +902,8 @@ const Building = (() => {
     }
   }
 
-  return { build, floorAt, ground, TOP_FLOOR, GROUND, BELOW, HORIZON, VIEW_HEIGHT: GROUND };
+  // Cuerpos del edificio, de abajo arriba: su primera y su última planta
+  const BODIES = TIERS.map((t) => ({ first: t.firstFloor, last: t.firstFloor + t.floors - 1 }));
+
+  return { build, floorAt, ground, TOP_FLOOR, BODIES, GROUND, BELOW, HORIZON, VIEW_HEIGHT: GROUND };
 })();

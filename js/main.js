@@ -8,14 +8,33 @@
   // Variante del edificio: torre negra por defecto; ?tema=blanco (torre blanca)
   // o ?tema=negro-blanco (torre negra con las ventanas apagadas en blanco)
   const THEME = { blanco: "light", "negro-blanco": "darkWhite" }[new URLSearchParams(location.search).get("tema")] || "dark";
+  // Prueba: ?ascensor=edificio muestra el ascensor también en el edificio (por defecto, solo en las salas)
+  if (new URLSearchParams(location.search).get("ascensor") === "edificio") root.dataset.ascensor = "edificio";
+  // Prueba: ?vista=alzado dibuja el edificio de frente, sin perspectiva
+  const VIEW = new URLSearchParams(location.search).get("vista");
+  // En el edificio no hay scroll libre: se va de sección en sección en ascensor, con sus botones.
+  // ?mando=scroll recupera el scroll libre de antes (con el ascensor solo dentro de las salas)
+  const BUTTONS = new URLSearchParams(location.search).get("mando") !== "scroll";
+  if (BUTTONS) root.dataset.mando = "botones";
 
   const esc = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const slug = (s) =>
     s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-  // Paleta neón: el color solo aparece donde se puede hacer clic
-  const C = { cyan: "#00c8ff", pink: "#ff2e97", lime: "#a8ff00", orange: "#ff6a00", violet: "#7b2dff" };
+  // Paleta neón: el color solo aparece donde se puede hacer clic. Cada disciplina tiene el suyo
+  // (el de cada estudio, proyecto o habilidad, en cualquier planta) y cada sección otro distinto
+  // (el de su planta de título): así de un vistazo se ve de qué es cada luz
+  const C = {
+    cyan: "#00c8ff",
+    pink: "#ff2e97",
+    lime: "#a8ff00",
+    violet: "#7b2dff",
+    orange: "#ff6a00",
+    amber: "#ffb300",
+    blue: "#4d6dff",
+    red: "#ff3344",
+  };
   const AREA = {
     dev: { label: "Desarrollo", color: C.cyan },
     devops: { label: "DevOps", color: C.pink },
@@ -23,15 +42,52 @@
   };
   const areaOf = (k) => AREA[k] || { label: k, color: C.pink };
 
-  // Lugares del edificio que llevan a cada sección
+  // Secciones, de arriba abajo. Cada cuerpo del edificio es una: la visita empieza en la calle
+  // (Sobre mí, en el vestíbulo) y sube cuerpo a cuerpo hasta la corona (Contacto, con la luz roja
+  // de la baliza encima). El número de cada sección sigue ese recorrido, de abajo arriba
   const SECTIONS = [
-    { id: "sobre-mi", n: "01", label: "Sobre mí", type: "crown", side: "left", place: "Ático", color: C.violet },
-    { id: "formacion", n: "02", label: "Formación", type: "floors", floors: [30], side: "right", color: C.cyan },
-    { id: "habilidades", n: "03", label: "Habilidades", type: "floors", floors: [20], side: "left", color: C.orange },
-    { id: "proyectos", n: "04", label: "Proyectos", type: "floors", floors: [8], side: "right", color: C.pink },
-    { id: "contacto", n: "05", label: "Contacto", type: "door", side: "left", place: "Vestíbulo", color: C.pink },
+    { id: "contacto", n: "05", label: "Contacto", type: "crown", place: "Ático", color: C.red },
+    { id: "proyectos", n: "04", label: "Proyectos", type: "floors", color: C.blue },
+    { id: "habilidades", n: "03", label: "Habilidades", type: "floors", color: C.amber },
+    { id: "formacion", n: "02", label: "Formación", type: "floors", color: C.orange },
+    { id: "sobre-mi", n: "01", label: "Sobre mí", type: "door", place: "Vestíbulo", color: C.violet },
   ];
   const placeOf = (s) => s.place || `Planta ${s.floors[0]}`;
+
+  // Elementos de cada sección, de abajo arriba (los estudios, del más antiguo al actual)
+  const ITEMS_OF = {
+    formacion: [...P.education].reverse().map((e) => ({ ...e, type: "study" })),
+    proyectos: P.projects.map((p) => ({ ...p, type: "project" })),
+    habilidades: P.skills.map((s) => ({ ...s, type: "skill" })),
+  };
+  // Reparto: cada sección ocupa un cuerpo del edificio (retranqueo). Su última planta, encendida
+  // entera con su color, es el título (como el letrero de su azotea); debajo van sus elementos,
+  // repartidos, una ventana con el color de su disciplina (si no caben, dos en una planta). La
+  // corona es Contacto, y el último cuerpo, el suyo
+  const ITEMS = [];
+  {
+    const bodies = Building.BODIES; // de abajo arriba
+    const floored = SECTIONS.filter((s) => s.type === "floors").reverse();
+    const crownSec = SECTIONS.find((s) => s.type === "crown");
+    const frame = (s, b) => {
+      s.body = b;
+      s.floors = [b.last];
+    };
+    floored.forEach((s, k) => {
+      const b = bodies[k];
+      if (!b) return;
+      frame(s, b);
+      const list = ITEMS_OF[s.id];
+      let [lo, hi] = [b.first, b.last - 1];
+      // Si sobra sitio, una planta de aire abajo y otra bajo el título
+      if (hi - lo + 1 >= 2 * list.length + 2) [lo, hi] = [lo + 1, hi - 1];
+      list.forEach((it, j) => {
+        const floor = list.length > 1 ? Math.round(lo + (j * (hi - lo)) / (list.length - 1)) : lo;
+        ITEMS.push({ ...it, section: s.id, floor, color: areaOf(it.area).color });
+      });
+    });
+    if (crownSec && bodies[floored.length]) frame(crownSec, bodies[floored.length]);
+  }
 
   const ICONS = {
     github:
@@ -69,7 +125,7 @@
 
   const B = Building.build(
     tower,
-    { name: P.name, theme: THEME, projects: P.projects, zones: SECTIONS, colorOf: (p) => areaOf(p.area).color },
+    { name: P.name, theme: THEME, view: VIEW, items: ITEMS, zones: SECTIONS },
     {
       hover(target, e, on) {
         lightRain(target, on);
@@ -87,8 +143,9 @@
           [color, meta, title] = [s.color, `${s.n} — ${placeOf(s)}`, s.label];
         } else {
           const it = target.item;
-          const a = areaOf(it.p.area);
-          [color, meta, title] = [a.color, `Planta ${it.floor} — ${a.label}`, esc(it.p.title)];
+          // Proyectos: su área; estudios y habilidades: su sección
+          const where = it.p.type === "project" ? areaOf(it.p.area).label : SECTIONS.find((s) => s.id === it.p.section).label;
+          [color, meta, title] = [it.p.color, `Planta ${it.floor} — ${where}`, esc(it.p.title)];
         }
         tip.style.setProperty("--c", color);
         tip.innerHTML = `
@@ -108,6 +165,41 @@
       open: (target, e, el) => enter(target, e, el),
     }
   );
+  const PROJECTS = B.items.filter((it) => it.p.type === "project");
+
+  // Leyenda: cada disciplina con su color y cuántas luces tiene. Al pasar por una (o enfocarla),
+  // las demás luces del edificio se apagan un poco y se ve todo lo de esa disciplina
+  const legend = $("#legend");
+  $("#legend-list").innerHTML = Object.entries(AREA)
+    .map(([k, a]) => `<li><button type="button" data-area="${k}" style="--c:${a.color}"><i></i>${a.label}<b>${B.items.filter((it) => it.p.area === k).length}</b></button></li>`)
+    .join("");
+  const highlight = (k) => {
+    tower.classList.toggle("legend-on", !!k);
+    for (const it of B.items) it.g.classList.toggle("dim", !!k && it.p.area !== k);
+    for (const z of Object.values(B.zones)) {
+      z.g.classList.toggle("dim", !!k);
+      z.side?.[0]?.closest(".side-lights")?.classList.toggle("dim", !!k); // sus ventanas laterales
+    }
+  };
+  legend.addEventListener("pointerover", (e) => highlight(e.target.closest("button")?.dataset.area || null));
+  legend.addEventListener("pointerleave", () => highlight(null));
+  legend.addEventListener("focusin", (e) => highlight(e.target.closest("button")?.dataset.area || null));
+  legend.addEventListener("focusout", () => highlight(null));
+  let legendY = [0, 0]; // bajo el nombre (en la portada) y abajo a la izquierda (en el edificio)
+
+  // Con botones, parado en una sección, el resto del edificio se atenúa: queda claro en qué caja
+  // se está. Mientras el ascensor viaja, todo vuelve a verse
+  let focused = null;
+  function focusSection(id = null) {
+    if (id === focused) return;
+    focused = id;
+    for (const it of B.items) it.g.classList.toggle("away", !!id && it.p.section !== id);
+    for (const [zid, z] of Object.entries(B.zones)) {
+      const away = !!id && zid !== id;
+      z.g.classList.toggle("away", away);
+      z.side?.[0]?.closest(".side-lights")?.classList.toggle("away", away);
+    }
+  }
 
   // ── Cámara: el scroll baja por el edificio ────────────────
   const groundSvg = $("#ground");
@@ -240,9 +332,15 @@
     const horizonY = topPad + Building.HORIZON * s;
     const groundH = sceneH - horizonY;
     groundSvg.style.top = `${horizonY}px`;
+    // La leyenda, abajo a la izquierda en la calle: ahí el suelo queda sin charcos
+    const under = Hv / 2 + intro.offsetHeight / 2 + 34;
+    legendY = [under, Math.max(under, Hv - legend.offsetHeight - 58)];
+    const lx = legend.offsetLeft;
+    const ly = legendY[1] + D - horizonY; // en el suelo, con la cámara en la calle
     Building.ground(groundSvg, Wv, groundH, {
       base: (Building.GROUND - Building.HORIZON) * s,
       avoid: [left + 80 * s, left + 600 * s],
+      clear: [lx - 40, lx + legend.offsetWidth + 40, ly - 30, ly + legend.offsetHeight + 70],
     });
 
     layoutRip();
@@ -311,7 +409,7 @@
   const moon = $("#moon");
   let moonGeo = null; // centro y radio, en coordenadas del edificio sin desplazar
   function layoutMoon() {
-    const c = B.zones[SECTIONS.find((s) => s.type === "crown")?.id]?.box;
+    const c = B.crown?.box;
     if (!c) return;
     const d = Math.min((c.x1 - c.x0) * G.s * 3.3, G.Hv * 0.6);
     const cx = G.left + ((c.x0 + c.x1) / 2) * G.s;
@@ -340,22 +438,32 @@
 
   // Paradas a la altura del hueco que les corresponde según su posición de scroll; si dos quedan
   // muy juntas (Proyectos y el vestíbulo, abajo del todo) se separan subiendo la de arriba
+  let liftRun = 0; // recorrido de la cabina en el hueco, en px
   function placeStops() {
     const half = car.offsetHeight / 2;
     const run = shaft.clientHeight - 2 * half;
+    liftRun = run;
+    shaft.style.setProperty("--run", run.toFixed(1));
     const stops = [...liftButtons.children];
     const tops = stops.map((b) => half + (G.D ? scrollFor(B.zones[b.dataset.go].focus) / G.D : 0) * run);
     for (let i = tops.length - 2; i >= 0; i--) tops[i] = Math.min(tops[i], tops[i + 1] - 30);
+    // ...y si arriba se salen del hueco (Sobre mí y Formación, a la misma altura), se bajan las de abajo
+    tops[0] = Math.max(tops[0], half);
+    for (let i = 1; i < tops.length; i++) tops[i] = Math.max(tops[i], tops[i - 1] + 30);
     stops.forEach((b, i) => (b.style.top = `${tops[i].toFixed(1)}px`));
   }
 
   // La cabina sigue al scroll; en una sección se enciende su parada y la cabina abre las puertas
   // dejando ver su neón. Dentro de una sala manda la sala abierta
   function updateLift(y) {
-    const p = G.D ? y / G.D : 0;
+    // Parada con botones: la cabina se pone a la altura de su botón (Sobre mí y Formación se ven
+    // desde el mismo sitio, pero cada una tiene su parada)
+    const stopped = ride?.at(y) && liftBtnOf(ride.at(y).id);
+    const p = stopped && liftRun > 0 ? (parseFloat(stopped.style.top) - car.offsetHeight / 2) / liftRun : G.D ? y / G.D : 0;
     shaft.style.setProperty("--p", p.toFixed(4));
     let current = null;
     if (state.open) current = state.key;
+    else if (ride?.at(y)) current = ride.at(y).id; // con botones manda la sección pedida
     else {
       let best = G.Hv * 0.32;
       for (const s of SECTIONS) {
@@ -366,7 +474,8 @@
     }
     for (const b of liftButtons.children) b.classList.toggle("lit", b.dataset.go === current);
     const s = SECTIONS.find((x) => x.id === current);
-    car.classList.toggle("open", !!s);
+    // Con botones, las puertas solo se abren al llegar (ver arrive); si no, en cada sección
+    if (!ride) car.classList.toggle("open", !!s);
     if (s) car.style.setProperty("--c", s.color);
   }
 
@@ -384,6 +493,7 @@
     const move = (ev) => scrollToShaft(ev.clientY);
     const up = () => {
       car.classList.remove("dragging");
+      ride?.toY(scrollY); // sin scroll libre, la cabina acaba en la sección más cercana
       car.removeEventListener("pointermove", move);
       car.removeEventListener("pointerup", up);
       car.removeEventListener("pointercancel", up);
@@ -393,7 +503,9 @@
     car.addEventListener("pointercancel", up);
   });
   shaft.addEventListener("click", (e) => {
-    if (e.target === shaft) scrollToY(shaftPoint(e.clientY));
+    if (e.target !== shaft) return;
+    if (ride) ride.toY(shaftPoint(e.clientY));
+    else scrollToY(shaftPoint(e.clientY));
   });
 
   // Flecha de subida o bajada mientras la cámara se mueve
@@ -407,6 +519,10 @@
     dirTimer = setTimeout(() => delete liftDir.dataset.dir, 260);
   }
 
+  // Con ?mando=botones: el viaje a una sección (ride) y lo que hace al moverse la cámara por otro
+  // motivo (onCamera). Los prepara setupButtons
+  let ride = null;
+  let onCamera = null;
   function render() {
     const y = clamp(scrollY, 0, G.D);
     towerLayer.style.transform = `translate3d(0, ${-y}px, 0)`;
@@ -416,6 +532,10 @@
     intro.style.opacity = fade;
     intro.style.translate = `0 ${-y * 0.2}px`;
     intro.style.visibility = fade ? "visible" : "hidden";
+    // La leyenda baja con el nombre al empezar a bajar y se queda abajo; al volver arriba, sube
+    const t = clamp(y / (G.Hv * 0.3), 0, 1);
+    const k = t * t * (3 - 2 * t);
+    legend.style.translate = `0 ${(legendY[0] + (legendY[1] - legendY[0]) * k).toFixed(1)}px`;
 
     moon.style.transform = `translate3d(0, ${(y * 0.25).toFixed(1)}px, 0)`;
     for (const c of CLOUDS) c.el.style.transform = `translate3d(0, ${(-(c.f - 1) * (y - c.s0)).toFixed(1)}px, 0)`;
@@ -423,7 +543,10 @@
     updateLift(y);
     showDirection(y);
     const floor = Building.floorAt((y + G.Hv / 2 - G.topPad) / G.s);
-    floorOut.textContent = typeof floor === "number" ? String(floor).padStart(2, "0") : floor;
+    const at = ride?.at(y);
+    if (ride) focusSection(!state.open && !tower.classList.contains("powering") ? at?.id : null);
+    floorOut.textContent = at ? codeOf(at) : typeof floor === "number" ? String(floor).padStart(2, "0") : floor;
+    onCamera?.(y);
   }
 
   let ticking = false;
@@ -448,7 +571,7 @@
 
   // Viaje en ascensor: arranca y frena con suavidad, y tarda más cuanto más lejos va.
   // Si el usuario mueve la rueda o toca la pantalla, se para donde esté
-  function scrollToY(y) {
+  function scrollToY(y, ms) {
     return new Promise((resolve) => {
       const from = scrollY;
       const dist = y - from;
@@ -456,7 +579,7 @@
         scrollTo(0, y);
         return resolve();
       }
-      const duration = clamp(500 + Math.abs(dist) * 0.45, 600, 2200);
+      const duration = ms || clamp(500 + Math.abs(dist) * 0.45, 600, 2200);
       const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
       const t0 = performance.now();
       let stopped = false;
@@ -466,7 +589,10 @@
       addEventListener("touchstart", stop, opts);
       const step = (now) => {
         const p = Math.min(1, (now - t0) / duration);
-        if (!stopped) scrollTo({ top: from + dist * ease(p), behavior: "instant" });
+        if (!stopped) {
+          scrollTo({ top: from + dist * ease(p), behavior: "instant" });
+          render();
+        }
         if (p < 1 && !stopped) return requestAnimationFrame(step);
         removeEventListener("wheel", stop);
         removeEventListener("touchstart", stop);
@@ -487,13 +613,15 @@
   const band = $("#push");
   const state = { open: false, busy: false, key: null, target: null, pushed: false, returnEl: null, locate: null };
 
-  const keyOf = (t) => (t.kind === "zone" ? t.id : `proyecto-${slug(t.item.p.title)}`);
+  // Enlace de cada sala: la sección, o el tipo y el nombre del elemento (p. ej. #proyecto-api-rest…)
+  const itemKey = (it) => `${{ study: "formacion", project: "proyecto", skill: "habilidad" }[it.p.type]}-${slug(it.p.title)}`;
+  const keyOf = (t) => (t.kind === "zone" ? t.id : itemKey(t.item));
   function targetFromKey(key) {
     if (SECTIONS.some((s) => s.id === key && B.zones[s.id])) return { kind: "zone", id: key };
-    const item = B.projects.find((it) => `proyecto-${slug(it.p.title)}` === key);
+    const item = B.items.find((it) => itemKey(it) === key);
     return item ? { kind: "project", item } : null;
   }
-  const accentOf = (t) => (t.kind === "project" ? areaOf(t.item.p.area).color : SECTIONS.find((s) => s.id === t.id).color);
+  const accentOf = (t) => (t.kind === "project" ? t.item.p.color : SECTIONS.find((s) => s.id === t.id).color);
   const groupOf = (t) => (t.kind === "zone" ? B.zones[t.id].g : t.item.g);
 
   // Pasar página: cada pantalla es una hoja del portafolio con el lomo a la izquierda. Entre la
@@ -712,7 +840,7 @@
     `<h1 class="r-title ${cls}" id="room-title">${title}</h1>${lead ? `<p class="r-lead">${lead}</p>` : ""}`;
 
   function view(t) {
-    if (t.kind === "project") return projectView(t.item);
+    if (t.kind === "project") return { study: studyView, skill: skillView, project: projectView }[t.item.p.type](t.item);
     const s = SECTIONS.find((x) => x.id === t.id);
     const base = { accent: s.color, crumb: `${s.n} — ${placeOf(s)}` };
 
@@ -774,7 +902,7 @@
         };
 
       case "proyectos": {
-        const sorted = [...B.projects].sort((a, b) => b.floor - a.floor);
+        const sorted = [...PROJECTS].sort((a, b) => b.floor - a.floor);
         return {
           ...base,
           html:
@@ -820,7 +948,7 @@
   function projectView(it) {
     const a = areaOf(it.p.area);
     return {
-      accent: a.color,
+      accent: it.p.color,
       crumb: `Planta ${it.floor} — ${a.label}`,
       html: `
         ${head(esc(it.p.title), esc(it.p.text))}
@@ -834,20 +962,52 @@
     };
   }
 
+  // Sala de un estudio: centro y fechas, qué se trabajó y, si está en curso, su marca
+  function studyView(it) {
+    const e = it.p;
+    return {
+      accent: e.color,
+      crumb: `Planta ${it.floor} — Formación`,
+      html: `
+        ${head(esc(e.title), esc(e.text))}
+        <p class="r-meta">${esc(e.center)} · ${esc(e.period)}${e.current ? ' <span class="r-now"><i></i>En curso</span>' : ""}</p>
+        <div class="actions">
+          <button type="button" class="btn text" data-locate="${it.index}">Ver en el edificio</button>
+        </div>
+        <button type="button" class="link-back" data-go="formacion">← Toda la formación</button>`,
+    };
+  }
+
+  // Sala de un área de habilidades: sus herramientas
+  function skillView(it) {
+    const s = it.p;
+    return {
+      accent: s.color,
+      crumb: `Planta ${it.floor} — Habilidades`,
+      html: `
+        ${head(esc(s.title), `${s.items.length} herramientas con las que trabajo en esta área.`)}
+        <ul class="tags">${s.items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+        <div class="actions">
+          <button type="button" class="btn text" data-locate="${it.index}">Ver en el edificio</button>
+        </div>
+        <button type="button" class="link-back" data-go="habilidades">← Todas las habilidades</button>`,
+    };
+  }
+
   function filterProjects(f) {
     room.querySelectorAll(".filters button").forEach((b) => b.classList.toggle("on", b.dataset.filter === f));
     room.querySelectorAll(".plist li").forEach((li) => (li.hidden = f !== "all" && li.dataset.area !== f));
-    B.projects.forEach((it) => it.g.classList.toggle("muted", f !== "all" && it.p.area !== f));
+    PROJECTS.forEach((it) => it.g.classList.toggle("muted", f !== "all" && it.p.area !== f));
   }
 
   room.addEventListener("click", (e) => {
     const goBtn = e.target.closest("[data-go]");
     if (goBtn) return enter(targetFromKey(goBtn.dataset.go));
     const proj = e.target.closest("[data-project]");
-    if (proj) return enter({ kind: "project", item: B.projects.find((i) => i.index === +proj.dataset.project) });
+    if (proj) return enter({ kind: "project", item: B.items.find((i) => i.index === +proj.dataset.project) });
     const loc = e.target.closest("[data-locate]");
     if (loc) {
-      state.locate = B.projects.find((i) => i.index === +loc.dataset.locate);
+      state.locate = B.items.find((i) => i.index === +loc.dataset.locate);
       return leave();
     }
     const f = e.target.closest("[data-filter]");
@@ -877,6 +1037,8 @@
 
   document.addEventListener("click", (e) => {
     const b = e.target.closest(".nav [data-go], .ruler [data-go]");
+    // Sin scroll libre, en el edificio el ascensor solo lleva a la planta: se entra tocando la luz
+    if (b && ride && !state.open && b.closest(".ruler")) return ride.to(b.dataset.go);
     if (b) go(targetFromKey(b.dataset.go), b);
   });
 
@@ -973,7 +1135,7 @@
     const f = Building.floorAt(focusOf(t).y);
     return f === "PH" ? 1 : typeof f === "number" ? f / (Building.TOP_FLOOR + 1) : 0;
   }
-  const colorOfTarget = (t) => (t.kind === "zone" ? SECTIONS.find((s) => s.id === t.id).color : areaOf(t.item.p.area).color);
+  const colorOfTarget = (t) => (t.kind === "zone" ? SECTIONS.find((s) => s.id === t.id).color : t.item.p.color);
   const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
   // Dónde están las gotas en cada momento (las usa el nombre mojado de la prueba ?nombre=lluvia)
@@ -1154,8 +1316,12 @@
   // ── Neones que se encienden: en la entrada y al aparecer en pantalla al bajar ──
   const crownSection = SECTIONS.find((s) => s.type === "crown");
   const crown = B.zones[crownSection?.id]?.g;
-  const tubes = [...Object.values(B.zones).map((z) => z.g).filter((g) => g !== crown), ...B.projects.map((it) => it.g)];
+  const tubes = [...Object.values(B.zones).map((z) => z.g).filter((g) => g !== crown), ...B.items.map((it) => it.g)];
   const sideOf = new Map(Object.values(B.zones).map((z) => [z.g, z.side || []]));
+  // La planta de título de Contacto va dentro de la corona: en la entrada se enciende aparte, con
+  // sus ventanas laterales, cuando le llega la corriente
+  const crownRows = crown ? B.zones[crownSection.id].rows : [];
+  for (const r of crownRows) sideOf.set(r, B.zones[crownSection.id].side || []);
   const inView = (el) => {
     const r = el.getBoundingClientRect();
     return r.bottom > 0 && r.top < innerHeight;
@@ -1222,136 +1388,142 @@
     addEventListener("scroll", onScroll, { passive: true });
   }
 
-  // Cable de la entrada: el subrayado de "PORTFOLIO" se dibuja de izquierda a derecha y sigue, con
-  // una chispa en la punta, hasta la luz más baja que se ve del edificio. Al llegar, empieza el
-  // encendido. Recorre esquinas redondeadas, como un cable que baja junto a la torre
-  const fuse = $("#fuse");
-  const fuseLine = fuse.querySelector(".fuse-line");
-  const spark = fuse.querySelector(".fuse-spark");
-  function runFuse(target, skipped) {
-    const k = $(".kicker").getBoundingClientRect();
-    const t = target.getBoundingClientRect();
-    const uy = k.bottom + 5; // a la altura del subrayado
-    const tx = t.left + 3;
-    const ty = t.top + t.height / 2;
-    const cx = Math.max(k.right + 32, tx - 44); // donde el cable gira para bajar
-    const r = Math.min(14, Math.abs(ty - uy) / 2);
-    const dir = ty > uy ? 1 : -1;
-    const ex = k.right - parseFloat(getComputedStyle($(".kicker")).letterSpacing); // fin del subrayado
-    fuseLine.setAttribute(
-      "d",
-      `M${k.left},${uy} H${cx - r} Q${cx},${uy} ${cx},${uy + r * dir} V${ty - r * dir} Q${cx},${ty} ${cx + r * Math.sign(tx - cx)},${ty} H${tx}`
-    );
-    const len = fuseLine.getTotalLength();
-    fuseLine.style.strokeDasharray = `${len} ${len}`;
-    fuseLine.style.strokeDashoffset = len;
-    fuse.classList.remove("spent");
-    fuse.removeAttribute("hidden"); // en un SVG no existe la propiedad .hidden
-    const duration = clamp(len * 1.15, 1000, 1900);
-    const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
+  // La antena despierta: la baliza de la punta da dos destellos y de ella baja la corriente, un
+  // destello que recorre la antena y la aguja acelerando hasta meterse en la corona. Ahí empieza el
+  // encendido del edificio
+  async function wakeAntenna(skipped) {
+    const b = B.beacon;
+    if (!b) return;
+    for (const ms of [130, 150, 130, 320]) {
+      if (skipped()) return;
+      b.beacon.classList.toggle("flash");
+      await wait(ms);
+    }
+    const pts = b.path;
+    const segs = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+    const total = segs.reduce((a, c) => a + c, 0);
+    b.spark.classList.add("run");
     const t0 = performance.now();
-    return new Promise((done) => {
+    await new Promise((done) => {
       const step = (now) => {
         if (skipped()) return done();
-        const p = Math.min(1, (now - t0) / duration);
-        const d = len * ease(p);
-        fuseLine.style.strokeDashoffset = len - d;
-        const pt = fuseLine.getPointAtLength(d);
-        spark.setAttribute("cx", pt.x.toFixed(1));
-        spark.setAttribute("cy", pt.y.toFixed(1));
-        // En cuanto el cable deja atrás la palabra, queda su subrayado fijo
-        if (pt.x > ex) root.classList.remove("wiring");
+        const p = clamp((now - t0) / 700, 0, 1);
+        let d = total * p * p; // cae acelerando
+        let i = 0;
+        while (i < segs.length - 1 && d > segs[i]) d -= segs[i++];
+        const f = segs[i] ? Math.min(1, d / segs[i]) : 1;
+        b.spark.setAttribute("cx", (pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f).toFixed(1));
+        b.spark.setAttribute("cy", (pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f).toFixed(1));
         if (p < 1) requestAnimationFrame(step);
         else done();
       };
       requestAnimationFrame(step);
     });
-  }
-  // El cable se apaga poco a poco; el subrayado de "PORTFOLIO" se queda
-  function spendFuse() {
-    root.classList.remove("wiring");
-    fuse.classList.add("spent");
-    setTimeout(() => fuse.setAttribute("hidden", ""), 1300);
+    b.spark.classList.remove("run");
   }
 
-  // Entrada: lo que se ve al cargar se enciende de abajo arriba y al final la corona en cascada.
-  // Si hay rasgadura, su código se "ejecuta" línea a línea al ritmo de las luces
+  // Entrada: la baliza de la antena parpadea y suelta la corriente, que baja por la aguja y
+  // enciende la corona en cascada. Luego sigue bajando por el edificio hasta la calle: cada luz se
+  // enciende cuando la corriente llega a su altura y la cámara baja con ella en un solo
+  // movimiento, hasta quedarse abajo, en Sobre mí (el vestíbulo).
+  // Si el visitante toca algo a mitad, se enciende todo de golpe y la cámara se queda donde está
   async function powerOn() {
     let done = false;
     const skipped = () => done;
-    const visible = tubes.filter(inView).sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top);
-    const crownLights = crown ? [...crown.querySelectorAll(".lit")] : [];
+    // Las luces de la corona (sin su planta de título, que va con las demás)
+    const crownLights = crown ? [...crown.querySelectorAll(".lit")].filter((el) => !el.closest(".title-row")) : [];
+    const interrupt = (e) => !e.target?.closest?.(".nav") && finish();
+    const INPUTS = ["wheel", "touchstart", "keydown", "pointerdown"];
     const finish = () => {
       if (done) return;
       done = true;
       for (const el of [...crownLights, crown]) el?.classList.remove("unlit");
-      visible.forEach(wake);
+      [...tubes, ...crownRows].forEach(wake);
       tower.classList.remove("powering");
       ripCode.classList.remove("off");
-      ripText.querySelector(".exec")?.classList.remove("exec");
-      spendFuse();
+      for (const ev of INPUTS) removeEventListener(ev, interrupt);
     };
-    // Si se hace scroll durante la entrada, se enciende todo de golpe
-    const onScroll = () => scrollY > 40 && finish();
-    addEventListener("scroll", onScroll, { passive: true });
+    for (const ev of INPUTS) addEventListener(ev, interrupt, { passive: true });
 
     tower.classList.add("powering");
     ripCode.classList.add("off");
-    root.classList.add("wiring");
-    visible.forEach(sleep);
+    [...tubes, ...crownRows].forEach(sleep);
     for (const el of crownLights) el.classList.add("unlit");
 
-    // Líneas de código que se ven por la rasgadura, repartidas entre las luces que encienden
-    const ripBox = ripEl.getBoundingClientRect();
-    const lines = [...ripText.children].filter((l) => {
-      const r = l.getBoundingClientRect();
-      return r.height && r.top < ripBox.bottom && r.bottom > ripBox.top;
-    });
-    const steps = [...visible.map((g) => ({ g, color: g.querySelector(".lit")?.getAttribute("fill") })), { crown: true, color: crownSection?.color }];
-    let next = 0;
-    // Ejecuta el siguiente trozo de código con el color de la luz que va a encender
-    const run = async (i, color) => {
-      const until = Math.round((lines.length * (i + 1)) / steps.length);
-      for (; next < until; next++) {
-        if (done) return;
-        ripText.querySelector(".exec")?.classList.remove("exec");
-        const line = lines[next];
-        line.style.setProperty("--exec", color || "#ffffff");
-        line.classList.add("exec", "run");
-        await wait(90);
-      }
-    };
-
-    // El cable lleva la corriente hasta la luz más baja que se ve y ahí empieza el encendido
-    await wait(350);
-    await runFuse(visible[0] || crown, skipped);
+    await wait(500);
+    await wakeAntenna(skipped);
     if (done) return;
-    setTimeout(spendFuse, 900);
-    for (const [i, step] of steps.entries()) {
-      await run(i, step.color);
-      if (done) return;
-      if (step.crown) break;
-      // Las ventanas, de abajo arriba, cada una con su parpadeo
-      flicker(step.g, skipped);
-      await wait((lines.length ? 160 : 220) + Math.random() * 140);
-    }
-    await wait(150);
-    // La corona, en cascada desde abajo
-    const lights = crownLights.map((el) => [el, el.getBoundingClientRect()]).sort((a, b) => b[1].top - a[1].top || a[1].left - b[1].left);
+    // La corona, en cascada desde la punta, y un chasquido
+    const lights = crownLights.map((el) => [el, el.getBoundingClientRect()]).sort((a, b) => a[1].top - b[1].top || a[1].left - b[1].left);
     for (const [el] of lights) {
       if (done) return;
       el.classList.remove("unlit");
-      await wait(700 / lights.length);
+      await wait(600 / lights.length);
     }
-    // Un chasquido de toda la corona y el programa termina: todo el código queda encendido
     for (const ms of [90, 60, 50, 120]) {
       if (done) return;
-      crown.classList.toggle("unlit");
+      crown?.classList.toggle("unlit");
       await wait(ms);
     }
+    crown?.classList.remove("unlit");
+    await wait(150);
+    if (done) return;
+    await runCurrent(skipped);
+    if (done) return;
     finish();
-    removeEventListener("scroll", onScroll);
+    // En la calle: con botones, el ascensor llega a Sobre mí (con su "ding"); si no, el "ding" del
+    // vestíbulo y la puerta da un chispazo
+    if (ride) return ride.land(street.id);
+    Sound.ding();
+    const door = B.zones[street.id]?.g;
+    door?.classList.add("calling");
+    setTimeout(() => door?.classList.remove("calling"), 1300);
   }
+
+  // La corriente baja por el edificio, de la corona a la calle: arranca y frena suave, y cada luz
+  // se enciende con su parpadeo al llegar la corriente a su altura. La cámara va detrás con un
+  // muelle (sin arrancar en seco)
+  function runCurrent(skipped) {
+    const from = B.crown?.box.y1 ?? 0; // la base de la corona
+    const to = Building.GROUND;
+    const queue = [...tubes, ...crownRows]
+      .map((g) => {
+        const b = g.getBBox();
+        return [g, b.y + b.height / 2];
+      })
+      .sort((a, b) => a[1] - b[1]);
+    const duration = clamp((to - from) * 3.6, 3800, 5600);
+    let cam = scrollY;
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      let last = t0;
+      root.classList.add("travelling");
+      const step = (now) => {
+        if (skipped()) {
+          root.classList.remove("travelling");
+          return resolve();
+        }
+        const p = Math.min(1, (now - t0) / duration);
+        const y = from + (to - from) * (0.5 - Math.cos(Math.PI * p) / 2);
+        while (queue.length && queue[0][1] <= y + 6) flicker(queue.shift()[0], skipped);
+        // La cámara sigue a la corriente, con ella algo por encima del centro de la pantalla
+        const want = clamp(G.topPad + y * G.s - G.Hv * 0.42, 0, G.D);
+        cam += (want - cam) * (1 - Math.exp(-(now - last) / 240));
+        last = now;
+        scrollTo({ top: cam, behavior: "instant" });
+        render();
+        if (p < 1 || Math.abs(want - cam) > 0.5) return requestAnimationFrame(step);
+        queue.forEach(([g]) => flicker(g, skipped));
+        root.classList.remove("travelling");
+        resolve();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  // La visita empieza en la calle: Sobre mí, en el vestíbulo (la última sección, la de abajo)
+  const street = { kind: "zone", id: SECTIONS[SECTIONS.length - 1].id };
+  const toStreet = () => scrollTo(0, scrollFor(focusOf(street)));
 
   // Invitación a tocar el edificio (no hay ascensor ni textos que lo digan): si pasa un rato sin
   // que se toque nada, una de las luces que se ven "llama" con una subida de tensión, y cada poco
@@ -1375,6 +1547,160 @@
     }, 500);
   }
 
+  // ── Ascensor con botones: sin scroll en el edificio ───────
+  // La cámara solo va de sección en sección, en ascensor. Las paradas son botones: al pulsarlos
+  // se hunden con su clic y su bip, sueltan una onda de su neón y su aro queda encendido hasta que
+  // llega la cabina. La rueda, las flechas del teclado o deslizar el dedo llevan a la sección de
+  // arriba o de abajo. Para entrar en una sala se toca su luz
+  function setupButtons() {
+    const stops = SECTIONS.filter((s) => B.zones[s.id]);
+    const N = stops.length;
+    const yOf = (i) => scrollFor(B.zones[stops[i].id].focus);
+    // La sección más cercana a una altura de cámara. Si empatan (dos que se ven desde el mismo
+    // sitio, arriba o abajo del todo), la del extremo: la corona arriba y la calle abajo
+    const nearest = (y) => {
+      const d = stops.map((_, i) => Math.abs(yOf(i) - y));
+      const ties = d.map((_, i) => i).filter((i) => d[i] <= Math.min(...d) + 2);
+      return y > G.D / 2 ? Math.max(...ties) : Math.min(...ties);
+    };
+    let target = nearest(clamp(scrollY, 0, G.D));
+    let anim = 0;
+
+    // Viaje: arranca y frena suave y tarda más cuanto más lejos va; si se pide otra sección a
+    // mitad de camino, sigue hacia ella sin frenar en seco
+    function to(i, ms) {
+      i = clamp(i, 0, N - 1);
+      if (i === target && (anim || Math.abs(yOf(i) - scrollY) < 2)) return; // ya va o ya está ahí
+      const moving = !!anim;
+      cancelAnimationFrame(anim);
+      anim = 0;
+      for (const b of liftButtons.children) b.classList.remove("called");
+      target = i;
+      clearTimeout(doors);
+      car.classList.remove("open"); // cierra las puertas antes de salir
+      const from = scrollY;
+      const dist = yOf(i) - from;
+      // A la misma altura (Sobre mí y Formación se ven desde el mismo sitio): cambia sin moverse
+      // y la cabina se desliza hasta su botón
+      if (Math.abs(dist) < 2) {
+        shaft.classList.add("glide");
+        setTimeout(() => shaft.classList.remove("glide"), 400);
+        return arrive(i);
+      }
+      const btn = liftBtnOf(stops[i].id);
+      btn.classList.add("called");
+      root.classList.add("travelling");
+      const duration = reduceMotion ? 0 : ms || clamp(500 + Math.abs(dist) * 0.45, 600, 2200);
+      const ease = moving ? (t) => 1 - Math.pow(1 - t, 3) : (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const t0 = performance.now();
+      const step = (now) => {
+        const p = duration ? Math.min(1, (now - t0) / duration) : 1;
+        scrollTo({ top: from + dist * ease(p), behavior: "instant" });
+        render(); // en el mismo fotograma: el edificio y la cabina van a la vez
+        if (p < 1) return (anim = requestAnimationFrame(step));
+        anim = 0;
+        btn.classList.remove("called");
+        root.classList.remove("travelling");
+        arrive(i);
+      };
+      anim = requestAnimationFrame(step);
+    }
+    // Al llegar: se apaga el aro, suena el "ding", la cabina abre las puertas y la luz de la
+    // sección da un chispazo, para que se vea dónde se está
+    let doors;
+    function arrive(i) {
+      root.classList.remove("travelling");
+      Sound.ding();
+      render();
+      // Ha llegado: la cabina abre las puertas, deja ver el neón de la sección y las vuelve a cerrar
+      clearTimeout(doors);
+      car.classList.add("open");
+      doors = setTimeout(() => car.classList.remove("open"), 1500);
+      const g = B.zones[stops[i].id].g;
+      g.classList.add("calling");
+      setTimeout(() => g.classList.remove("calling"), 1300);
+    }
+    ride = {
+      to: (id, ms) => to(stops.findIndex((s) => s.id === id), ms),
+      // Llega a una sección en la que ya está la cámara (al acabar la entrada, en la calle)
+      land: (id) => {
+        target = stops.findIndex((s) => s.id === id);
+        shaft.classList.add("glide");
+        setTimeout(() => shaft.classList.remove("glide"), 400);
+        arrive(target);
+      },
+      toY: (y) => to(nearest(y)),
+      // La sección en la que está parada la cabina (o null si va de camino)
+      at: (y) => (!anim && Math.abs(yOf(target) - y) < 3 ? stops[target] : null),
+    };
+    // Si la cámara la mueve otro (al volver de una sala, "Ver en el edificio"...), la próxima
+    // parada se cuenta desde la sección más cercana
+    onCamera = (y) => {
+      if (anim || Math.abs(yOf(target) - y) < 3) return;
+      target = nearest(y);
+    };
+
+    // Pulsar una parada: el botón se hunde con su clic y suelta una onda (también con el teclado)
+    const press = (btn) => {
+      Sound.press();
+      btn.classList.remove("pressed");
+      void btn.offsetWidth; // para que la animación vuelva a empezar
+      btn.classList.add("pressed");
+      clearTimeout(btn.pressTimer);
+      btn.pressTimer = setTimeout(() => btn.classList.remove("pressed"), 750);
+    };
+    liftButtons.addEventListener("pointerdown", (e) => {
+      const btn = e.target.closest(".lift-btn");
+      if (btn && e.button === 0) press(btn);
+    });
+    liftButtons.addEventListener("keydown", (e) => {
+      const btn = e.target.closest(".lift-btn");
+      if (btn && (e.key === "Enter" || e.key === " ") && !e.repeat) press(btn);
+    });
+
+    // Rueda: un gesto, una sección (la inercia del trackpad no cuenta como más gestos)
+    let acc = 0;
+    let wheelLock = false;
+    let wheelTimer;
+    addEventListener(
+      "wheel",
+      (e) => {
+        if (state.open || e.ctrlKey) return;
+        e.preventDefault();
+        clearTimeout(wheelTimer);
+        wheelTimer = setTimeout(() => ((wheelLock = false), (acc = 0)), 180);
+        if (wheelLock) return;
+        acc += e.deltaY;
+        if (Math.abs(acc) < 24) return;
+        wheelLock = true;
+        to(target + Math.sign(acc));
+      },
+      { passive: false }
+    );
+    // Teclado: flechas y avance de página; inicio y fin, a la corona y a la calle
+    addEventListener("keydown", (e) => {
+      if (state.open || e.altKey || e.ctrlKey || e.metaKey) return;
+      const onControl = e.target.closest?.("button, [role='button'], a, input, textarea");
+      const by = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1, ...(onControl ? {} : { " ": e.shiftKey ? -1 : 1 }) }[e.key];
+      if (by) to(target + by);
+      else if (e.key === "Home") to(0);
+      else if (e.key === "End") to(N - 1);
+      else return;
+      e.preventDefault();
+    });
+    // Dedo: deslizar hacia arriba baja por el edificio, como al hacer scroll
+    let touchY = null;
+    addEventListener("touchstart", (e) => (touchY = state.open ? null : e.touches[0].clientY), { passive: true });
+    addEventListener("touchmove", (e) => touchY != null && e.cancelable && e.preventDefault(), { passive: false });
+    addEventListener("touchend", (e) => {
+      if (touchY == null) return;
+      const dy = touchY - e.changedTouches[0].clientY;
+      touchY = null;
+      if (Math.abs(dy) > 36) to(target + Math.sign(dy));
+    });
+  }
+  if (BUTTONS) setupButtons();
+
   // Enlace directo a una sala (p. ej. index.html#contacto)
   const initial = targetFromKey(location.hash.slice(1));
   if (initial) {
@@ -1388,9 +1714,18 @@
     introSeen = sessionStorage.getItem("intro") === "1" && !new URLSearchParams(location.search).has("intro"); // ?intro la fuerza
     sessionStorage.setItem("intro", "1");
   } catch {}
+  // La entrada empieza arriba y acaba bajando a la calle; sin ella (ya vista en esta visita), la
+  // cámara ya está en la calle. Al recargar no se recupera el punto en el que se estaba
+  history.scrollRestoration = "manual";
+  const playIntro = !initial && !reduceMotion && !introSeen;
+  if (!initial && !playIntro) {
+    toStreet();
+    render();
+  }
   if (!initial && !reduceMotion) {
-    igniteOnScroll();
-    if (!introSeen && scrollY < 40) powerOn();
+    // En la entrada, la corriente enciende cada luz al pasar; si no, se encienden al aparecer
+    if (playIntro) powerOn();
+    else igniteOnScroll();
     inviteToTouch();
   }
 })();

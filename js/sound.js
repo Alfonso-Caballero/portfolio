@@ -79,6 +79,52 @@ const Sound = (() => {
   // Al pasar a noche, una gota más grave y suave, sin el tin; al volver al día, más aguda y brillante
   const modeChange = (night) => (night ? plip(523.3, 0, { decay: 0.32, level: 0.17, glass: false }) : plip(1046.5));
 
+  // Botón de ascensor: el clic mecánico al hundirlo (un golpe sordo con un chasquido seco) y,
+  // al encenderse su aro, un bip corto y suave de confirmación
+  function press() {
+    const t = ctx.currentTime;
+    const thump = ctx.createOscillator();
+    thump.type = "sine";
+    thump.frequency.setValueAtTime(210, t);
+    thump.frequency.exponentialRampToValueAtTime(90, t + 0.05);
+    const tg = ctx.createGain();
+    tg.gain.setValueAtTime(0, t);
+    tg.gain.linearRampToValueAtTime(0.24, t + 0.002);
+    tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    thump.connect(tg).connect(master);
+    thump.start(t);
+    thump.stop(t + 0.1);
+    // Chasquido: un golpe de ruido de pocos milisegundos, filtrado
+    const len = Math.floor(ctx.sampleRate * 0.012);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 2800;
+    bp.Q.value = 1.3;
+    const ng = ctx.createGain();
+    ng.gain.value = 0.3;
+    noise.connect(bp).connect(ng).connect(master);
+    noise.start(t);
+    // Bip: mi6, limpio, con un poco de eco
+    const bip = ctx.createOscillator();
+    bip.type = "sine";
+    bip.frequency.value = 1318.5;
+    const bg = ctx.createGain();
+    bg.gain.setValueAtTime(0, t + 0.07);
+    bg.gain.linearRampToValueAtTime(0.055, t + 0.08);
+    bg.gain.setValueAtTime(0.055, t + 0.15);
+    bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    bip.connect(bg);
+    bg.connect(master);
+    bg.connect(reverb);
+    bip.start(t + 0.07);
+    bip.stop(t + 0.26);
+  }
+
   // "Ding" de ascensor al llegar a la planta: una campana suave y limpia, con eco
   function ding() {
     const t = ctx.currentTime;
@@ -122,6 +168,9 @@ const Sound = (() => {
     },
     ding() {
       if (on) ding();
+    },
+    press() {
+      if (on) press();
     },
     mode(night) {
       if (on) modeChange(night);

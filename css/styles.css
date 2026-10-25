@@ -479,7 +479,7 @@ polygon.lit {
   display: none;
 }
 .unlit .rev-lit {
-  fill-opacity: 0.12;
+  fill-opacity: 0.03; /* apagada: sin el filo de color en el marco */
 }
 
 /* Vestíbulo: puertas de cristal correderas que se abren al ponerse encima */
@@ -659,54 +659,136 @@ polygon.lit {
   text-transform: uppercase;
   color: var(--grey);
 }
-/* "PORTFOLIO" subrayado en rosa. En la entrada, el subrayado lo dibuja el cable que va hasta el
-   edificio (ver .fuse) y este aparece cuando el cable ya ha pasado */
-.kicker::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0.14em; /* sin el espaciado de después de la última letra */
-  bottom: -6px;
-  height: 2px;
-  background: #ff2e97;
-  box-shadow: 0 0 6px rgba(255, 46, 151, 0.55);
+/* Baliza de la antena: la lucecita de aviso de los rascacielos, que parpadea despacio siempre. En
+   la entrada (mientras la torre está apagada) la controla el JS: dos destellos y luego la corriente */
+.beacon {
+  fill: #ff3b4d;
+  stroke: none;
+  filter: url(#mNeon);
+  animation: beacon 3.4s ease-in-out infinite;
 }
-html.wiring .kicker::after {
-  opacity: 0;
+@keyframes beacon {
+  0%,
+  76%,
+  100% {
+    opacity: 0.2;
+  }
+  84% {
+    opacity: 1;
+  }
 }
-/* El cable: una línea rosa de esquinas redondeadas con una chispa blanca en la punta */
-.fuse {
-  position: fixed;
-  inset: 0;
-  z-index: 12;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
+#tower.powering .beacon {
+  animation: none;
+  opacity: 0.2;
 }
-.fuse[hidden] {
-  display: none;
+#tower.powering .beacon.flash {
+  opacity: 1;
 }
-.fuse-line {
-  fill: none;
-  stroke: #ff2e97;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 4px rgba(255, 46, 151, 0.7));
-  transition: opacity 1.2s ease;
-}
-.fuse.spent .fuse-line {
-  opacity: 0;
-}
-.fuse-spark {
+/* La corriente que baja por la antena y la aguja hasta la corona */
+.spire-spark {
   fill: #ffffff;
   stroke: none;
-  filter: drop-shadow(0 0 3px #ff2e97) drop-shadow(0 0 9px #ff2e97);
-  transition: opacity 0.3s;
-}
-.fuse.spent .fuse-spark {
+  filter: url(#mNeon);
   opacity: 0;
+}
+.spire-spark.run {
+  opacity: 1;
+}
+/* Leyenda de disciplinas: en la portada, bajo el nombre; al bajar, abajo a la izquierda (la mueve
+   el JS según la cámara). Al pasar por una disciplina, las demás luces se apagan un poco */
+.legend {
+  position: fixed;
+  z-index: 11;
+  left: max(32px, 6vw);
+  top: 0;
+  transition: opacity 0.4s;
+}
+/* Una mancha suave de papel detrás: sobre los charcos del suelo, la leyenda se sigue leyendo */
+.legend::before {
+  content: "";
+  position: absolute;
+  inset: -18px -28px;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--paper) 55%, transparent);
+  pointer-events: none;
+}
+html.room-open .legend,
+html.pushing .legend {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Textos que pueden quedar sobre los charcos del suelo: un halo del color del papel los separa */
+.legend-title,
+.legend-list button,
+.lift-label,
+.ruler-read span,
+.lift-display strong,
+.foot {
+  text-shadow: 0 0 2px var(--paper), 0 0 6px var(--paper), 0 0 12px var(--paper), 0 0 18px var(--paper);
+}
+.legend-title {
+  margin: 0 0 10px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--grey);
+}
+.legend-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend-list button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: default;
+}
+.legend-list i {
+  width: 9px;
+  height: 9px;
+  background: var(--c);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--c) 65%, transparent);
+  transition: box-shadow 0.25s;
+}
+.legend-list b {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 400;
+  color: var(--soft);
+}
+.legend-list button:hover i,
+.legend-list button:focus-visible i {
+  box-shadow: 0 0 10px var(--c), 0 0 3px var(--c);
+}
+.legend-list button:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 4px;
+}
+/* Parado en una sección, las luces del resto se atenúan igual que al pasar por una ventana (solo
+   las luces: la arquitectura no se toca, o la corona se vería translúcida). La que se señala se ve
+   entera, y con la leyenda manda ella: las de las otras disciplinas bajan aún más */
+#tower:not(.legend-on) .hotspot.away:not(.hot) :is(.lit, .halo, .spill, .rev-lit) {
+  opacity: 0.25;
+  animation: none;
+}
+#tower .hotspot.dim :is(.lit, .halo, .spill, .rev-lit) {
+  opacity: 0.12;
+  animation: none;
+}
+#tower .hotspot:is(.away, .dim) .door-pool {
+  display: none;
 }
 .intro h1 {
   margin-top: 20px;
@@ -739,8 +821,11 @@ html.wiring .kicker::after {
   gap: 24px;
   padding: 22px max(32px, 6vw) 28px;
   pointer-events: none;
-  /* franja de niebla para que el menú se lea sobre el edificio */
-  background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 97%, transparent) 0%, color-mix(in srgb, var(--paper) 88%, transparent) 60%, transparent 100%);
+  /* niebla solo detrás de los botones, en las esquinas, para que se lean sobre la lluvia; por el
+     centro, donde está la torre, nada (si no, blanquearía la corona) */
+  background:
+    radial-gradient(260px 120px at 0 0, color-mix(in srgb, var(--paper) 94%, transparent) 45%, transparent),
+    radial-gradient(300px 120px at 100% 0, color-mix(in srgb, var(--paper) 94%, transparent) 45%, transparent);
 }
 html.room-open .nav,
 html.pushing .nav {
@@ -868,8 +953,8 @@ html[data-mode="noche"] .nav-mode .rays {
   transition: opacity 0.4s;
 }
 /* En el edificio no hay ascensor: se explora tocando las luces. Aparece dentro de las salas, para
-   pasar de una a otra sin volver */
-html:not(.room-open) .ruler {
+   pasar de una a otra sin volver. Prueba ?ascensor=edificio: también en el edificio */
+html:not([data-ascensor="edificio"]):not(.room-open) .ruler {
   opacity: 0;
   pointer-events: none;
 }
@@ -946,16 +1031,20 @@ html:not(.room-open) .ruler {
   left: 50%;
   top: -4px;
   width: 1px;
-  height: calc(var(--p, 0) * (100% - var(--car)) + 4px);
+  height: calc(var(--run, 0) * 1px + 4px);
   background: var(--ink);
   pointer-events: none;
+  /* Se estira con transformación (no con la altura) para que siga a la cabina sin tirones */
+  transform-origin: top;
+  scale: 1 calc((var(--p, 0) * var(--run, 0) + 4) / (var(--run, 0) + 4));
 }
 /* Cabina: caja de tinta con dos puertas; en una sección se abren y dejan ver su neón */
 .car {
   position: absolute;
   left: 1px;
   right: 1px;
-  top: calc(var(--p, 0) * (100% - var(--car)));
+  top: 0;
+  translate: 0 calc(var(--p, 0) * var(--run, 0) * 1px);
   height: var(--car);
   overflow: hidden;
   border: 1px solid var(--ink);
@@ -1078,6 +1167,139 @@ html.room-open .foot,
 html.room-open .intro {
   opacity: 0 !important;
   pointer-events: none;
+}
+
+/* ── Ascensor con botones: sin scroll en el edificio (?mando=scroll, el de antes) ──
+   La cámara va de sección en sección en ascensor. Las paradas son botones redondos de ascensor,
+   con bisel: al pulsarlos se hunden, sueltan una onda de su neón y su aro queda encendido hasta
+   que llega la cabina. Junto al número de planta, las dos flechas de dirección */
+html[data-mando="botones"] {
+  overflow: hidden;
+}
+html[data-mando="botones"]:not(.room-open) .ruler {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* La bruma solo se ve mientras el ascensor viaja: la cámara la atraviesa al subir o bajar y, al
+   parar en una sección, se disipa y deja ver sus luces */
+html[data-mando="botones"] .clouds {
+  transition: opacity 0.9s ease;
+}
+html[data-mando="botones"]:not(.travelling) .clouds {
+  opacity: 0;
+  transition-duration: 1.4s;
+}
+/* La cabina se desliza los pocos píxeles que separan dos paradas a la misma altura (solo en ese
+   cambio: en los viajes sigue a la cámara fotograma a fotograma) */
+.shaft.glide .car,
+.shaft.glide .cable {
+  transition: translate 0.35s var(--ease), scale 0.35s var(--ease), box-shadow 0.4s;
+}
+html[data-mando="botones"] .lift-btn b {
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  background: var(--paper);
+  /* Bisel: un aro fino por dentro, separado del borde */
+  box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 2.6px color-mix(in srgb, var(--ink) 16%, transparent);
+}
+html[data-mando="botones"] .lift-btn b {
+  width: 24px;
+  height: 24px;
+}
+/* La sección en la que está la cabina: el botón entero encendido con su neón */
+html[data-mando="botones"] .lift-btn.lit b {
+  border-color: var(--c);
+  background: var(--c);
+  color: var(--ink);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 0 2px color-mix(in srgb, var(--c) 70%, #ffffff);
+}
+/* Pulsado y de camino: se enciende el aro, fijo, hasta que llega */
+html[data-mando="botones"] .lift-btn.called b {
+  animation: none;
+  border-color: var(--c);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--c) 60%, transparent), inset 0 0 0 2px var(--paper), inset 0 0 0 3.4px var(--c);
+}
+/* Al pulsar: mientras se mantiene, el botón se hunde (más pequeño y con sombra dentro); al
+   soltarlo vuelve con un pequeño rebote y de su aro sale una onda de su neón */
+html[data-mando="botones"] .lift-btn b {
+  position: relative;
+}
+html[data-mando="botones"] .lift-btn:active b {
+  transform: scale(0.86);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.3), inset 0 0 0 2px var(--paper), inset 0 0 0 2.6px color-mix(in srgb, var(--ink) 16%, transparent);
+  transition: transform 0.06s;
+}
+html[data-mando="botones"] .lift-btn.pressed b {
+  animation: push 0.45s var(--ease);
+}
+@keyframes push {
+  0% {
+    transform: scale(0.86);
+  }
+  45% {
+    transform: scale(1.1);
+  }
+}
+html[data-mando="botones"] .lift-btn b::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1.5px solid var(--c);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-mando="botones"] .lift-btn.pressed b::after {
+  animation: ripple 0.7s ease-out;
+}
+@keyframes ripple {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.3);
+  }
+}
+/* El nombre de la planta también se marca un instante */
+html[data-mando="botones"] .lift-btn.pressed .lift-label {
+  color: var(--ink);
+}
+/* Flechas de dirección, una encima de otra: se enciende la del sentido del viaje */
+html[data-mando="botones"] .lift-dir {
+  right: -15px;
+  top: 50%;
+  width: 7px;
+  height: 17px;
+  translate: 0 -50%;
+  border: 0;
+  transform: none;
+}
+html[data-mando="botones"] .lift-dir::before,
+html[data-mando="botones"] .lift-dir::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  transition: border-color 0.2s;
+}
+html[data-mando="botones"] .lift-dir::before {
+  top: 0;
+  border-bottom: 5px solid var(--line);
+}
+html[data-mando="botones"] .lift-dir::after {
+  bottom: 0;
+  border-top: 5px solid var(--line);
+}
+html[data-mando="botones"] .lift-dir[data-dir="up"]::before {
+  border-bottom-color: var(--ink);
+}
+html[data-mando="botones"] .lift-dir[data-dir="down"]::after {
+  border-top-color: var(--ink);
 }
 
 /* Tooltip */
@@ -1441,6 +1663,30 @@ html.room-open .intro {
 }
 
 /* Proyecto */
+/* Centro y fechas de un estudio, con su marca si está en curso */
+.r-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 28px;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--grey);
+}
+.r-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.r-now i {
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+}
 .tags {
   list-style: none;
   display: flex;
