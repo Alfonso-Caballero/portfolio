@@ -145,118 +145,6 @@ svg.layer,
   transition: opacity 0.4s;
 }
 
-/* Fondo falso: rasgadura en el lado izquierdo con el código fuente detrás */
-.rip {
-  position: fixed;
-  top: 0;
-  z-index: 75; /* por encima de la franja blanca del menú */
-  pointer-events: none;
-  transition: opacity 0.4s;
-}
-html.room-open .rip {
-  opacity: 0;
-}
-.rip-code {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  padding: 0 0 0 10px;
-  overflow: hidden;
-  background: #0b0b0d;
-  color: #00c8ff;
-  font: 9px/1.45 var(--mono);
-  text-shadow: 0 0 4px currentColor;
-  white-space: pre;
-}
-.rip-code code {
-  display: block;
-  will-change: transform;
-}
-.rip-code .ln {
-  display: block;
-}
-/* Entrada: el código empieza apagado y cada línea se enciende al "ejecutarse" */
-.rip-code .ln,
-.rip-code .ln * {
-  transition: color 0.25s, text-shadow 0.25s;
-}
-.rip-code.off .ln:not(.run),
-.rip-code.off .ln:not(.run) * {
-  color: #34373d;
-  text-shadow: none;
-}
-/* Línea en ejecución: una franja con el color de la luz que va a encender */
-.rip-code .ln.exec {
-  background: color-mix(in srgb, var(--exec) 28%, transparent);
-  box-shadow: inset 2px 0 var(--exec);
-}
-.rip-code .k {
-  color: #ff2e97;
-}
-.rip-code .s {
-  color: #a8ff00;
-}
-.rip-code .n,
-.rip-code .o {
-  color: #ff6a00;
-}
-.rip-code .b {
-  color: #a374ff;
-}
-/* Nombres: paleta amplia de neones, cada palabra siempre con el mismo color */
-.rip-code .p0 {
-  color: #00c8ff;
-}
-.rip-code .p1 {
-  color: #ffe600;
-}
-.rip-code .p2 {
-  color: #00ffb3;
-}
-.rip-code .p3 {
-  color: #ff3b3b;
-}
-.rip-code .p4 {
-  color: #3d8bff;
-}
-.rip-code .p5 {
-  color: #a8ff00;
-}
-.rip-code .p6 {
-  color: #ff6a00;
-}
-.rip-code .p7 {
-  color: #ff5cf0;
-}
-.rip-code .c {
-  color: #7b2dff;
-  font-style: italic;
-}
-.rip-edge {
-  position: absolute;
-  left: 0;
-  top: 0;
-  overflow: visible;
-}
-.rip-shadow {
-  fill: none;
-  stroke: rgba(0, 0, 0, 0.22);
-  stroke-width: 7;
-  filter: blur(2.5px);
-}
-.rip-paper {
-  fill: none;
-  stroke: #f3f2ee;
-  stroke-width: 2.4;
-  stroke-linejoin: round;
-}
-.rip-fibers {
-  fill: none;
-  stroke: #e4e3de;
-  stroke-width: 0.8;
-  stroke-linecap: round;
-}
-
 /* Edificio */
 .plate {
   font-family: var(--font);
@@ -952,12 +840,6 @@ html[data-mode="noche"] .nav-mode .rays {
   gap: 10px;
   transition: opacity 0.4s;
 }
-/* En el edificio no hay ascensor: se explora tocando las luces. Aparece dentro de las salas, para
-   pasar de una a otra sin volver. Prueba ?ascensor=edificio: también en el edificio */
-html:not([data-ascensor="edificio"]):not(.room-open) .ruler {
-  opacity: 0;
-  pointer-events: none;
-}
 .ruler-read {
   text-align: center;
 }
@@ -1169,23 +1051,19 @@ html.room-open .intro {
   pointer-events: none;
 }
 
-/* ── Ascensor con botones: sin scroll en el edificio (?mando=scroll, el de antes) ──
+/* ── Ascensor con botones: sin scroll en el edificio ───────
    La cámara va de sección en sección en ascensor. Las paradas son botones redondos de ascensor,
    con bisel: al pulsarlos se hunden, sueltan una onda de su neón y su aro queda encendido hasta
    que llega la cabina. Junto al número de planta, las dos flechas de dirección */
-html[data-mando="botones"] {
+html {
   overflow: hidden;
-}
-html[data-mando="botones"]:not(.room-open) .ruler {
-  opacity: 1;
-  pointer-events: auto;
 }
 /* La bruma solo se ve mientras el ascensor viaja: la cámara la atraviesa al subir o bajar y, al
    parar en una sección, se disipa y deja ver sus luces */
-html[data-mando="botones"] .clouds {
+.clouds {
   transition: opacity 0.9s ease;
 }
-html[data-mando="botones"]:not(.travelling) .clouds {
+html:not(.travelling) .clouds {
   opacity: 0;
   transition-duration: 1.4s;
 }
@@ -1195,26 +1073,26 @@ html[data-mando="botones"]:not(.travelling) .clouds {
 .shaft.glide .cable {
   transition: translate 0.35s var(--ease), scale 0.35s var(--ease), box-shadow 0.4s;
 }
-html[data-mando="botones"] .lift-btn b {
+.lift-btn b {
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
   background: var(--paper);
   /* Bisel: un aro fino por dentro, separado del borde */
   box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 2.6px color-mix(in srgb, var(--ink) 16%, transparent);
 }
-html[data-mando="botones"] .lift-btn b {
+.lift-btn b {
   width: 24px;
   height: 24px;
 }
 /* La sección en la que está la cabina: el botón entero encendido con su neón */
-html[data-mando="botones"] .lift-btn.lit b {
+.lift-btn.lit b {
   border-color: var(--c);
   background: var(--c);
   color: var(--ink);
   box-shadow: 0 0 10px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 0 2px color-mix(in srgb, var(--c) 70%, #ffffff);
 }
 /* Pulsado y de camino: se enciende el aro, fijo, hasta que llega */
-html[data-mando="botones"] .lift-btn.called b {
+.lift-btn.called b {
   animation: none;
   border-color: var(--c);
   background: var(--paper);
@@ -1223,15 +1101,15 @@ html[data-mando="botones"] .lift-btn.called b {
 }
 /* Al pulsar: mientras se mantiene, el botón se hunde (más pequeño y con sombra dentro); al
    soltarlo vuelve con un pequeño rebote y de su aro sale una onda de su neón */
-html[data-mando="botones"] .lift-btn b {
+.lift-btn b {
   position: relative;
 }
-html[data-mando="botones"] .lift-btn:active b {
+.lift-btn:active b {
   transform: scale(0.86);
   box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.3), inset 0 0 0 2px var(--paper), inset 0 0 0 2.6px color-mix(in srgb, var(--ink) 16%, transparent);
   transition: transform 0.06s;
 }
-html[data-mando="botones"] .lift-btn.pressed b {
+.lift-btn.pressed b {
   animation: push 0.45s var(--ease);
 }
 @keyframes push {
@@ -1242,7 +1120,7 @@ html[data-mando="botones"] .lift-btn.pressed b {
     transform: scale(1.1);
   }
 }
-html[data-mando="botones"] .lift-btn b::after {
+.lift-btn b::after {
   content: "";
   position: absolute;
   inset: -1px;
@@ -1251,7 +1129,7 @@ html[data-mando="botones"] .lift-btn b::after {
   opacity: 0;
   pointer-events: none;
 }
-html[data-mando="botones"] .lift-btn.pressed b::after {
+.lift-btn.pressed b::after {
   animation: ripple 0.7s ease-out;
 }
 @keyframes ripple {
@@ -1265,11 +1143,11 @@ html[data-mando="botones"] .lift-btn.pressed b::after {
   }
 }
 /* El nombre de la planta también se marca un instante */
-html[data-mando="botones"] .lift-btn.pressed .lift-label {
+.lift-btn.pressed .lift-label {
   color: var(--ink);
 }
 /* Flechas de dirección, una encima de otra: se enciende la del sentido del viaje */
-html[data-mando="botones"] .lift-dir {
+.lift-dir {
   right: -15px;
   top: 50%;
   width: 7px;
@@ -1278,8 +1156,8 @@ html[data-mando="botones"] .lift-dir {
   border: 0;
   transform: none;
 }
-html[data-mando="botones"] .lift-dir::before,
-html[data-mando="botones"] .lift-dir::after {
+.lift-dir::before,
+.lift-dir::after {
   content: "";
   position: absolute;
   left: 0;
@@ -1287,18 +1165,18 @@ html[data-mando="botones"] .lift-dir::after {
   border-right: 3.5px solid transparent;
   transition: border-color 0.2s;
 }
-html[data-mando="botones"] .lift-dir::before {
+.lift-dir::before {
   top: 0;
   border-bottom: 5px solid var(--line);
 }
-html[data-mando="botones"] .lift-dir::after {
+.lift-dir::after {
   bottom: 0;
   border-top: 5px solid var(--line);
 }
-html[data-mando="botones"] .lift-dir[data-dir="up"]::before {
+.lift-dir[data-dir="up"]::before {
   border-bottom-color: var(--ink);
 }
-html[data-mando="botones"] .lift-dir[data-dir="down"]::after {
+.lift-dir[data-dir="down"]::after {
   border-top-color: var(--ink);
 }
 
@@ -1881,9 +1759,6 @@ html[data-mando="botones"] .lift-dir[data-dir="down"]::after {
 }
 
 @media (max-width: 760px) {
-  .rip {
-    display: none;
-  }
   .nav {
     align-items: flex-start;
     padding: 16px 16px 0;

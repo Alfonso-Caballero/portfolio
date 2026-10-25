@@ -5,17 +5,8 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // Variante del edificio: torre negra por defecto; ?tema=blanco (torre blanca)
-  // o ?tema=negro-blanco (torre negra con las ventanas apagadas en blanco)
-  const THEME = { blanco: "light", "negro-blanco": "darkWhite" }[new URLSearchParams(location.search).get("tema")] || "dark";
-  // Prueba: ?ascensor=edificio muestra el ascensor también en el edificio (por defecto, solo en las salas)
-  if (new URLSearchParams(location.search).get("ascensor") === "edificio") root.dataset.ascensor = "edificio";
   // Prueba: ?vista=alzado dibuja el edificio de frente, sin perspectiva
   const VIEW = new URLSearchParams(location.search).get("vista");
-  // En el edificio no hay scroll libre: se va de sección en sección en ascensor, con sus botones.
-  // ?mando=scroll recupera el scroll libre de antes (con el ascensor solo dentro de las salas)
-  const BUTTONS = new URLSearchParams(location.search).get("mando") !== "scroll";
-  if (BUTTONS) root.dataset.mando = "botones";
 
   const esc = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -125,7 +116,7 @@
 
   const B = Building.build(
     tower,
-    { name: P.name, theme: THEME, view: VIEW, items: ITEMS, zones: SECTIONS },
+    { name: P.name, view: VIEW, items: ITEMS, zones: SECTIONS },
     {
       hover(target, e, on) {
         lightRain(target, on);
@@ -217,93 +208,6 @@
     return { x: r.left + pt.x * k, y: r.top + pt.y * k };
   };
 
-  // ── Fondo falso: rasgadura con el código fuente detrás ────
-  const ripEl = $("#rip");
-  const ripCode = $("#rip-code");
-  const ripText = $("#rip-text");
-  const ripEdge = $("#rip-edge");
-
-  // El código que se ve es el real: las funciones que dibujan el edificio y mueven la cámara
-  function ripSource() {
-    const parts = [layout, render, enter, show, close, Building.build, Building.ground, Building.floorAt];
-    // Resaltado por tipo de elemento: comentario, texto, palabra clave, número, llave/paréntesis,
-    // operador y nombre (variables, funciones, propiedades)
-    const TOKENS = /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(const|let|function|return|for|if|else|new|of|in|await|async|true|false|null|this|typeof)\b|\b(\d+(?:\.\d+)?)\b|([{}()[\]])|(=>|===|!==|&&|\|\||[=+\-*/<>!?:%])|([A-Za-z_$][\w$]*)/g;
-    const CLASSES = ["c", "s", "k", "n", "b", "o", "w"];
-    // Cada nombre toma siempre el mismo color de una paleta amplia de neones
-    const tone = (word) => `p${[...word].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 8, 7)}`;
-    return parts
-      .map((f) => f.toString())
-      .join("\n\n")
-      .split("\n")
-      .map((raw) => {
-        const line = raw.trimStart(); // sin sangría: cada línea empieza en el borde de la rasgadura
-        let out = "";
-        let last = 0;
-        for (const m of line.matchAll(TOKENS)) {
-          let kind = CLASSES[m.slice(1).findIndex((g) => g !== undefined)];
-          if (kind === "w") kind = tone(m[0]);
-          out += `${esc(line.slice(last, m.index))}<span class="${kind}">${esc(m[0])}</span>`;
-          last = m.index + m[0].length;
-        }
-        // Cada línea en su bloque: así la entrada puede "ejecutarlas" una a una
-        return `<span class="ln">${out + esc(line.slice(last)) || " "}</span>`;
-      })
-      .join("");
-  }
-
-  // Rasgadura pequeña en la parte superior izquierda: nace en el borde de arriba de la
-  // pantalla y baja estrechándose hasta cerrarse en punta, con las dos orillas de papel roto
-  function layoutRip() {
-    const W = 40; // ancho de la abertura arriba
-    const L = 160; // largo de la rasgadura
-    const PAD = 15;
-    const cx = W / 2 + PAD;
-    ripEl.style.left = `${Math.max(20, innerWidth * 0.03) - cx}px`;
-    ripEl.style.width = `${W + PAD * 2}px`;
-    ripEl.style.height = `${L + PAD}px`;
-    ripCode.style.paddingLeft = `${PAD - 1}px`; // el código empieza en el borde de la rasgadura
-
-    let seed = 7;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const left = [];
-    const right = [];
-    // Rotura asimétrica: cada orilla con su propio perfil, el eje se tuerce y la irregularidad
-    // combina ondulaciones amplias (deriva) con dientes pequeños del papel
-    let driftL = 0;
-    let driftR = 0;
-    for (let y = 0; y < L; y += 3 + rnd() * 6) {
-      const t = y / L;
-      const axis = cx + 6 * t + 4 * Math.sin(t * Math.PI * 1.6); // eje torcido, punta descentrada
-      // Izquierda: baja casi recta y da un escalón hacia dentro hacia un tercio del recorrido
-      const hl = W * 0.4 * Math.pow(1 - t, 0.55) - (t > 0.34 ? 4 : 0);
-      // Derecha: más ancha arriba, en diagonal, con una panza hacia fuera a media altura
-      const hr = W * 0.6 * Math.pow(1 - t, 1.35) + 5 * Math.sin(Math.min(1, t * 1.4) * Math.PI);
-      driftL = (driftL + (rnd() - 0.5) * 2.4) * 0.8;
-      driftR = (driftR + (rnd() - 0.5) * 3.2) * 0.8;
-      const teeth = 2.2 * (1 - t * 0.6);
-      left.push([axis - Math.max(0.5, hl + driftL + (rnd() - 0.5) * teeth * 0.7), y]);
-      right.push([axis + Math.max(0.5, hr + driftR + (rnd() - 0.5) * teeth * 1.3), y]);
-    }
-    const tip = [cx + 8 + (rnd() - 0.5) * 3, L];
-    const all = [...left, tip, ...[...right].reverse()];
-    ripCode.style.clipPath = `polygon(${all.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(", ")})`;
-
-    // Cada orilla: sombra, borde de papel y fibras que apuntan hacia la abertura
-    const shore = (pts, dir) => {
-      const d = [...pts, tip].map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-      let fibers = "";
-      pts.forEach(([x, y], i) => {
-        if (i && rnd() < 0.45) fibers += `M${x.toFixed(1)},${y.toFixed(1)} l${(dir * (1.5 + rnd() * 2.5)).toFixed(1)},${((rnd() - 0.5) * 2.5).toFixed(1)} `;
-      });
-      return `<path d="${d}" class="rip-shadow"/><path d="${d}" class="rip-paper"/><path d="${fibers}" class="rip-fibers"/>`;
-    };
-    ripEdge.setAttribute("viewBox", `0 0 ${W + PAD * 2} ${L + PAD}`);
-    ripEdge.style.width = `${W + PAD * 2}px`;
-    ripEdge.style.height = `${L + PAD}px`;
-    ripEdge.innerHTML = shore(left, 1) + shore(right, -1);
-  }
-
   function layout(force) {
     const Wv = innerWidth;
     const Hv = innerHeight;
@@ -343,7 +247,6 @@
       clear: [lx - 40, lx + legend.offsetWidth + 40, ly - 30, ly + legend.offsetHeight + 70],
     });
 
-    layoutRip();
     layoutClouds();
     layoutMoon();
     placeStops();
@@ -474,8 +377,6 @@
     }
     for (const b of liftButtons.children) b.classList.toggle("lit", b.dataset.go === current);
     const s = SECTIONS.find((x) => x.id === current);
-    // Con botones, las puertas solo se abren al llegar (ver arrive); si no, en cada sección
-    if (!ride) car.classList.toggle("open", !!s);
     if (s) car.style.setProperty("--c", s.color);
   }
 
@@ -503,9 +404,7 @@
     car.addEventListener("pointercancel", up);
   });
   shaft.addEventListener("click", (e) => {
-    if (e.target !== shaft) return;
-    if (ride) ride.toY(shaftPoint(e.clientY));
-    else scrollToY(shaftPoint(e.clientY));
+    if (e.target === shaft) ride.toY(shaftPoint(e.clientY));
   });
 
   // Flecha de subida o bajada mientras la cámara se mueve
@@ -526,7 +425,6 @@
   function render() {
     const y = clamp(scrollY, 0, G.D);
     towerLayer.style.transform = `translate3d(0, ${-y}px, 0)`;
-    ripText.style.transform = `translate3d(0, ${(-y * 0.35).toFixed(1)}px, 0)`;
 
     const fade = Math.max(0, 1 - y / (G.Hv * 0.3));
     intro.style.opacity = fade;
@@ -544,7 +442,7 @@
     showDirection(y);
     const floor = Building.floorAt((y + G.Hv / 2 - G.topPad) / G.s);
     const at = ride?.at(y);
-    if (ride) focusSection(!state.open && !tower.classList.contains("powering") ? at?.id : null);
+    focusSection(!state.open && !tower.classList.contains("powering") ? at?.id : null);
     floorOut.textContent = at ? codeOf(at) : typeof floor === "number" ? String(floor).padStart(2, "0") : floor;
     onCamera?.(y);
   }
@@ -1037,8 +935,8 @@
 
   document.addEventListener("click", (e) => {
     const b = e.target.closest(".nav [data-go], .ruler [data-go]");
-    // Sin scroll libre, en el edificio el ascensor solo lleva a la planta: se entra tocando la luz
-    if (b && ride && !state.open && b.closest(".ruler")) return ride.to(b.dataset.go);
+    // En el edificio el ascensor solo lleva a la planta: se entra tocando la luz
+    if (b && !state.open && b.closest(".ruler")) return ride.to(b.dataset.go);
     if (b) go(targetFromKey(b.dataset.go), b);
   });
 
@@ -1308,7 +1206,6 @@
   }
 
   // ── Arranque ──────────────────────────────────────────────
-  ripText.innerHTML = ripSource();
   layout(true);
   startRain();
   if (!reduceMotion) washName();
@@ -1440,13 +1337,11 @@
       for (const el of [...crownLights, crown]) el?.classList.remove("unlit");
       [...tubes, ...crownRows].forEach(wake);
       tower.classList.remove("powering");
-      ripCode.classList.remove("off");
       for (const ev of INPUTS) removeEventListener(ev, interrupt);
     };
     for (const ev of INPUTS) addEventListener(ev, interrupt, { passive: true });
 
     tower.classList.add("powering");
-    ripCode.classList.add("off");
     [...tubes, ...crownRows].forEach(sleep);
     for (const el of crownLights) el.classList.add("unlit");
 
@@ -1471,13 +1366,8 @@
     await runCurrent(skipped);
     if (done) return;
     finish();
-    // En la calle: con botones, el ascensor llega a Sobre mí (con su "ding"); si no, el "ding" del
-    // vestíbulo y la puerta da un chispazo
-    if (ride) return ride.land(street.id);
-    Sound.ding();
-    const door = B.zones[street.id]?.g;
-    door?.classList.add("calling");
-    setTimeout(() => door?.classList.remove("calling"), 1300);
+    // En la calle, el ascensor llega a Sobre mí, con su "ding"
+    ride.land(street.id);
   }
 
   // La corriente baja por el edificio, de la corona a la calle: arranca y frena suave, y cada luz
@@ -1699,7 +1589,7 @@
       if (Math.abs(dy) > 36) to(target + Math.sign(dy));
     });
   }
-  if (BUTTONS) setupButtons();
+  setupButtons();
 
   // Enlace directo a una sala (p. ej. index.html#contacto)
   const initial = targetFromKey(location.hash.slice(1));

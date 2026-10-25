@@ -23,63 +23,30 @@ const Building = (() => {
   const GLASS = "url(#gGlass)"; // vidrio oscuro con un reflejo sutil
   const GLASS_SIDE = "url(#gGlassSide)";
 
-  // Paletas: "light" (torre blanca) y "dark" (torre negra, dibujada en negativo)
-  const THEMES = {
-    light: {
-      crown: "arches",
-      archGrad: ["#e9e9e5", "#ffffff", "#f7f7f4", "#dedeD9", "#cfcfca"],
-      line: INK,
-      wall: { top: "#ffffff", front: "url(#gWall)", side: "url(#gWallSide)" },
-      pier: { top: "#ffffff", front: "#ffffff", side: "#cfcfc9" },
-      cornice: { top: "#ffffff", front: "#f1f1ee", side: "#bdbdb7" },
-      kit: { top: "#f7f7f4", front: "#d8d8d1", side: "#9e9e97" },
-      tank: { top: "#e8e2d6", front: "#cfc6b4", side: "#9c9382" },
-      bay: "#f3f3f0",
-      baySide: "#c2c2bc",
-      jamb: "#d9d9d4",
-      jambSide: "#e8e8e3",
-      jambBottom: "#bdbdb7",
-      sill: { top: "#ffffff", front: "#e2e2dc", side: "#c4c4be" },
-      frame: INK,
-      lobby: "#24282d",
-      band: "#f4f4f0",
-      wallGrad: ["#ffffff", "#f6f6f3"],
-      wallSideGrad: ["#dadad4", "#cbcbc5"],
-      glass: ["#16191d", "#2d343b", "#121417", "#283037", "#111316", "#262d34", "#121417"],
-      glassSide: ["#0e1012", "#1b1f23", "#0c0d0f"],
-    },
-    dark: {
-      dark: true,
-      crown: "arches",
-      archGrad: ["#050505", "#1a1a1c", "#2c2c30", "#141416", "#050505"],
-      line: "#2f2f34",
-      wall: { top: "#2a2a2e", front: "url(#gWall)", side: "url(#gWallSide)" },
-      pier: { top: "#333338", front: "#151517", side: "#030303" },
-      cornice: { top: "#3a3a3f", front: "#18181b", side: "#040404" },
-      kit: { top: "#333338", front: "#18181b", side: "#040404" },
-      tank: { top: "#36322e", front: "#1c1a17", side: "#080706" },
-      bay: "#070708",
-      baySide: "#020202",
-      jamb: "#26262a",
-      jambSide: "#2e2e33",
-      jambBottom: "#0e0e10",
-      sill: { top: "#3c3c42", front: "#1a1a1d", side: "#0a0a0b" },
-      frame: "#34343a",
-      lobby: "#1c1e21",
-      band: "#0b0b0c",
-      wallGrad: ["#0c0c0d", "#060607"],
-      wallSideGrad: ["#030303", "#000000"],
-      glass: ["#1b1e21", "#2c3136", "#17191c", "#282d32", "#16181b", "#262a2f", "#181a1d"],
-      glassSide: ["#0d0e10", "#15171a", "#0b0c0d"],
-    },
+  // Paleta de la torre negra (dibujada en negativo: aristas claras sobre caras oscuras)
+  const T = {
+    dark: true,
+    archGrad: ["#050505", "#1a1a1c", "#2c2c30", "#141416", "#050505"],
+    line: "#2f2f34",
+    wall: { top: "#2a2a2e", front: "url(#gWall)", side: "url(#gWallSide)" },
+    pier: { top: "#333338", front: "#151517", side: "#030303" },
+    cornice: { top: "#3a3a3f", front: "#18181b", side: "#040404" },
+    kit: { top: "#333338", front: "#18181b", side: "#040404" },
+    tank: { top: "#36322e", front: "#1c1a17", side: "#080706" },
+    bay: "#070708",
+    baySide: "#020202",
+    jamb: "#26262a",
+    jambSide: "#2e2e33",
+    jambBottom: "#0e0e10",
+    sill: { top: "#3c3c42", front: "#1a1a1d", side: "#0a0a0b" },
+    frame: "#34343a",
+    lobby: "#1c1e21",
+    band: "#0b0b0c",
+    wallGrad: ["#0c0c0d", "#060607"],
+    wallSideGrad: ["#030303", "#000000"],
+    glass: ["#1b1e21", "#2c3136", "#17191c", "#282d32", "#16181b", "#262a2f", "#181a1d"],
+    glassSide: ["#0d0e10", "#15171a", "#0b0c0d"],
   };
-  // Torre negra con las ventanas apagadas en blanco
-  THEMES.darkWhite = {
-    ...THEMES.dark,
-    glass: ["#ffffff", "#eef0f2", "#ffffff", "#e7eaed", "#fbfbfb", "#eceef1", "#ffffff"],
-    glassSide: ["#cfd3d7", "#dde0e3", "#c8ccd0"],
-  };
-  let T = THEMES.light;
   let DEFS = null; // <defs> del edificio actual (para crear degradados bajo demanda)
   let BEACON = null; // baliza de la antena y recorrido de la corriente que baja por la aguja
   let CROWN_INFO = null; // caja y centro de la corona (para la luna)
@@ -470,34 +437,6 @@ const Building = (() => {
     return { fx, n, bw };
   }
 
-  // Corona escalonada con ranuras de neón (torre blanca)
-  function crownSteps(zg, color) {
-    const panes = [];
-    for (const c of CROWN) {
-      box(zg, c);
-      const [fx, fy] = P(c.x0, c.yTop, c.z0);
-      const w = c.x1 - c.x0;
-      const sw = Math.min(10, w / (c.slots * 2));
-      const gap = (w - c.slots * sw) / (c.slots + 1);
-      for (let i = 0; i < c.slots; i++) {
-        panes.push(recessed(zg, fx + gap + i * (sw + gap), fy + 7, sw, c.h - 14, GLASS, 3, T.line).pane);
-      }
-      const side = el("g", { transform: sideMatrix(c) }, zg);
-      const d = c.z1 - c.z0;
-      panes.push(el("rect", { x: d / 2 - 3, y: c.yTop + 7, width: 6, height: c.h - 14, stroke: T.line, "stroke-width": 0.6 }, side));
-    }
-    if (color) panes.forEach((p) => neonPane(p, color, { halo: false }));
-    spire(zg, SPIRE.base);
-    const top = CROWN[0];
-    const [fx, fy] = P(top.x0, top.yTop, top.z0);
-    return {
-      box: { x0: fx, x1: fx + (top.x1 - top.x0) + (top.z1 - top.z0) * OB.x, y0: fy, y1: fy + top.h },
-      focus: { x: fx + (top.x1 - top.x0) / 2, y: fy + top.h / 2 },
-      ring: { x: fx - 6, y: fy - 6, width: top.x1 - top.x0 + 12, height: top.h + 12 },
-      hit: { x: fx, y: P(0, SPIRE.tip, 60)[1], width: top.x1 - top.x0, height: top.yBot - SPIRE.tip },
-    };
-  }
-
   // Corona de arcos escalonados tipo Chrysler, extruida, con ventanas triangulares de neón
   function crownArches(zg, color) {
     const base = { x0: 250, x1: 350, z0: 40, z1: 80, yBot: LAST.yTop - CORNICE, yTop: LAST.yTop - CORNICE - 34 };
@@ -580,9 +519,6 @@ const Building = (() => {
     };
   }
 
-  // La corona: de arcos (torre negra) o escalonada (torre blanca). color: el de su sección, o null
-  // si no es una sección (apagada, solo de adorno)
-  const drawCrown = (zg, color) => (T.crown === "arches" ? crownArches : crownSteps)(zg, color);
 
   // Aguja: tronco de pirámide con dos caras visibles, anillos y antena
   function spire(zg, baseY, zc = 60, half = 14) {
@@ -658,7 +594,7 @@ const Building = (() => {
 
       if (z.type === "crown") {
         // Con arcos, el contorno sigue la silueta de la corona; si no, es un rectángulo
-        const c = drawCrown(zg, z.color);
+        const c = crownArches(zg, z.color);
         const ring = el(c.ring.d ? "path" : "rect", { class: "ring" }, zg);
         zg.prepend(ring);
         CROWN_INFO = c;
@@ -786,7 +722,6 @@ const Building = (() => {
   }
 
   function build(svg, data, handlers) {
-    T = THEMES[data.theme] || THEMES.light;
     OB = data.view === "alzado" ? { x: 0, y: 0 } : OBLIQUE;
     ELEV = data.view === "alzado";
     svg.replaceChildren();
@@ -820,7 +755,7 @@ const Building = (() => {
     CROWN_INFO = null;
     const zoneMap = zones(g, data.zones, rows, doorInfo, handlers);
     // Sin sección en la corona, se dibuja igual, apagada (solo de adorno)
-    if (!CROWN_INFO) CROWN_INFO = drawCrown(el("g", { class: "crown-deco" }, g), null);
+    if (!CROWN_INFO) CROWN_INFO = crownArches(el("g", { class: "crown-deco" }, g), null);
     const last = roofs.length - 1;
     rooftop(g, roofs[last], above(last), tank(last), "front");
     const items = placeItems(g, data.items, rows, handlers);
