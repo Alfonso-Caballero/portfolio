@@ -92,6 +92,9 @@
   // Cada palabra del nombre en su caja: la lluvia las lava palabra a palabra (ver washName)
   $("#name").innerHTML = P.name.split(" ").map((w) => `<span class="w">${esc(w)}</span>`).join(" ");
   $("#cv-link").href = P.links.cv;
+  $("#pitch-role").textContent = P.role;
+  $("#pitch-title").textContent = P.headline;
+  $("#pitch-sub").textContent = P.summary;
   $("#year").textContent = new Date().getFullYear();
 
   const navItems = $("#nav-items");
@@ -177,6 +180,8 @@
   legend.addEventListener("focusin", (e) => highlight(e.target.closest("button")?.dataset.area || null));
   legend.addEventListener("focusout", () => highlight(null));
   let legendY = [0, 0]; // bajo el nombre (en la portada) y abajo a la izquierda (en el edificio)
+  const pitch = $("#pitch");
+  let pitchTop = 0;
 
   // Con botones, parado en una sección, el resto del edificio se atenúa: queda claro en qué caja
   // se está. Mientras el ascensor viaja, todo vuelve a verse
@@ -239,12 +244,15 @@
     // La leyenda, abajo a la izquierda en la calle: ahí el suelo queda sin charcos
     const under = Hv / 2 + intro.offsetHeight / 2 + 34;
     legendY = [under, Math.max(under, Hv - legend.offsetHeight - 58)];
+    // La presentación de la calle, encima de la leyenda
+    pitchTop = Math.max(96, legendY[1] - pitch.offsetHeight - 52);
+    pitch.style.top = `${pitchTop}px`;
     const lx = legend.offsetLeft;
-    const ly = legendY[1] + D - horizonY; // en el suelo, con la cámara en la calle
+    const ground0 = D - horizonY; // del suelo a la pantalla, con la cámara en la calle
     Building.ground(groundSvg, Wv, groundH, {
       base: (Building.GROUND - Building.HORIZON) * s,
       avoid: [left + 80 * s, left + 600 * s],
-      clear: [lx - 40, lx + legend.offsetWidth + 40, ly - 30, ly + legend.offsetHeight + 70],
+      clear: [lx - 40, lx + Math.max(legend.offsetWidth, pitch.offsetWidth) + 40, pitchTop + ground0 - 30, legendY[1] + ground0 + legend.offsetHeight + 70],
     });
 
     layoutClouds();
@@ -434,6 +442,11 @@
     const t = clamp(y / (G.Hv * 0.3), 0, 1);
     const k = t * t * (3 - 2 * t);
     legend.style.translate = `0 ${(legendY[0] + (legendY[1] - legendY[0]) * k).toFixed(1)}px`;
+    // Al llegar a la calle, la presentación sube un poco y aparece (como el nombre, al revés)
+    const near = clamp((y - (G.D - G.Hv * 0.45)) / (G.Hv * 0.35), 0, 1);
+    pitch.style.opacity = near;
+    pitch.style.translate = `0 ${((1 - near) * 24).toFixed(1)}px`;
+    pitch.style.visibility = near > 0.02 ? "visible" : "hidden";
 
     moon.style.transform = `translate3d(0, ${(y * 0.25).toFixed(1)}px, 0)`;
     for (const c of CLOUDS) c.el.style.transform = `translate3d(0, ${(-(c.f - 1) * (y - c.s0)).toFixed(1)}px, 0)`;
@@ -513,14 +526,16 @@
 
   // Enlace de cada sala: la sección, o el tipo y el nombre del elemento (p. ej. #proyecto-api-rest…)
   const itemKey = (it) => `${{ study: "formacion", project: "proyecto", skill: "habilidad" }[it.p.type]}-${slug(it.p.title)}`;
-  const keyOf = (t) => (t.kind === "zone" ? t.id : itemKey(t.item));
+  // Además de las secciones y sus elementos, hojas sueltas que no están en el edificio: "Lo esencial"
+  const keyOf = (t) => (t.kind === "zone" || t.kind === "page" ? t.id : itemKey(t.item));
   function targetFromKey(key) {
+    if (key === "esencial") return { kind: "page", id: key };
     if (SECTIONS.some((s) => s.id === key && B.zones[s.id])) return { kind: "zone", id: key };
     const item = B.items.find((it) => itemKey(it) === key);
     return item ? { kind: "project", item } : null;
   }
   const accentOf = (t) => (t.kind === "project" ? t.item.p.color : SECTIONS.find((s) => s.id === t.id).color);
-  const groupOf = (t) => (t.kind === "zone" ? B.zones[t.id].g : t.item.g);
+  const groupOf = (t) => (t.kind === "page" ? null : t.kind === "zone" ? B.zones[t.id].g : t.item.g);
 
   // Pasar página: cada pantalla es una hoja del portafolio con el lomo a la izquierda. Entre la
   // pantalla actual y la nueva hay un separador del color del sitio, con su nombre, como los
@@ -608,8 +623,42 @@
     setZ([from, to, band], "");
     root.classList.remove("pushing");
   }
+  // Para los que no tienen tiempo: el edificio cae hacia quien mira, como un panel abatible que gira
+  // sobre su borde de abajo y se oscurece al caer, y deja ver detrás la hoja de lo esencial. Al
+  // volver, el panel sube y se posa con un pequeño rebote. down: true al caer, false al volver
+  const fallTurn = (deg) => `perspective(${Math.max(1800, innerHeight * 2.6)}px) rotateX(${deg}deg)`;
+  async function fall(swap, down) {
+    const shade = document.createElement("i");
+    shade.className = "page-shade fall-shade";
+    scene.append(shade);
+    root.classList.add("falling"); // lo que va pintado en el panel no se esconde mientras cae
+    setZ([scene], 63);
+    setZ([room], 61);
+    scene.style.transformOrigin = "center bottom";
+    if (down) swap(); // la hoja ya está debajo del panel
+    if (!reduceMotion) {
+      const frames = down
+        ? [{ transform: fallTurn(0), easing: "cubic-bezier(0.5, 0, 0.9, 0.5)" }, { transform: fallTurn(-89) }]
+        : [
+            { transform: fallTurn(-89), easing: "cubic-bezier(0.15, 0.55, 0.45, 1)" },
+            { transform: fallTurn(1.6), offset: 0.8, easing: "ease-in-out" },
+            { transform: fallTurn(0) },
+          ];
+      const a = scene.animate(frames, { duration: down ? 700 : 900, fill: "forwards" });
+      shade.animate([{ opacity: down ? 0 : 1 }, { opacity: down ? 1 : 0 }], { duration: down ? 700 : 650, fill: "forwards" });
+      await a.finished;
+      a.cancel();
+    }
+    if (!down) swap();
+    scene.style.transformOrigin = "";
+    shade.remove();
+    setZ([scene, room], "");
+    root.classList.remove("falling");
+  }
+
   const bandFor = (t) => {
     const v = view(t);
+    if (t.kind === "page") return { color: "#121212", ink: "#f4f4f0", kicker: v.crumb, title: v.title };
     return { color: v.accent, ink: "#121212", kicker: v.crumb, title: t.kind === "zone" ? SECTIONS.find((s) => s.id === t.id).label : t.item.p.title };
   };
 
@@ -620,7 +669,8 @@
     tip.hidden = true;
     setMenu(false);
     clearHover();
-    const y = scrollFor(focusOf(target));
+    // Una hoja suelta no está en el edificio: se pasa la página sin viajar
+    const y = target.kind === "page" ? scrollY : scrollFor(focusOf(target));
     const called = target.kind === "zone" ? liftBtnOf(target.id) : null;
 
     if (!state.open) {
@@ -633,7 +683,8 @@
         called?.classList.remove("called");
         Sound.ding();
       }
-      await flip(scene, room, () => show(target), bandFor(target), 1);
+      if (target.kind === "page") await fall(() => show(target), true);
+      else await flip(scene, room, () => show(target), bandFor(target), 1);
     } else {
       // De sala a sala: el ascensor viaja por detrás mientras el separador lo tapa
       await flip(room, room, () => {
@@ -647,10 +698,11 @@
 
   function show(target) {
     const v = view(target);
-    if (state.target) groupOf(state.target).classList.remove("selected");
+    if (state.target) groupOf(state.target)?.classList.remove("selected");
     state.target = target;
     state.key = keyOf(target);
-    groupOf(target).classList.add("selected");
+    groupOf(target)?.classList.add("selected");
+    root.classList.toggle("on-page", target.kind === "page"); // en una hoja suelta no hay ascensor
     room.style.setProperty("--accent", v.accent);
     crumb.innerHTML = `<i></i>${v.crumb}`;
     roomBody.innerHTML = v.html;
@@ -688,19 +740,23 @@
   async function close() {
     state.busy = true;
     const floor = Building.floorAt((clamp(scrollY, 0, G.D) + G.Hv / 2 - G.topPad) / G.s);
-    await flip(room, scene, () => {
+    const fromPage = state.target?.kind === "page";
+    const back = () => {
       state.open = false;
       state.pushed = false;
       state.key = null;
-      if (state.target) groupOf(state.target).classList.remove("selected");
+      if (state.target) groupOf(state.target)?.classList.remove("selected");
       state.target = null;
       markNav();
       room.classList.remove("open");
       room.setAttribute("aria-hidden", "true");
-      root.classList.remove("room-open");
+      root.classList.remove("room-open", "on-page");
       scene.inert = false;
       filterProjects("all");
-    }, { color: "#121212", ink: "#f4f4f0", kicker: typeof floor === "number" ? `Planta ${String(floor).padStart(2, "0")}` : floor === "PH" ? "Ático" : "Vestíbulo", title: "Edificio" }, -1);
+    };
+    // Desde lo esencial, el panel del edificio vuelve a subir; desde una sala, se pasa la página atrás
+    if (fromPage) await fall(back, false);
+    else await flip(room, scene, back, { color: "#121212", ink: "#f4f4f0", kicker: typeof floor === "number" ? `Planta ${String(floor).padStart(2, "0")}` : floor === "PH" ? "Ático" : "Vestíbulo", title: "Edificio" }, -1);
     state.busy = false;
 
     if (state.locate) {
@@ -738,6 +794,7 @@
     `<h1 class="r-title ${cls}" id="room-title">${title}</h1>${lead ? `<p class="r-lead">${lead}</p>` : ""}`;
 
   function view(t) {
+    if (t.kind === "page") return essentialView();
     if (t.kind === "project") return { study: studyView, skill: skillView, project: projectView }[t.item.p.type](t.item);
     const s = SECTIONS.find((x) => x.id === t.id);
     const base = { accent: s.color, crumb: `${s.n} — ${placeOf(s)}` };
@@ -843,6 +900,102 @@
     return { ...base, html: "" };
   }
 
+  // Lo esencial: un portfolio de una sola página para quien no tiene tiempo. Es lo que hay detrás
+  // de la fachada: los planos del edificio, una lámina de trabajo "en obra" (papel milimetrado,
+  // marcas de corte, guías azules, anotaciones y el cajetín). A la izquierda, fijo, quién eres y
+  // cómo contactarte; a la derecha, en tres bloques: qué haces en cada disciplina, los proyectos
+  // que más te avalan y tu formación
+  function essentialView() {
+    const featured = PROJECTS.filter((it) => it.p.featured);
+    const best = featured.length ? featured : PROJECTS.slice(0, 3);
+    const [first, ...rest] = P.name.replace(/\.$/, "").split(" ");
+    const block = (n, title, body) => `
+      <section class="ess-block">
+        <h2 class="ess-h"><b>${n}</b>${title}</h2>
+        ${body}
+      </section>`;
+    return {
+      accent: "#121212",
+      crumb: "Lo esencial",
+      title: "Lo esencial",
+      html: `
+        <div class="sheet">
+        <i class="mark tl"></i><i class="mark tr"></i><i class="mark bl"></i><i class="mark br"></i>
+        <div class="ess">
+          <aside class="ess-id">
+            <p class="ess-note">A — Ficha</p>
+            <h1 class="ess-name" id="room-title">${esc(first)}<br />${esc(rest.join(" "))}<i></i></h1>
+            <p class="ess-role">${esc(P.role)}</p>
+            <p class="ess-headline">${esc(P.headline)}</p>
+            <p class="ess-sum">${esc(P.summary)}</p>
+            <div class="ess-actions">
+              <a class="btn solid" href="mailto:${esc(P.email)}">Escríbeme${ICONS.arrow}</a>
+              <a class="btn line" href="${esc(P.links.cv)}" download>CV</a>
+            </div>
+            <ul class="ess-links">
+              <li><a href="mailto:${esc(P.email)}">${esc(P.email)}</a></li>
+              ${P.links.github ? `<li><a href="${esc(P.links.github)}" target="_blank" rel="noopener">GitHub${ICONS.out}</a></li>` : ""}
+              ${P.links.linkedin ? `<li><a href="${esc(P.links.linkedin)}" target="_blank" rel="noopener">LinkedIn${ICONS.out}</a></li>` : ""}
+            </ul>
+            <p class="ess-place"><i></i>${esc(P.location)}</p>
+          </aside>
+
+          <div class="ess-main">
+            <p class="ess-note">B — Contenido</p>
+            ${block("01", "Qué hago", `<ul class="ess-disc">${P.focus
+              .map((f) => {
+                const a = areaOf(f.area);
+                const skills = P.skills.find((g) => g.area === f.area);
+                return `
+              <li style="--c:${a.color}">
+                <h3><i></i>${esc(a.label)}</h3>
+                <p>${esc(f.text)}</p>
+                ${skills ? `<p class="ess-stack">${skills.items.map(esc).join(" · ")}</p>` : ""}
+              </li>`;
+              })
+              .join("")}</ul>`)}
+
+            ${block("02", "Proyectos destacados", `<div class="ess-projects">${best
+              .map((it) => {
+                const a = areaOf(it.p.area);
+                return `
+              <article class="ess-proj" style="--c:${a.color}">
+                <p class="ess-proj-area"><i></i>${esc(a.label)}</p>
+                <h3>${esc(it.p.title)}</h3>
+                <p>${esc(it.p.text)}</p>
+                <p class="ess-stack">${(it.p.tags || []).map(esc).join(" · ")}</p>
+                <div class="ess-proj-links">
+                  ${it.p.repo ? `<a href="${esc(it.p.repo)}" target="_blank" rel="noopener">Código${ICONS.out}</a>` : ""}
+                  ${it.p.demo ? `<a href="${esc(it.p.demo)}" target="_blank" rel="noopener">Demo${ICONS.out}</a>` : ""}
+                  <button type="button" data-project="${it.index}">Más${ICONS.arrow}</button>
+                </div>
+              </article>`;
+              })
+              .join("")}</div>`)}
+
+            ${block("03", "Formación", `<ol class="ess-edu">${P.education
+              .map(
+                (e) => `
+              <li${e.current ? ' class="now"' : ""}>
+                <span class="ess-when">${esc(e.period)}</span>
+                <span class="ess-what"><strong>${esc(e.title)}</strong>${esc(e.center)}</span>
+                ${e.current ? '<span class="ess-now"><i></i>En curso</span>' : ""}
+              </li>`
+              )
+              .join("")}</ol>`)}
+          </div>
+        </div>
+        <footer class="cartouche">
+          <p><span>Proyecto</span>Portfolio de ${esc(P.name.replace(/\.$/, ""))}</p>
+          <p><span>Hoja</span>Lo esencial · 01/01</p>
+          <p><span>Escala</span>1:1</p>
+          <p><span>Fecha</span>${new Date().getFullYear()}</p>
+          <p><span>Estado</span><em><i></i>En obra</em></p>
+        </footer>
+        </div>`,
+    };
+  }
+
   function projectView(it) {
     const a = areaOf(it.p.area);
     return {
@@ -929,7 +1082,7 @@
   menuBtn.addEventListener("click", () => setMenu(!navItems.classList.contains("is-open")));
 
   function markNav() {
-    navItems.querySelectorAll("button").forEach((b) => b.classList.toggle("is-active", b.dataset.go === state.key));
+    document.querySelectorAll(".nav [data-go]").forEach((b) => b.classList.toggle("is-active", b.dataset.go === state.key));
     updateLift(clamp(scrollY, 0, G.D));
   }
 
@@ -1207,6 +1360,9 @@
 
   // ── Arranque ──────────────────────────────────────────────
   layout(true);
+  // Con las fuentes ya cargadas, los textos miden otra cosa: se recolocan el nombre, la leyenda y la
+  // presentación
+  document.fonts?.ready.then(() => layout(true));
   startRain();
   if (!reduceMotion) washName();
 
@@ -1329,7 +1485,8 @@
     const skipped = () => done;
     // Las luces de la corona (sin su planta de título, que va con las demás)
     const crownLights = crown ? [...crown.querySelectorAll(".lit")].filter((el) => !el.closest(".title-row")) : [];
-    const interrupt = (e) => !e.target?.closest?.(".nav") && finish();
+    // (el sonido y el modo noche no la cortan; ir a algún sitio desde el menú, sí)
+    const interrupt = (e) => (!e.target?.closest?.(".nav") || e.target.closest("[data-go], a")) && finish();
     const INPUTS = ["wheel", "touchstart", "keydown", "pointerdown"];
     const finish = () => {
       if (done) return;

@@ -54,6 +54,13 @@
       <ul class="legend-list" id="legend-list"></ul>
     </aside>
 
+    <!-- Presentación de la calle: al llegar abajo (Sobre mí), quién eres en una frase -->
+    <section class="pitch" id="pitch" aria-label="Presentación">
+      <p class="kicker" id="pitch-role"></p>
+      <p class="pitch-title" id="pitch-title"></p>
+      <p class="pitch-sub" id="pitch-sub"></p>
+    </section>
+
     <p class="foot">© <span id="year"></span></p>
     </div>
 
@@ -62,7 +69,11 @@
 
     <!-- Navegación -->
     <header class="nav">
-      <a class="nav-cv" id="cv-link" href="#" download>CV</a>
+      <div class="nav-start">
+        <a class="nav-cv" id="cv-link" href="#" download>CV</a>
+        <!-- Para los que no tienen tiempo: la última hoja del portafolio, con todo lo importante -->
+        <button type="button" class="nav-quick" data-go="esencial">Para los que no tienen tiempo</button>
+      </div>
       <nav class="nav-items" id="nav-items" aria-label="Secciones"></nav>
       <div class="nav-end">
         <!-- Bombilla: encendida de día, apagada de noche -->

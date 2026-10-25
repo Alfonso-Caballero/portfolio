@@ -13,6 +13,10 @@ const PORTFOLIO = {
     "Construyo aplicaciones, las despliego y analizo los datos que generan. " +
     "Formación en DAM, DevOps y Data, y actualmente estudiando Ingeniería del Software.",
   location: "España", // TODO: ciudad
+  // Presentación de la calle (abajo, junto a Sobre mí) y de "Lo esencial": una frase que te resuma
+  // y una línea con tu formación
+  headline: "Construyo aplicaciones, las despliego y analizo los datos que generan.", // TODO
+  summary: "DAM · DevOps · Data — estudiando Ingeniería del Software", // TODO
 
   email: "tu.email@ejemplo.com", // TODO
   links: {
@@ -107,6 +111,8 @@ const PORTFOLIO = {
    * PROYECTOS — cada uno es una ventana bajo la planta de Proyectos (las
    *        plantas se reparten solas, en este orden).
    * area:  "dev" | "devops" | "data" (el color de su ventana)
+   * featured: true en los que más te avalen (salen en "Lo esencial"; si no
+   *        marcas ninguno, salen los tres primeros)
    * repo / demo: deja "" si no aplica.
    * TODO: sustituye estos ejemplos por proyectos reales.
    */
