@@ -18,7 +18,7 @@ const PORTFOLIO = {
   headline: "Construyo aplicaciones, las despliego y analizo los datos que generan.", // TODO
   summary: "DAM · DevOps · Data — estudiando Ingeniería del Software", // TODO
 
-  email: "tu.email@ejemplo.com", // TODO
+  email: "alfonso@caballeroalvarez.com",
   links: {
     github: "https://github.com/tu-usuario", // TODO
     linkedin: "https://www.linkedin.com/in/tu-usuario", // TODO
