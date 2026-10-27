@@ -108,62 +108,19 @@ const PORTFOLIO = {
   ],
 
   /*
-   * PROYECTOS — cada uno es una ventana bajo la planta de Proyectos (las
-   *        plantas se reparten solas, en este orden).
-   * area:  "dev" | "devops" | "data" (el color de su ventana)
+   * PROYECTOS — se ven en la sala de Proyectos, en este orden. En el edificio
+   *        no tienen ventana propia: el cuerpo de Proyectos tiene una sola luz.
    * featured: true en los que más te avalen (salen en "Lo esencial"; si no
    *        marcas ninguno, salen los tres primeros)
    * repo / demo: deja "" si no aplica.
-   * TODO: sustituye estos ejemplos por proyectos reales.
    */
   projects: [
     {
-      title: "App de gestión de tareas (Android)",
-      area: "dev",
-      text: "Aplicación Android con Kotlin, arquitectura MVVM, base de datos local con Room y sincronización con API REST.",
-      tags: ["Kotlin", "MVVM", "Room", "REST"],
-      repo: "https://github.com/tu-usuario/proyecto", // TODO
-      demo: "",
-    },
-    {
-      title: "API REST con Spring Boot",
-      area: "dev",
-      text: "Backend con autenticación JWT, PostgreSQL, tests de integración y documentación OpenAPI.",
-      tags: ["Java", "Spring Boot", "PostgreSQL", "JUnit"],
-      repo: "https://github.com/tu-usuario/proyecto", // TODO
-      demo: "",
-    },
-    {
-      title: "Pipeline CI/CD con despliegue en Kubernetes",
-      area: "devops",
-      text: "Build, tests y análisis estático en cada push; imagen Docker publicada y desplegada automáticamente en un clúster.",
-      tags: ["GitHub Actions", "Docker", "Kubernetes", "Helm"],
-      repo: "https://github.com/tu-usuario/proyecto", // TODO
-      demo: "",
-    },
-    {
-      title: "Infraestructura en AWS con Terraform",
-      area: "devops",
-      text: "VPC, instancias EC2 y base de datos RDS definidas como código, con entornos separados para dev y prod.",
-      tags: ["Terraform", "AWS", "IaC"],
-      repo: "https://github.com/tu-usuario/proyecto", // TODO
-      demo: "",
-    },
-    {
-      title: "Pipeline ETL y dashboard de ventas",
-      area: "data",
-      text: "Extracción de datos de varias fuentes, limpieza con Pandas, carga en PostgreSQL y dashboard en Power BI.",
-      tags: ["Python", "Pandas", "Airflow", "Power BI"],
-      repo: "https://github.com/tu-usuario/proyecto", // TODO
-      demo: "",
-    },
-    {
-      title: "Modelo de predicción de abandono",
-      area: "data",
-      text: "Análisis exploratorio y modelo de clasificación con scikit-learn, con explicación de las variables más influyentes.",
-      tags: ["Python", "scikit-learn", "Jupyter"],
-      repo: "https://github.com/tu-usuario/proyecto", // TODO
-      demo: "",
+      title: "Radiografía Española",
+      text: "Los datos oficiales del INE sobre población, empleo, coste de la vida, vivienda, y seguridad y justicia, explicados con claridad y siempre con su fuente. Un pipeline en Python descarga y normaliza 84 tablas (unos 3,9 millones de datos) en DuckDB; la web en Next.js tiene páginas por tema y un explorador para filtrar, comparar y descargar cualquier tabla.",
+      tags: ["Python", "DuckDB", "Next.js", "TypeScript", "Datos abiertos"],
+      repo: "", // TODO: enlace cuando el repositorio esté en GitHub
+      demo: "", // TODO: enlace cuando la web esté publicada
     },
   ],
 };

@@ -297,11 +297,6 @@ polygon.lit {
   opacity: 0.25;
   animation: none;
 }
-.pw.muted .lit {
-  fill: #161616;
-  filter: none;
-  animation: none;
-}
 /* Halo que late detrás de cada ventana encendida */
 .halo {
   pointer-events: none;
@@ -341,13 +336,6 @@ polygon.lit {
 }
 .hotspot.hot .spill {
   transform: scale(1.15, 1.8);
-}
-.pw.muted .halo,
-.pw.muted .spill {
-  display: none;
-}
-.pw.muted .rev-lit {
-  fill-opacity: 0.12;
 }
 /* Entrada: los neones arrancan apagados y se encienden parpadeando (sin transición) */
 .powering .lit,
@@ -582,90 +570,13 @@ polygon.lit {
 .spire-spark.run {
   opacity: 1;
 }
-/* Leyenda de disciplinas: en la portada, bajo el nombre; al bajar, abajo a la izquierda (la mueve
-   el JS según la cámara). Al pasar por una disciplina, las demás luces se apagan un poco */
-.legend {
-  position: fixed;
-  z-index: 11;
-  left: max(32px, 6vw);
-  top: 0;
-  transition: opacity 0.4s;
-}
-/* Una mancha suave de papel detrás: sobre los charcos del suelo, la leyenda se sigue leyendo */
-.legend::before {
-  content: "";
-  position: absolute;
-  inset: -18px -28px;
-  z-index: -1;
-  background: radial-gradient(closest-side, var(--paper) 55%, transparent);
-  pointer-events: none;
-}
-html.room-open:not(.falling) .legend,
-html.pushing .legend {
-  opacity: 0;
-  pointer-events: none;
-}
 /* Textos que pueden quedar sobre los charcos del suelo: un halo del color del papel los separa */
-.legend-title,
-.legend-list button,
 .lift-label,
-.ruler-read span,
-.lift-display strong,
 .foot {
   text-shadow: 0 0 2px var(--paper), 0 0 6px var(--paper), 0 0 12px var(--paper), 0 0 18px var(--paper);
 }
-.legend-title {
-  margin: 0 0 10px;
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--grey);
-}
-.legend-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.legend-list button {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-family: var(--font);
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: var(--ink);
-  cursor: default;
-}
-.legend-list i {
-  width: 9px;
-  height: 9px;
-  background: var(--c);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--c) 65%, transparent);
-  transition: box-shadow 0.25s;
-}
-.legend-list b {
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  font-weight: 400;
-  color: var(--soft);
-}
-.legend-list button:hover i,
-.legend-list button:focus-visible i {
-  box-shadow: 0 0 10px var(--c), 0 0 3px var(--c);
-}
-.legend-list button:focus-visible {
-  outline: 1px solid var(--ink);
-  outline-offset: 4px;
-}
-/* Presentación de la calle: aparece a la izquierda al llegar abajo, encima de la leyenda (la coloca
-   y la muestra el JS según la cámara) */
+/* Presentación de la calle: aparece abajo a la izquierda al llegar a la calle (la coloca y la
+   muestra el JS según la cámara) */
 .pitch {
   position: fixed;
   z-index: 11;
@@ -703,16 +614,12 @@ html.pushing .pitch {
 
 /* Parado en una sección, las luces del resto se atenúan igual que al pasar por una ventana (solo
    las luces: la arquitectura no se toca, o la corona se vería translúcida). La que se señala se ve
-   entera, y con la leyenda manda ella: las de las otras disciplinas bajan aún más */
-#tower:not(.legend-on) .hotspot.away:not(.hot) :is(.lit, .halo, .spill, .rev-lit) {
+   entera */
+#tower .hotspot.away:not(.hot) :is(.lit, .halo, .spill, .rev-lit) {
   opacity: 0.25;
   animation: none;
 }
-#tower .hotspot.dim :is(.lit, .halo, .spill, .rev-lit) {
-  opacity: 0.12;
-  animation: none;
-}
-#tower .hotspot:is(.away, .dim) .door-pool {
+#tower .hotspot.away .door-pool {
   display: none;
 }
 .intro h1 {
@@ -904,50 +811,41 @@ html[data-mode="noche"] .nav-mode .rays {
   gap: 10px;
   transition: opacity 0.4s;
 }
-.ruler-read {
-  text-align: center;
-}
-.ruler-read span {
+/* Indicador de aguja: un arco con una marca por parada (encendida la de la sección, como su botón)
+   y la aguja, que gira con la cabina. Las paradas de arriba quedan a la derecha */
+.lift-dial {
   display: block;
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--grey);
+  width: 64px;
+  height: auto;
+  overflow: visible;
 }
-/* Indicador del ascensor: el número de planta en la serif de los titulares */
-.lift-display {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 52px;
+.dial-arc {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 30%, transparent);
+  stroke-width: 1;
 }
-.lift-display strong {
-  font-family: var(--display);
-  font-weight: var(--display-weight);
-  font-size: 2.6rem;
-  line-height: 1;
-  letter-spacing: var(--display-tracking);
-  font-variant-numeric: tabular-nums;
+.dial-tick {
+  fill: var(--paper);
+  stroke: color-mix(in srgb, var(--ink) 30%, transparent);
+  stroke-width: 1;
+  transition: fill 0.25s, stroke 0.25s;
 }
-/* Flecha de dirección: se marca mientras la cámara sube o baja */
-.lift-dir {
-  position: absolute;
-  right: -12px;
-  top: 6px;
-  width: 0;
-  height: 0;
-  border-left: 3.5px solid transparent;
-  border-right: 3.5px solid transparent;
-  border-bottom: 5px solid var(--line);
-  transition: border-color 0.2s, transform 0.2s;
+.dial-tick.lit {
+  fill: var(--c);
+  stroke: var(--c);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--c) 70%, transparent));
 }
-.lift-dir[data-dir] {
-  border-bottom-color: var(--ink);
+.dial-needle {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transform-box: view-box;
+  transform-origin: 32px 32px;
 }
-.lift-dir[data-dir="down"] {
-  transform: rotate(180deg);
+.dial-pivot {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1;
 }
 
 /* Hueco del ascensor: dos guías finas, con la polea arriba y el cable hasta la cabina.
@@ -1210,40 +1108,6 @@ html:not(.travelling) .clouds {
 .lift-btn.pressed .lift-label {
   color: var(--ink);
 }
-/* Flechas de dirección, una encima de otra: se enciende la del sentido del viaje */
-.lift-dir {
-  right: -15px;
-  top: 50%;
-  width: 7px;
-  height: 17px;
-  translate: 0 -50%;
-  border: 0;
-  transform: none;
-}
-.lift-dir::before,
-.lift-dir::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  border-left: 3.5px solid transparent;
-  border-right: 3.5px solid transparent;
-  transition: border-color 0.2s;
-}
-.lift-dir::before {
-  top: 0;
-  border-bottom: 5px solid var(--line);
-}
-.lift-dir::after {
-  bottom: 0;
-  border-top: 5px solid var(--line);
-}
-.lift-dir[data-dir="up"]::before {
-  border-bottom-color: var(--ink);
-}
-.lift-dir[data-dir="down"]::after {
-  border-top-color: var(--ink);
-}
-
 /* Tooltip */
 .tip {
   position: fixed;
@@ -1447,6 +1311,29 @@ html.falling .scene {
   border-bottom: 1px solid var(--line);
 }
 
+/* El elemento de la luz desde la que se ha llegado: una barra con el color de la sala a su lado */
+.picked {
+  position: relative;
+}
+.picked::after {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.col.picked::after {
+  left: 0;
+  right: 0;
+  top: -2px;
+  bottom: auto;
+  width: auto;
+  height: 3px;
+}
+
 /* Formación */
 .rows {
   list-style: none;
@@ -1502,40 +1389,9 @@ html.falling .scene {
 }
 
 /* Proyectos */
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  margin-top: 56px;
-}
-.filters button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  font-size: 0.94rem;
-  font-weight: 500;
-  color: var(--soft);
-  cursor: pointer;
-}
-.filters button i {
-  width: 8px;
-  height: 8px;
-  background: var(--c);
-}
-.filters button:hover {
-  color: var(--ink);
-}
-.filters button.on {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
-}
 .plist {
   list-style: none;
-  margin: 22px 0 0;
+  margin: 56px 0 0;
   padding: 0;
   border-top: 1px solid var(--ink);
 }
@@ -1596,13 +1452,13 @@ html.falling .scene {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.prow-area {
+.prow-tags {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 0.88rem;
 }
-.prow-area i {
+.prow-tags i {
   width: 8px;
   height: 8px;
   background: var(--c);
@@ -1762,7 +1618,6 @@ html.falling .scene {
   font-weight: 500;
 }
 .ess-disc h3 i,
-.ess-proj-area i,
 .ess-now i {
   width: 9px;
   height: 9px;
@@ -1810,17 +1665,6 @@ html.falling .scene {
 .ess-proj:hover {
   transform: translate(-2px, -2px);
   box-shadow: 5px 5px 0 var(--c);
-}
-.ess-proj-area {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--grey);
 }
 .ess-proj h3 {
   margin: 10px 0 0;
@@ -2239,7 +2083,7 @@ html.on-page .ruler {
     grid-template-columns: 40px minmax(0, 1fr) 20px;
     gap: 14px;
   }
-  .prow-area {
+  .prow-tags {
     display: none;
   }
 }
@@ -2264,6 +2108,7 @@ html.on-page .ruler {
 }
 
 @media (max-width: 900px) {
+  /* En móvil no hay hueco del ascensor: queda solo la aguja, abajo a la derecha */
   .ruler {
     top: auto;
     bottom: 16px;
@@ -2274,8 +2119,8 @@ html.on-page .ruler {
   .shaft {
     display: none;
   }
-  .lift-display strong {
-    font-size: 1.9rem;
+  .lift-dial {
+    margin: 0;
   }
   .foot {
     display: none;
@@ -2360,7 +2205,7 @@ html.on-page .ruler {
     grid-template-columns: 34px minmax(0, 1fr) 18px;
     gap: 12px;
   }
-  .prow-area {
+  .prow-tags {
     display: none;
   }
 }

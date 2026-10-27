@@ -60,7 +60,7 @@ const Building = (() => {
     { x0: 232, x1: 368, z0: 34, z1: 86, floors: 4 },
   ];
   let yCursor = PODIUM.yTop - CORNICE;
-  let floorCursor = 5; // plantas 1 a 4: vestíbulo y basamento
+  let floorCursor = 2; // planta 1: la de oficinas del basamento, sobre el vestíbulo (L)
   for (const t of TIERS) {
     t.yBot = yCursor;
     t.yTop = yCursor - t.floors * FH - PARAPET;
@@ -415,8 +415,8 @@ const Building = (() => {
     box(g, v);
     const [fx] = P(v.x0, 0, v.z0);
     const w = v.x1 - v.x0;
-    // Dos plantas de oficinas arriba, rótulo y vestíbulo acristalado abajo
-    facade(g, { ...v, yBot: v.yBot - 52, odd: true }, null, v.yBot - 52, 1, 3);
+    // Una planta de oficinas arriba (la 1), rótulo y vestíbulo acristalado abajo
+    facade(g, { ...v, yBot: v.yBot - 52, odd: true }, null, v.yBot - 52, 1, 1);
     const { n, w: bw } = bays(w, true);
     for (let b = 0; b < n; b++) {
       const x = fx + PIER + b * (bw + PIER);
@@ -680,7 +680,7 @@ const Building = (() => {
 
     let prev = -9; // columna de la ventana anterior
     list.forEach((p, i) => {
-      const floor = Math.min(TOP_FLOOR, Math.max(5, p.floor));
+      const floor = Math.min(TOP_FLOOR, Math.max(2, p.floor));
       const row = rows[floor];
       if (!row || row.zone || !row.front.length) return;
       // Cada una lejos de la columna de la anterior (a dos o más), para que dos plantas seguidas no
@@ -775,7 +775,7 @@ const Building = (() => {
   }
 
   // Suelo blanco con charcos planos
-  // clear: [x0, x1, y0, y1], un hueco sin charcos ni salpicaduras (donde se queda la leyenda)
+  // clear: [x0, x1, y0, y1], un hueco sin charcos ni salpicaduras (donde se queda la presentación de la calle)
   function ground(svg, W, H, { base, avoid, clear }) {
     svg.replaceChildren();
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);

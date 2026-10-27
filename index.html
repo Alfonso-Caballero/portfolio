@@ -47,13 +47,6 @@
       <h1 id="name"></h1>
     </section>
 
-    <!-- Leyenda: el color de cada disciplina. En la portada va bajo el nombre; al bajar por el
-         edificio se queda abajo a la izquierda, y al volver arriba sube otra vez bajo el nombre -->
-    <aside class="legend" id="legend" aria-label="Colores de cada disciplina">
-      <p class="legend-title">Disciplinas</p>
-      <ul class="legend-list" id="legend-list"></ul>
-    </aside>
-
     <!-- Presentación de la calle: al llegar abajo (Sobre mí), quién eres en una frase -->
     <section class="pitch" id="pitch" aria-label="Presentación">
       <p class="kicker" id="pitch-role"></p>
@@ -99,8 +92,13 @@
     <!-- Ascensor: hace de barra de scroll. La cabina baja por su hueco al bajar por el edificio
          y cada sección es una parada -->
     <aside class="ruler lift" aria-label="Ascensor">
-      <p class="ruler-read"><span>Planta</span></p>
-      <p class="lift-display"><i class="lift-dir" id="lift-dir" aria-hidden="true"></i><strong id="floor">PH</strong></p>
+      <!-- Indicador de aguja, como el de encima de las puertas de los ascensores de la época -->
+      <svg class="lift-dial" viewBox="0 0 64 36" aria-hidden="true">
+        <path class="dial-arc" d="M6 32A26 26 0 0 1 58 32" />
+        <g id="dial-ticks"></g>
+        <line class="dial-needle" id="dial-needle" x1="32" y1="32" x2="32" y2="12" />
+        <circle class="dial-pivot" cx="32" cy="32" r="2.5" />
+      </svg>
       <div class="shaft" id="shaft">
         <i class="pulley" aria-hidden="true"></i>
         <i class="cable" id="cable" aria-hidden="true"></i>

@@ -13,9 +13,8 @@
   const slug = (s) =>
     s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-  // Paleta neón: el color solo aparece donde se puede hacer clic. Cada disciplina tiene el suyo
-  // (el de cada estudio, proyecto o habilidad, en cualquier planta) y cada sección otro distinto
-  // (el de su planta de título): así de un vistazo se ve de qué es cada luz
+  // Paleta neón: el color solo aparece donde se puede hacer clic. En el edificio, cada sección tiene
+  // el suyo (su planta de título y su luz); dentro de las salas, cada disciplina tiene otro
   const C = {
     cyan: "#00c8ff",
     pink: "#ff2e97",
@@ -45,16 +44,18 @@
   ];
   const placeOf = (s) => s.place || `Planta ${s.floors[0]}`;
 
-  // Elementos de cada sección, de abajo arriba (los estudios, del más antiguo al actual)
+  // Lo que hay dentro de cada sección, de abajo arriba (los estudios, del más antiguo al actual)
+  // (idx: su posición en data.js, la misma que en la lista de su sala)
   const ITEMS_OF = {
-    formacion: [...P.education].reverse().map((e) => ({ ...e, type: "study" })),
-    proyectos: P.projects.map((p) => ({ ...p, type: "project" })),
-    habilidades: P.skills.map((s) => ({ ...s, type: "skill" })),
+    formacion: P.education.map((e, idx) => ({ ...e, idx })).reverse(),
+    proyectos: P.projects.map((p, idx) => ({ ...p, idx })),
+    habilidades: P.skills.map((s, idx) => ({ ...s, idx })),
   };
   // Reparto: cada sección ocupa un cuerpo del edificio (retranqueo). Su última planta, encendida
-  // entera con su color, es el título (como el letrero de su azotea); debajo van sus elementos,
-  // repartidos, una ventana con el color de su disciplina (si no caben, dos en una planta). La
-  // corona es Contacto, y el último cuerpo, el suyo
+  // entera con su color, es el título (como el letrero de su azotea) y lleva a su sala. Debajo,
+  // repartida, una luz del mismo color por cada cosa que tiene dentro (si no caben, dos en una
+  // planta): lleva a su planta y abre la sala con esa cosa señalada. La corona es Contacto, y el
+  // último cuerpo, el suyo
   const ITEMS = [];
   {
     const bodies = Building.BODIES; // de abajo arriba
@@ -73,8 +74,8 @@
       // Si sobra sitio, una planta de aire abajo y otra bajo el título
       if (hi - lo + 1 >= 2 * list.length + 2) [lo, hi] = [lo + 1, hi - 1];
       list.forEach((it, j) => {
-        const floor = list.length > 1 ? Math.round(lo + (j * (hi - lo)) / (list.length - 1)) : lo;
-        ITEMS.push({ ...it, section: s.id, floor, color: areaOf(it.area).color });
+        const floor = list.length > 1 ? Math.round(lo + (j * (hi - lo)) / (list.length - 1)) : Math.round((lo + hi) / 2);
+        ITEMS.push({ type: "lamp", title: it.title, idx: it.idx, go: s.id, section: s.id, floor, color: s.color });
       });
     });
     if (crownSec && bodies[floored.length]) frame(crownSec, bodies[floored.length]);
@@ -127,28 +128,24 @@
         // Ficha al pasar por encima: la planta y qué hay en ella. Con ratón sigue al puntero; al llegar
         // con el teclado a una planta se coloca junto a ella. En pantallas táctiles no hace falta
         const touch = e && e.pointerType && e.pointerType !== "mouse";
-        if (!on || touch || (!e && target.kind === "project")) {
+        if (!on || touch) {
           tip.hidden = true;
           return;
         }
-        let color, meta, title;
-        if (target.kind === "zone") {
-          const s = SECTIONS.find((x) => x.id === target.id);
-          [color, meta, title] = [s.color, `${s.n} — ${placeOf(s)}`, s.label];
-        } else {
-          const it = target.item;
-          // Proyectos: su área; estudios y habilidades: su sección
-          const where = it.p.type === "project" ? areaOf(it.p.area).label : SECTIONS.find((s) => s.id === it.p.section).label;
-          [color, meta, title] = [it.p.color, `Planta ${it.floor} — ${where}`, esc(it.p.title)];
-        }
-        tip.style.setProperty("--c", color);
-        tip.innerHTML = `
-          <span class="tip-meta"><i></i>${meta}</span>
-          <strong>${title}</strong>`;
+        // Una planta de título dice su sección; una luz, su planta y su sección, y qué es
+        const it = target.item;
+        const s = SECTIONS.find((x) => x.id === (it ? it.p.go : target.id));
+        tip.style.setProperty("--c", s.color);
+        tip.innerHTML = it
+          ? `<span class="tip-meta"><i></i>Planta ${it.floor} · ${s.label}</span><strong>${esc(it.p.title)}</strong>`
+          : `<span class="tip-meta"><i></i>${placeOf(s)}</span><strong>${s.label}</strong>`;
         tip.hidden = false;
         if (e) placeTip(e);
-        else {
-          const z = B.zones[target.id];
+        else if (it) {
+          const p = toScreen(it.focus);
+          placeTip({ clientX: p.x + 20, clientY: p.y - 30 });
+        } else {
+          const z = B.zones[s.id];
           const p = toScreen({ x: z.box.x1, y: (z.box.y0 + z.box.y1) / 2 });
           placeTip({ clientX: p.x, clientY: p.y - 30 });
         }
@@ -156,30 +153,29 @@
       move(e) {
         if (!tip.hidden) placeTip(e);
       },
-      open: (target, e, el) => enter(target, e, el),
+      // Una luz abre la sala de su sección, pero el ascensor va a su planta y la sala la señala
+      open: (target, e, el) => {
+        const it = target.item;
+        enter(it ? { kind: "zone", id: it.p.go, pick: it.p.idx, focus: it.focus, g: it.g } : target, e, el);
+      },
     }
   );
-  const PROJECTS = B.items.filter((it) => it.p.type === "project");
+  // Las luces llevan a las salas; la ficha de un proyecto se abre desde la suya, y su sitio en el
+  // edificio es su luz (o, si no cupo, el propio cuerpo)
+  const projSec = SECTIONS.find((s) => s.id === "proyectos");
+  const PROJECTS = P.projects.map((p, i) => {
+    const lamp = B.items.find((it) => it.p.go === "proyectos" && it.p.idx === i);
+    const home = lamp || B.zones.proyectos;
+    return {
+      p: { ...p, type: "project", section: "proyectos", color: projSec.color },
+      index: i,
+      floor: lamp ? lamp.floor : projSec.floors?.[0],
+      focus: home?.focus,
+      g: home?.g,
+      lamp,
+    };
+  });
 
-  // Leyenda: cada disciplina con su color y cuántas luces tiene. Al pasar por una (o enfocarla),
-  // las demás luces del edificio se apagan un poco y se ve todo lo de esa disciplina
-  const legend = $("#legend");
-  $("#legend-list").innerHTML = Object.entries(AREA)
-    .map(([k, a]) => `<li><button type="button" data-area="${k}" style="--c:${a.color}"><i></i>${a.label}<b>${B.items.filter((it) => it.p.area === k).length}</b></button></li>`)
-    .join("");
-  const highlight = (k) => {
-    tower.classList.toggle("legend-on", !!k);
-    for (const it of B.items) it.g.classList.toggle("dim", !!k && it.p.area !== k);
-    for (const z of Object.values(B.zones)) {
-      z.g.classList.toggle("dim", !!k);
-      z.side?.[0]?.closest(".side-lights")?.classList.toggle("dim", !!k); // sus ventanas laterales
-    }
-  };
-  legend.addEventListener("pointerover", (e) => highlight(e.target.closest("button")?.dataset.area || null));
-  legend.addEventListener("pointerleave", () => highlight(null));
-  legend.addEventListener("focusin", (e) => highlight(e.target.closest("button")?.dataset.area || null));
-  legend.addEventListener("focusout", () => highlight(null));
-  let legendY = [0, 0]; // bajo el nombre (en la portada) y abajo a la izquierda (en el edificio)
   const pitch = $("#pitch");
   let pitchTop = 0;
 
@@ -205,7 +201,7 @@
   let lastW = 0;
   let lastH = 0;
 
-  const focusOf = (t) => (t.kind === "zone" ? B.zones[t.id].focus : t.item.focus);
+  const focusOf = (t) => t.focus || (t.kind === "zone" ? B.zones[t.id].focus : t.item.focus);
   const scrollFor = (focus) => clamp(G.topPad + focus.y * G.s - G.Hv / 2, 0, G.D);
   const toScreen = (pt) => {
     const r = tower.getBoundingClientRect();
@@ -241,18 +237,15 @@
     const horizonY = topPad + Building.HORIZON * s;
     const groundH = sceneH - horizonY;
     groundSvg.style.top = `${horizonY}px`;
-    // La leyenda, abajo a la izquierda en la calle: ahí el suelo queda sin charcos
-    const under = Hv / 2 + intro.offsetHeight / 2 + 34;
-    legendY = [under, Math.max(under, Hv - legend.offsetHeight - 58)];
-    // La presentación de la calle, encima de la leyenda
-    pitchTop = Math.max(96, legendY[1] - pitch.offsetHeight - 52);
+    // La presentación de la calle, abajo a la izquierda: ahí el suelo queda sin charcos
+    pitchTop = Math.max(96, Hv - pitch.offsetHeight - 80);
     pitch.style.top = `${pitchTop}px`;
-    const lx = legend.offsetLeft;
+    const lx = pitch.offsetLeft;
     const ground0 = D - horizonY; // del suelo a la pantalla, con la cámara en la calle
     Building.ground(groundSvg, Wv, groundH, {
       base: (Building.GROUND - Building.HORIZON) * s,
       avoid: [left + 80 * s, left + 600 * s],
-      clear: [lx - 40, lx + Math.max(legend.offsetWidth, pitch.offsetWidth) + 40, pitchTop + ground0 - 30, legendY[1] + ground0 + legend.offsetHeight + 70],
+      clear: [lx - 40, lx + pitch.offsetWidth + 40, pitchTop + ground0 - 60, pitchTop + pitch.offsetHeight + ground0 + 70],
     });
 
     layoutClouds();
@@ -332,8 +325,24 @@
   // ── Ascensor: hace de barra de scroll ─────────────────────
   // La cabina baja por su hueco a medida que se baja por el edificio; cada sección es una parada.
   // Se puede arrastrar la cabina, pulsar una parada (viaje con "ding") o pulsar en el hueco
-  const floorOut = $("#floor");
-  const liftDir = $("#lift-dir");
+  const dialTicks = $("#dial-ticks");
+  const needle = $("#dial-needle");
+  // Ángulo de la aguja (desde la vertical) para una posición del hueco. Las marcas de las paradas
+  // van repartidas por igual en el arco, la de arriba a la derecha; entre dos paradas, la aguja
+  // avanza en proporción a lo que la cabina ha recorrido de una a otra
+  let dialStops = [0, 1]; // posición (0…1) de cada parada en el hueco, de arriba abajo
+  const tickAngle = (i) => (dialStops.length > 1 ? 70 - (140 * i) / (dialStops.length - 1) : 0);
+  function dialAngle(p) {
+    const n = dialStops.length;
+    if (p <= dialStops[0]) return tickAngle(0);
+    for (let i = 1; i < n; i++) {
+      if (p <= dialStops[i]) {
+        const k = (p - dialStops[i - 1]) / (dialStops[i] - dialStops[i - 1] || 1);
+        return tickAngle(i - 1) + k * (tickAngle(i) - tickAngle(i - 1));
+      }
+    }
+    return tickAngle(n - 1);
+  }
   const shaft = $("#shaft");
   const car = $("#car");
   const liftButtons = $("#lift-buttons");
@@ -362,6 +371,15 @@
     tops[0] = Math.max(tops[0], half);
     for (let i = 1; i < tops.length; i++) tops[i] = Math.max(tops[i], tops[i - 1] + 30);
     stops.forEach((b, i) => (b.style.top = `${tops[i].toFixed(1)}px`));
+    // Una marca en el arco por parada
+    dialStops = tops.map((t) => (run > 0 ? (t - half) / run : 0));
+    dialTicks.innerHTML = stops
+      .map((b, i) => {
+        const a = (tickAngle(i) * Math.PI) / 180;
+        const s = SECTIONS.find((x) => x.id === b.dataset.go);
+        return `<circle class="dial-tick" data-go="${s.id}" style="--c:${s.color}" cx="${(32 + 26 * Math.sin(a)).toFixed(1)}" cy="${(32 - 26 * Math.cos(a)).toFixed(1)}" r="3" />`;
+      })
+      .join("");
   }
 
   // La cabina sigue al scroll; en una sección se enciende su parada y la cabina abre las puertas
@@ -372,6 +390,7 @@
     const stopped = ride?.at(y) && liftBtnOf(ride.at(y).id);
     const p = stopped && liftRun > 0 ? (parseFloat(stopped.style.top) - car.offsetHeight / 2) / liftRun : G.D ? y / G.D : 0;
     shaft.style.setProperty("--p", p.toFixed(4));
+    needle.style.transform = `rotate(${dialAngle(p).toFixed(2)}deg)`;
     let current = null;
     if (state.open) current = state.key;
     else if (ride?.at(y)) current = ride.at(y).id; // con botones manda la sección pedida
@@ -383,7 +402,7 @@
         if (z && d < best) [best, current] = [d, s.id];
       }
     }
-    for (const b of liftButtons.children) b.classList.toggle("lit", b.dataset.go === current);
+    for (const b of [...liftButtons.children, ...dialTicks.children]) b.classList.toggle("lit", b.dataset.go === current);
     const s = SECTIONS.find((x) => x.id === current);
     if (s) car.style.setProperty("--c", s.color);
   }
@@ -415,17 +434,6 @@
     if (e.target === shaft) ride.toY(shaftPoint(e.clientY));
   });
 
-  // Flecha de subida o bajada mientras la cámara se mueve
-  let lastY = 0;
-  let dirTimer;
-  function showDirection(y) {
-    if (Math.abs(y - lastY) < 1) return;
-    liftDir.dataset.dir = y > lastY ? "down" : "up";
-    lastY = y;
-    clearTimeout(dirTimer);
-    dirTimer = setTimeout(() => delete liftDir.dataset.dir, 260);
-  }
-
   // Con ?mando=botones: el viaje a una sección (ride) y lo que hace al moverse la cámara por otro
   // motivo (onCamera). Los prepara setupButtons
   let ride = null;
@@ -438,10 +446,6 @@
     intro.style.opacity = fade;
     intro.style.translate = `0 ${-y * 0.2}px`;
     intro.style.visibility = fade ? "visible" : "hidden";
-    // La leyenda baja con el nombre al empezar a bajar y se queda abajo; al volver arriba, sube
-    const t = clamp(y / (G.Hv * 0.3), 0, 1);
-    const k = t * t * (3 - 2 * t);
-    legend.style.translate = `0 ${(legendY[0] + (legendY[1] - legendY[0]) * k).toFixed(1)}px`;
     // Al llegar a la calle, la presentación sube un poco y aparece (como el nombre, al revés)
     const near = clamp((y - (G.D - G.Hv * 0.45)) / (G.Hv * 0.35), 0, 1);
     pitch.style.opacity = near;
@@ -452,11 +456,8 @@
     for (const c of CLOUDS) c.el.style.transform = `translate3d(0, ${(-(c.f - 1) * (y - c.s0)).toFixed(1)}px, 0)`;
 
     updateLift(y);
-    showDirection(y);
-    const floor = Building.floorAt((y + G.Hv / 2 - G.topPad) / G.s);
     const at = ride?.at(y);
     focusSection(!state.open && !tower.classList.contains("powering") ? at?.id : null);
-    floorOut.textContent = at ? codeOf(at) : typeof floor === "number" ? String(floor).padStart(2, "0") : floor;
     onCamera?.(y);
   }
 
@@ -525,17 +526,17 @@
   const state = { open: false, busy: false, key: null, target: null, pushed: false, returnEl: null, locate: null };
 
   // Enlace de cada sala: la sección, o el tipo y el nombre del elemento (p. ej. #proyecto-api-rest…)
-  const itemKey = (it) => `${{ study: "formacion", project: "proyecto", skill: "habilidad" }[it.p.type]}-${slug(it.p.title)}`;
+  const itemKey = (it) => `proyecto-${slug(it.p.title)}`;
   // Además de las secciones y sus elementos, hojas sueltas que no están en el edificio: "Lo esencial"
   const keyOf = (t) => (t.kind === "zone" || t.kind === "page" ? t.id : itemKey(t.item));
   function targetFromKey(key) {
     if (key === "esencial") return { kind: "page", id: key };
     if (SECTIONS.some((s) => s.id === key && B.zones[s.id])) return { kind: "zone", id: key };
-    const item = B.items.find((it) => itemKey(it) === key);
+    const item = PROJECTS.find((it) => itemKey(it) === key);
     return item ? { kind: "project", item } : null;
   }
   const accentOf = (t) => (t.kind === "project" ? t.item.p.color : SECTIONS.find((s) => s.id === t.id).color);
-  const groupOf = (t) => (t.kind === "page" ? null : t.kind === "zone" ? B.zones[t.id].g : t.item.g);
+  const groupOf = (t) => (t.kind === "page" ? null : t.g || (t.kind === "zone" ? B.zones[t.id].g : t.item.g));
 
   // Pasar página: cada pantalla es una hoja del portafolio con el lomo a la izquierda. Entre la
   // pantalla actual y la nueva hay un separador del color del sitio, con su nombre, como los
@@ -707,6 +708,13 @@
     crumb.innerHTML = `<i></i>${v.crumb}`;
     roomBody.innerHTML = v.html;
     room.scrollTop = 0;
+    // Si se llegó desde una luz, la sala se abre con su elemento a la vista
+    const picked = roomBody.querySelector(".picked");
+    if (picked) {
+      let y = 0;
+      for (let n = picked; n && n !== room; n = n.offsetParent) y += n.offsetTop;
+      room.scrollTop = Math.max(0, y - room.clientHeight * 0.3);
+    }
     if (location.hash !== `#${state.key}`) {
       if (state.pushed) history.replaceState({ room: state.key }, "", `#${state.key}`);
       else {
@@ -752,7 +760,6 @@
       room.setAttribute("aria-hidden", "true");
       root.classList.remove("room-open", "on-page");
       scene.inert = false;
-      filterProjects("all");
     };
     // Desde lo esencial, el panel del edificio vuelve a subir; desde una sala, se pasa la página atrás
     if (fromPage) await fall(back, false);
@@ -795,7 +802,7 @@
 
   function view(t) {
     if (t.kind === "page") return essentialView();
-    if (t.kind === "project") return { study: studyView, skill: skillView, project: projectView }[t.item.p.type](t.item);
+    if (t.kind === "project") return projectView(t.item);
     const s = SECTIONS.find((x) => x.id === t.id);
     const base = { accent: s.color, crumb: `${s.n} — ${placeOf(s)}` };
 
@@ -825,8 +832,8 @@
             head("Formación", "De programar aplicaciones a desplegarlas y analizar sus datos, y ahora la base de ingeniería.") +
             `<ol class="rows">${P.education
               .map(
-                (e) => `
-              <li class="row${e.current ? " now" : ""}">
+                (e, i) => `
+              <li class="row${e.current ? " now" : ""}${t.pick === i ? " picked" : ""}">
                 <span class="row-when">${esc(e.period)}</span>
                 <div class="row-main">
                   <h3>${esc(e.title)}</h3>
@@ -846,8 +853,8 @@
             head("Habilidades", "Tres áreas que se complementan: construir, desplegar y entender los datos.") +
             `<div class="cols">${P.skills
               .map(
-                (g) => `
-              <article class="col" style="--c:${areaOf(g.area).color}">
+                (g, i) => `
+              <article class="col${t.pick === i ? " picked" : ""}" style="--c:${areaOf(g.area).color}">
                 <p class="col-n"><i></i>${esc(areaOf(g.area).label)}</p>
                 <h3>${esc(g.title)}</h3>
                 <ul class="list">${g.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
@@ -857,29 +864,22 @@
         };
 
       case "proyectos": {
-        const sorted = [...PROJECTS].sort((a, b) => b.floor - a.floor);
         return {
           ...base,
           html:
-            head("Proyectos", `${sorted.length} proyectos repartidos por el edificio. Cada uno es una ventana de color.`) +
-            `<div class="filters" role="group" aria-label="Filtrar por área">
-               ${[["all", "Todos", "#121212"], ...Object.entries(AREA).map(([k, a]) => [k, a.label, a.color])]
-                 .map(([k, l, c]) => `<button type="button" data-filter="${k}" class="${k === "all" ? "on" : ""}" style="--c:${c}"><i></i>${l}</button>`)
-                 .join("")}
-             </div>
-             <ul class="plist">${sorted
-               .map((it) => {
-                 const a = areaOf(it.p.area);
-                 return `
-               <li data-area="${it.p.area}">
-                 <button type="button" class="prow" data-project="${it.index}" style="--c:${a.color}">
-                   <span class="prow-floor">${String(it.floor).padStart(2, "0")}</span>
+            head("Proyectos", PROJECTS.length === 1 ? "Un proyecto." : `${PROJECTS.length} proyectos.`) +
+            `<ul class="plist">${PROJECTS
+               .map(
+                 (it) => `
+               <li${t.pick === it.index ? ' class="picked"' : ""}>
+                 <button type="button" class="prow" data-project="${it.index}" style="--c:${it.p.color}">
+                   <span class="prow-floor">${String(it.index + 1).padStart(2, "0")}</span>
                    <span class="prow-main"><strong>${esc(it.p.title)}</strong><span>${esc(it.p.text)}</span></span>
-                   <span class="prow-area"><i></i>${a.label}</span>
+                   <span class="prow-tags"><i></i>${(it.p.tags || []).slice(0, 3).map(esc).join(" · ")}</span>
                    ${ICONS.arrow}
                  </button>
-               </li>`;
-               })
+               </li>`
+               )
                .join("")}</ul>`,
         };
       }
@@ -957,10 +957,8 @@
 
             ${block("02", "Proyectos destacados", `<div class="ess-projects">${best
               .map((it) => {
-                const a = areaOf(it.p.area);
                 return `
-              <article class="ess-proj" style="--c:${a.color}">
-                <p class="ess-proj-area"><i></i>${esc(a.label)}</p>
+              <article class="ess-proj" style="--c:${it.p.color}">
                 <h3>${esc(it.p.title)}</h3>
                 <p>${esc(it.p.text)}</p>
                 <p class="ess-stack">${(it.p.tags || []).map(esc).join(" · ")}</p>
@@ -997,72 +995,31 @@
   }
 
   function projectView(it) {
-    const a = areaOf(it.p.area);
     return {
       accent: it.p.color,
-      crumb: `Planta ${it.floor} — ${a.label}`,
+      crumb: `Planta ${it.floor} — Proyectos`,
       html: `
         ${head(esc(it.p.title), esc(it.p.text))}
         <ul class="tags">${(it.p.tags || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
         <div class="actions">
           ${it.p.repo ? `<a class="btn solid" href="${esc(it.p.repo)}" target="_blank" rel="noopener">${ICONS.github}Ver código</a>` : ""}
           ${it.p.demo ? `<a class="btn line" href="${esc(it.p.demo)}" target="_blank" rel="noopener">Ver demo${ICONS.out}</a>` : ""}
-          <button type="button" class="btn text" data-locate="${it.index}">Ver en el edificio</button>
+          ${it.lamp ? `<button type="button" class="btn text" data-locate="${it.lamp.index}">Ver en el edificio</button>` : ""}
         </div>
         <button type="button" class="link-back" data-go="proyectos">← Todos los proyectos</button>`,
     };
-  }
-
-  // Sala de un estudio: centro y fechas, qué se trabajó y, si está en curso, su marca
-  function studyView(it) {
-    const e = it.p;
-    return {
-      accent: e.color,
-      crumb: `Planta ${it.floor} — Formación`,
-      html: `
-        ${head(esc(e.title), esc(e.text))}
-        <p class="r-meta">${esc(e.center)} · ${esc(e.period)}${e.current ? ' <span class="r-now"><i></i>En curso</span>' : ""}</p>
-        <div class="actions">
-          <button type="button" class="btn text" data-locate="${it.index}">Ver en el edificio</button>
-        </div>
-        <button type="button" class="link-back" data-go="formacion">← Toda la formación</button>`,
-    };
-  }
-
-  // Sala de un área de habilidades: sus herramientas
-  function skillView(it) {
-    const s = it.p;
-    return {
-      accent: s.color,
-      crumb: `Planta ${it.floor} — Habilidades`,
-      html: `
-        ${head(esc(s.title), `${s.items.length} herramientas con las que trabajo en esta área.`)}
-        <ul class="tags">${s.items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
-        <div class="actions">
-          <button type="button" class="btn text" data-locate="${it.index}">Ver en el edificio</button>
-        </div>
-        <button type="button" class="link-back" data-go="habilidades">← Todas las habilidades</button>`,
-    };
-  }
-
-  function filterProjects(f) {
-    room.querySelectorAll(".filters button").forEach((b) => b.classList.toggle("on", b.dataset.filter === f));
-    room.querySelectorAll(".plist li").forEach((li) => (li.hidden = f !== "all" && li.dataset.area !== f));
-    PROJECTS.forEach((it) => it.g.classList.toggle("muted", f !== "all" && it.p.area !== f));
   }
 
   room.addEventListener("click", (e) => {
     const goBtn = e.target.closest("[data-go]");
     if (goBtn) return enter(targetFromKey(goBtn.dataset.go));
     const proj = e.target.closest("[data-project]");
-    if (proj) return enter({ kind: "project", item: B.items.find((i) => i.index === +proj.dataset.project) });
+    if (proj) return enter({ kind: "project", item: PROJECTS[+proj.dataset.project] });
     const loc = e.target.closest("[data-locate]");
     if (loc) {
       state.locate = B.items.find((i) => i.index === +loc.dataset.locate);
       return leave();
     }
-    const f = e.target.closest("[data-filter]");
-    if (f) filterProjects(f.dataset.filter);
   });
   $("#room-back").addEventListener("click", leave);
   addEventListener("keydown", (e) => {
