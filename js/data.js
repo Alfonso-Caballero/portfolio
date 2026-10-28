@@ -116,9 +116,9 @@ const PORTFOLIO = {
    */
   projects: [
     {
-      title: "Radiografía Española",
-      text: "Los datos oficiales del INE sobre población, empleo, coste de la vida, vivienda, y seguridad y justicia, explicados con claridad y siempre con su fuente. Un pipeline en Python descarga y normaliza 84 tablas (unos 3,9 millones de datos) en DuckDB; la web en Next.js tiene páginas por tema y un explorador para filtrar, comparar y descargar cualquier tabla.",
-      tags: ["Python", "DuckDB", "Next.js", "TypeScript", "Datos abiertos"],
+      title: "Aletheia",
+      text: "Los datos oficiales del INE sobre población, empleo, coste de la vida, vivienda, y seguridad y justicia, comparados con el resto de la UE con los de Eurostat, explicados con claridad y siempre con su fuente. Un pipeline en Python descarga y normaliza 101 tablas (más de 4 millones de datos) en DuckDB; la web en Next.js tiene páginas por tema y un explorador para filtrar, comparar y descargar cualquier tabla.",
+      tags: ["Python", "DuckDB", "Next.js", "TypeScript", "Datos abiertos", "Eurostat"],
       repo: "", // TODO: enlace cuando el repositorio esté en GitHub
       demo: "", // TODO: enlace cuando la web esté publicada
     },
