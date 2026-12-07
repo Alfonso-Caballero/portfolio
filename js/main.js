@@ -26,8 +26,8 @@
     red: "#ff3344",
   };
   const AREA = {
+    diseno: { label: "Diseño", color: C.pink },
     dev: { label: "Desarrollo", color: C.cyan },
-    devops: { label: "DevOps", color: C.pink },
     data: { label: "Datos", color: C.lime },
   };
   const areaOf = (k) => AREA[k] || { label: k, color: C.pink };
@@ -89,10 +89,12 @@
   };
 
   // ── Textos ────────────────────────────────────────────────
-  document.title = `${P.name} · ${P.role}`;
+  document.title = `${P.name.replace(/\.$/, "")} · ${P.role}`;
   // Cada palabra del nombre en su caja: la lluvia las lava palabra a palabra (ver washName)
   $("#name").innerHTML = P.name.split(" ").map((w) => `<span class="w">${esc(w)}</span>`).join(" ");
-  $("#cv-link").href = P.links.cv;
+  // Sin CV todavía, el botón no se enseña (un enlace roto es peor que ninguno)
+  if (P.links.cv) $("#cv-link").href = P.links.cv;
+  else $("#cv-link").hidden = true;
   $("#pitch-role").textContent = P.role;
   $("#pitch-title").textContent = P.headline;
   $("#pitch-sub").textContent = P.summary;
@@ -817,6 +819,24 @@
           html:
             head("Sobre mí", esc(P.about[0])) +
             `<div class="r-prose">${P.about.slice(1).map((p) => `<p>${esc(p)}</p>`).join("")}</div>
+             ${
+               P.experience?.length
+                 ? `<section class="r-sec"><p class="cs-k"><i></i>Experiencia</p><ol class="rows">${P.experience
+                     .map(
+                       (e) => `
+              <li class="row${e.current ? " now" : ""}">
+                <span class="row-when">${esc(e.period)}</span>
+                <div class="row-main">
+                  <h3>${esc(e.title)}</h3>
+                  <p class="row-sub">${esc(e.center)}</p>
+                  <p>${esc(e.text)}</p>
+                </div>
+                <span class="row-tag">${e.current ? "<i></i>Actual" : ""}</span>
+              </li>`
+                     )
+                     .join("")}</ol></section>`
+                 : ""
+             }
              <div class="cols">${P.focus
                .map(
                  (f, i) => `
@@ -854,7 +874,7 @@
         return {
           ...base,
           html:
-            head("Habilidades", "Tres áreas que se complementan: construir, desplegar y entender los datos.") +
+            head("Habilidades", esc(P.skillsLead || "Tres áreas que se complementan.")) +
             `<div class="cols">${P.skills
               .map(
                 (g, i) => `
@@ -910,7 +930,7 @@
             ${head("¿Hablamos?", "Estoy buscando nuevas oportunidades. Si crees que puedo encajar en tu equipo, escríbeme.", "no-dot")}
             <a class="mail" href="mailto:${esc(P.email)}">${esc(P.email)}${ICONS.arrow}</a>
             <ul class="links">
-              <li><a href="${esc(P.links.cv)}" download>Descargar CV${ICONS.out}</a></li>
+              ${P.links.cv ? `<li><a href="${esc(P.links.cv)}" download>Descargar CV${ICONS.out}</a></li>` : ""}
               ${P.links.github ? `<li><a href="${esc(P.links.github)}" target="_blank" rel="noopener">GitHub${ICONS.out}</a></li>` : ""}
               ${P.links.linkedin ? `<li><a href="${esc(P.links.linkedin)}" target="_blank" rel="noopener">LinkedIn${ICONS.out}</a></li>` : ""}
             </ul>`,
@@ -949,7 +969,7 @@
             <p class="ess-sum">${esc(P.summary)}</p>
             <div class="ess-actions">
               <a class="btn solid" href="mailto:${esc(P.email)}">Escríbeme${ICONS.arrow}</a>
-              <a class="btn line" href="${esc(P.links.cv)}" download>CV</a>
+              ${P.links.cv ? `<a class="btn line" href="${esc(P.links.cv)}" download>CV</a>` : ""}
             </div>
             <ul class="ess-links">
               <li><a href="mailto:${esc(P.email)}">${esc(P.email)}</a></li>
@@ -990,7 +1010,22 @@
               })
               .join("")}</div>`)}
 
-            ${block("03", "Formación", `<ol class="ess-edu">${P.education
+            ${
+              P.experience?.length
+                ? block("03", "Experiencia", `<ol class="ess-edu">${P.experience
+                    .map(
+                      (e) => `
+              <li${e.current ? ' class="now"' : ""}>
+                <span class="ess-when">${esc(e.period)}</span>
+                <span class="ess-what"><strong>${esc(e.title)}</strong>${esc(e.center)}</span>
+                ${e.current ? '<span class="ess-now"><i></i>Actual</span>' : ""}
+              </li>`
+                    )
+                    .join("")}</ol>`)
+                : ""
+            }
+
+            ${block(P.experience?.length ? "04" : "03", "Formación", `<ol class="ess-edu">${P.education
               .map(
                 (e) => `
               <li${e.current ? ' class="now"' : ""}>

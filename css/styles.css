@@ -748,6 +748,9 @@ html.pushing .ruler {
   background: var(--ink);
   transition: box-shadow 0.2s, transform 0.2s;
 }
+.nav-cv[hidden] {
+  display: none;
+}
 .nav-cv:hover {
   transform: translate(-2px, -2px);
   box-shadow: 4px 4px 0 #ff2e97;
@@ -2294,6 +2297,14 @@ html.on-page .ruler {
   .cs-decisions {
     grid-template-columns: 1fr;
   }
+}
+
+/* Bloque con título dentro de una sala (p. ej. la experiencia en Sobre mí) */
+.r-sec {
+  margin-top: 72px;
+}
+.r-sec .rows {
+  margin-top: 22px;
 }
 
 /* Contacto */
