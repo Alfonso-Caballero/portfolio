@@ -776,7 +776,7 @@ const Building = (() => {
 
   // Suelo blanco con charcos planos
   // clear: [x0, x1, y0, y1], un hueco sin charcos ni salpicaduras (donde se queda la presentación de la calle)
-  function ground(svg, W, H, { base, avoid, clear }) {
+  function ground(svg, W, H, { base, avoid, clear, glints }) {
     svg.replaceChildren();
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.style.width = `${W}px`;
@@ -805,6 +805,23 @@ const Building = (() => {
           rx: brx.toFixed(1),
           ry: (brx * FLAT).toFixed(1),
           fill: INK,
+        }, g);
+      }
+      // De noche el charco devuelve un reflejo tenue: delante del edificio, el color de sus luces
+      // más bajas (el de la puerta, justo enfrente de ella); lejos, la luna
+      if (glints && rx > 16) {
+        const mid = (avoid[0] + avoid[1]) / 2;
+        const near = !behind && x > avoid[0] - 40 && x < avoid[1] + 40;
+        const color = !near ? glints.moon : Math.abs(x - glints.door) < (avoid[1] - avoid[0]) * 0.22 ? glints.doorColor : glints.low;
+        const grx = rx * (0.42 + r() * 0.16);
+        el("ellipse", {
+          cx: ((r() - 0.5) * rx * 0.5 + (near ? (mid - x) * 0.04 : 0)).toFixed(1),
+          cy: (-rx * FLAT * 0.12).toFixed(1),
+          rx: grx.toFixed(1),
+          ry: (grx * FLAT).toFixed(1),
+          fill: color,
+          opacity: near ? 0.26 : 0.1,
+          class: "glint",
         }, g);
       }
       const ripples = rx > 34 ? 2 : 1;

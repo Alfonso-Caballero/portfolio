@@ -2726,3 +2726,47 @@ html.no-spire .beacon {
   stroke: none;
   pointer-events: none;
 }
+
+/* ── Modo noche, detalles ── */
+/* De noche mandan los neones: el resplandor late más grande y la fila tiñe la fachada de su planta */
+.wash {
+  display: none;
+  pointer-events: none;
+  stroke: none;
+  transition: opacity 0.4s;
+}
+html[data-mode="noche"] .wash {
+  display: block;
+}
+.unlit .wash {
+  display: none !important;
+}
+#tower .hotspot.away:not(.hot) .wash,
+#tower:has(.hotspot.hot, .hotspot.selected) .hotspot:not(.hot):not(.selected) .wash {
+  opacity: 0.2;
+}
+html[data-mode="noche"] .halo {
+  animation-name: pulse-night;
+}
+@keyframes pulse-night {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.45);
+  }
+}
+html[data-mode="noche"] .hotspot.hot .halo {
+  animation-name: pulse-hot;
+}
+
+/* Reflejo en los charcos: solo de noche */
+.glint {
+  display: none;
+}
+html[data-mode="noche"] .glint {
+  display: block;
+}

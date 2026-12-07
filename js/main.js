@@ -247,6 +247,13 @@
       base: (Building.GROUND - Building.HORIZON) * s,
       avoid: [left + 80 * s, left + 600 * s],
       clear: [lx - 40, lx + pitch.offsetWidth + 40, pitchTop + ground0 - 60, pitchTop + pitch.offsetHeight + ground0 + 70],
+      // Reflejos de noche: la puerta (Sobre mí), las luces más bajas (Formación) y la luna
+      glints: {
+        door: left + (B.zones["sobre-mi"]?.focus.x ?? 300) * s,
+        doorColor: SECTIONS.find((x) => x.id === "sobre-mi")?.color || "#ece9e2",
+        low: SECTIONS.find((x) => x.id === "formacion")?.color || "#ece9e2",
+        moon: "#ece9e2",
+      },
     });
 
     layoutClouds();
@@ -322,6 +329,33 @@
     Object.assign(moon.style, { width: `${d}px`, height: `${d}px`, left: `${cx - d / 2}px`, top: `${cy - d / 2}px` });
     moonGeo = { cx, cy, r: d / 2 };
   }
+
+  // De noche mandan los neones: cada fila encendida tiñe la fachada de su planta (pilastras,
+  // dintel y antepecho) con un baño tenue de su color, que solo se ve en modo noche
+  (function neonWash() {
+    const NS = "http://www.w3.org/2000/svg";
+    const defs = tower.querySelector("defs");
+    for (const row of tower.querySelectorAll(".title-row")) {
+      const ring = row.querySelector(".ring");
+      const color = row.querySelector("rect.lit")?.getAttribute("fill");
+      if (!ring || !color || !defs) continue;
+      const id = `gWash-${color.replace(/[^a-z0-9]/gi, "")}`;
+      if (!defs.querySelector(`#${id}`)) {
+        const g = document.createElementNS(NS, "linearGradient");
+        for (const [k, v] of Object.entries({ id, x1: 0, y1: 0, x2: 0, y2: 1 })) g.setAttribute(k, v);
+        for (const [offset, a] of [[0, 0], [0.34, 0.2], [0.5, 0.26], [0.66, 0.2], [1, 0]]) {
+          const st = document.createElementNS(NS, "stop");
+          for (const [k, v] of Object.entries({ offset, "stop-color": color, "stop-opacity": a })) st.setAttribute(k, v);
+          g.append(st);
+        }
+        defs.append(g);
+      }
+      const [x, y, w, h] = ["x", "y", "width", "height"].map((k) => +ring.getAttribute(k));
+      const wash = document.createElementNS(NS, "rect");
+      for (const [k, v] of Object.entries({ x: x - 4, y: y - h * 0.9, width: w + 8, height: h * 2.8, fill: `url(#${id})`, class: "wash" })) wash.setAttribute(k, v);
+      row.prepend(wash);
+    }
+  })();
 
   // Luz de luna sobre el edificio: las aristas claras del modo noche se pintan con un degradado
   // centrado en la luna, así brillan junto a la corona y se van apagando hacia la calle
@@ -1394,6 +1428,14 @@
       const base = isNight() ? [226, 230, 240] : [18, 18, 18]; // de noche, gotas claras
       // Las gotas normales van agrupadas por intensidad (un trazo por grupo, no uno por gota);
       // solo las que cruzan una luz se pintan aparte, teñidas
+      // De noche, las gotas que pasan por delante de la luna se ven en tinta oscura (claras, sobre el
+      // disco claro, desaparecerían)
+      let M = null;
+      if (isNight() && moonGeo) {
+        const my = moonGeo.cy - 0.75 * clamp(scrollY, 0, G.D);
+        if (my + moonGeo.r > 0) M = { x: moonGeo.cx * dpr, y: my * dpr, r2: (moonGeo.r * dpr) ** 2 };
+      }
+      const overMoon = [];
       let shade = -1;
       const flush = () => shade >= 0 && ctx.stroke();
       ctx.lineWidth = 0.8 * dpr;
@@ -1415,6 +1457,8 @@
           ctx.lineTo(d.x - d.l * slant, d.y + d.l);
           ctx.stroke();
           ctx.lineWidth = 0.8 * dpr;
+        } else if (M && (d.x - M.x) ** 2 + (d.y + d.l / 2 - M.y) ** 2 < M.r2) {
+          overMoon.push(d.x, d.y, d.l);
         } else {
           if (d.o !== shade) {
             flush();
@@ -1430,6 +1474,16 @@
         if (d.y > H) Object.assign(d, drop(false));
       }
       flush();
+      if (overMoon.length) {
+        ctx.strokeStyle = "rgba(11, 11, 12, 0.3)";
+        ctx.beginPath();
+        for (let i = 0; i < overMoon.length; i += 3) {
+          // (ya avanzaron este fotograma: se pintan donde estaban)
+          ctx.moveTo(overMoon[i], overMoon[i + 1]);
+          ctx.lineTo(overMoon[i] - overMoon[i + 2] * slant, overMoon[i + 1] + overMoon[i + 2]);
+        }
+        ctx.stroke();
+      }
     };
     frame();
   }
