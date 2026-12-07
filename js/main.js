@@ -1909,6 +1909,109 @@
     if (playIntro) powerOn();
     else igniteOnScroll();
     inviteToTouch();
+    cursorLight();
+    facadeLife();
+  }
+
+  // El cursor como luz: los cristales apagados que quedan cerca del puntero devuelven un reflejo,
+  // más fuerte cuanto más cerca, como al pasar una linterna por la fachada
+  function cursorLight() {
+    if (reduceMotion || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const panes = [...tower.querySelectorAll(".sheen")].map((el) => {
+      const b = el.getBBox();
+      return { el, x: b.x + b.width / 2, y: b.y + b.height / 2, on: false };
+    });
+    const R = 85; // alcance, en unidades del dibujo
+    let at = null;
+    let queued = false;
+    const apply = () => {
+      queued = false;
+      const m = at && tower.getScreenCTM();
+      const x = m ? (at.x - m.e) / m.a : 0;
+      const y = m ? (at.y - m.f) / m.d : 0;
+      for (const p of panes) {
+        const d = m ? Math.hypot(p.x - x, p.y - y) : Infinity;
+        if (d < R) {
+          const k = 1 - d / R;
+          p.el.style.opacity = (0.06 + 0.5 * k * k).toFixed(3);
+          p.on = true;
+        } else if (p.on) {
+          p.el.style.opacity = "";
+          p.on = false;
+        }
+      }
+    };
+    const move = (pt) => {
+      at = pt;
+      if (!queued) requestAnimationFrame(apply);
+      queued = true;
+    };
+    addEventListener("pointermove", (e) => e.pointerType === "mouse" && move(state.open ? null : { x: e.clientX, y: e.clientY }), { passive: true });
+    document.addEventListener("pointerleave", () => move(null));
+    addEventListener("blur", () => move(null));
+  }
+
+  // Vida en la fachada, con cuentagotas: de vez en cuando alguien cruza por detrás de las ventanas
+  // encendidas de una sección (una sombra que pasa de cristal en cristal). Solo en las encendidas:
+  // las ventanas corrientes no se iluminan, para no confundirlas con las que se abren
+  function facadeLife() {
+    if (reduceMotion) return;
+    const NS = "http://www.w3.org/2000/svg";
+    const quiet = () => document.hidden || state.open || state.busy || tower.classList.contains("powering");
+    const onScreen = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.bottom > 40 && r.top < innerHeight - 40;
+    };
+    // Alguien cruza una fila encendida
+    async function walk() {
+      const rows = [...tower.querySelectorAll(".title-row")].filter((g) => {
+        const hs = g.closest(".hotspot");
+        return hs && !hs.classList.contains("away") && !hs.classList.contains("hot") && !g.closest(".unlit") && onScreen(g);
+      });
+      const row = rows[Math.floor(Math.random() * rows.length)];
+      if (!row) return;
+      let lit = [...row.querySelectorAll("rect.lit")].map((el) => ({ el, x: +el.getAttribute("x"), y: +el.getAttribute("y"), w: +el.getAttribute("width"), h: +el.getAttribute("height") }));
+      lit.sort((a, b) => a.x - b.x);
+      if (Math.random() < 0.5) lit.reverse();
+      const dir = lit.length > 1 && lit[1].x < lit[0].x ? -1 : 1;
+      // Cruza tres o cuatro ventanas seguidas, no la fila entera
+      const start = Math.floor(Math.random() * Math.max(1, lit.length - 3));
+      for (const p of lit.slice(start, start + 3 + Math.floor(Math.random() * 2))) {
+        if (quiet() || !p.el.isConnected) return;
+        const fw = p.w * 0.34;
+        const fh = p.h * 0.78;
+        const fig = document.createElementNS(NS, "path");
+        // Cabeza y hombros, apoyados en el borde de abajo del cristal
+        fig.setAttribute("d", `M0 ${fh}V${fh * 0.42}Q0 ${fh * 0.3} ${fw * 0.3} ${fh * 0.28}A${fw * 0.24} ${fw * 0.24} 0 1 1 ${fw * 0.7} ${fh * 0.28}Q${fw} ${fh * 0.3} ${fw} ${fh * 0.42}V${fh}Z`);
+        fig.setAttribute("class", "passer");
+        const y = p.y + p.h - fh;
+        const from = dir > 0 ? p.x : p.x + p.w - fw;
+        const to = dir > 0 ? p.x + p.w - fw : p.x;
+        p.el.after(fig);
+        const a = fig.animate(
+          [
+            { transform: `translate(${from}px, ${y}px)`, opacity: 0 },
+            { opacity: 0.5, offset: 0.25 },
+            { opacity: 0.5, offset: 0.75 },
+            { transform: `translate(${to}px, ${y}px)`, opacity: 0 },
+          ],
+          { duration: 1500, easing: "linear" }
+        );
+        await a.finished.catch(() => {});
+        fig.remove();
+        await wait(260); // el trozo de muro entre dos ventanas
+      }
+    }
+    const loop = (fn, min, max) => {
+      const next = () =>
+        setTimeout(() => {
+          if (!quiet()) fn();
+          next();
+        }, min + Math.random() * (max - min));
+      next();
+    };
+    const test = new URLSearchParams(location.search).has("vida"); // ?vida: mucho más seguido, para probarlo
+    loop(walk, test ? 2500 : 14000, test ? 4000 : 30000);
   }
 
   // Medidor para probar el rendimiento (solo con ?fps en la dirección): fotogramas por segundo y

@@ -2693,3 +2693,15 @@ html.no-street :is(.ripple, .splash),
 html.no-spire .beacon {
   animation-play-state: paused !important;
 }
+
+/* ── El cursor como luz: el reflejo de los cristales cercanos sube y baja con suavidad ── */
+.sheen {
+  transition: opacity 0.4s ease-out;
+}
+/* ── Vida en la fachada ── */
+/* Quien cruza por detrás de una ventana encendida: una sombra sobre el neón */
+.passer {
+  fill: #000000;
+  stroke: none;
+  pointer-events: none;
+}
