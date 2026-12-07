@@ -323,6 +323,28 @@
     moonGeo = { cx, cy, r: d / 2 };
   }
 
+  // Luz de luna sobre el edificio: las aristas claras del modo noche se pintan con un degradado
+  // centrado en la luna, así brillan junto a la corona y se van apagando hacia la calle
+  (function moonlight() {
+    const c = B.crown?.box;
+    const defs = tower.querySelector("defs");
+    if (!c || !defs) return;
+    const NS = "http://www.w3.org/2000/svg";
+    const cy = (c.y0 + c.y1) / 2;
+    const make = (id, stops) => {
+      const g = document.createElementNS(NS, "radialGradient");
+      for (const [k, v] of Object.entries({ id, gradientUnits: "userSpaceOnUse", cx: (c.x0 + c.x1) / 2, cy, r: 1500 - cy })) g.setAttribute(k, v);
+      for (const [offset, opacity] of stops) {
+        const s = document.createElementNS(NS, "stop");
+        for (const [k, v] of Object.entries({ offset, "stop-color": "#e9e6df", "stop-opacity": opacity })) s.setAttribute(k, v);
+        g.append(s);
+      }
+      defs.append(g);
+    };
+    make("gMoonEdge", [[0, 1], [0.18, 1], [0.45, 0.62], [0.75, 0.36], [1, 0.24]]);
+    make("gMoonFrame", [[0, 0.4], [0.18, 0.36], [0.45, 0.2], [0.75, 0.12], [1, 0.08]]);
+  })();
+
   // ── Ascensor: hace de barra de scroll ─────────────────────
   // La cabina baja por su hueco a medida que se baja por el edificio; cada sección es una parada.
   // Se puede arrastrar la cabina, pulsar una parada (viaje con "ding") o pulsar en el hueco

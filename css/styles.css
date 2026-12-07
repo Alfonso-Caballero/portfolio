@@ -196,11 +196,13 @@ html.to-day::view-transition-new(root) {
 }
 /* De noche la torre se dibuja con tinta blanca: las aristas (el color de línea de la torre negra,
    #2f2f34) en blanco roto y los marcos de las ventanas (#34343a) con un trazo más tenue */
+/* Esa tinta blanca es la luz de la luna: fuerte junto a la corona, que la tiene detrás, y cada vez
+   más débil al bajar hacia la calle (degradados que crea main.js, centrados en la luna) */
 html[data-mode="noche"] #tower [stroke="#2f2f34"] {
-  stroke: #e9e6df;
+  stroke: url(#gMoonEdge) #e9e6df;
 }
 html[data-mode="noche"] #tower [stroke="#34343a"] {
-  stroke: rgba(233, 230, 223, 0.32);
+  stroke: url(#gMoonFrame) rgba(233, 230, 223, 0.32);
 }
 /* La antena (negro puro) se dibuja en claro; los charcos, algo más claros que el fondo */
 html[data-mode="noche"] #tower [fill="#111111"] {
@@ -297,14 +299,33 @@ polygon.lit {
 /* Una luz que "llama" para invitar a tocar el edificio: la misma subida de tensión que al pasar
    el ratón, dos veces seguidas, y un destello del halo */
 .hotspot.calling .lit {
-  filter: url(#mNeonHot);
   animation: surge 0.34s steps(1) 2;
 }
 .hotspot.calling polygon.lit {
   animation: surge 0.34s steps(1) 2, hum 3.6s ease-in-out 0.68s infinite;
 }
+/* El halo crece y vuelve despacio justo al punto en que arranca su latido normal: al acabar la
+   llamada no hay salto (por eso tampoco se cambia el filtro del neón, que no admite transición) */
 .hotspot.calling .halo {
-  animation: pulse-hot 1.1s ease-in-out;
+  animation: call-halo 1.3s ease-in-out;
+}
+@keyframes call-halo {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.8);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1.4);
+  }
+  55% {
+    opacity: 0.95;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 0.55;
+    transform: scale(0.8);
+  }
 }
 /* ...y el resto de luces baja para que destaque */
 .halo,
