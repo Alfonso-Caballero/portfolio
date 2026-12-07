@@ -749,6 +749,15 @@ html.pushing .stop {
   opacity: 0.25;
   animation: none;
 }
+/* El cristal conserva su color, nítido y más bajo; lo que se apaga casi del todo es el resplandor
+   (difuminado sobre la fachada negra se veía marrón) */
+#tower .hotspot.away:not(.hot) .lit {
+  opacity: 0.5;
+  filter: none;
+}
+#tower .hotspot.away:not(.hot) :is(.halo, .spill) {
+  opacity: 0.1;
+}
 #tower .hotspot.away .door-pool {
   display: none;
 }
@@ -1140,7 +1149,6 @@ html[data-mode="noche"] .nav-mode .rays {
   color: var(--soft);
   transition: opacity 0.4s;
 }
-html.room-open:not(.falling) .foot,
 html.room-open:not(.falling) .intro {
   opacity: 0 !important;
   pointer-events: none;

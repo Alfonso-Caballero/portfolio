@@ -98,7 +98,6 @@
   $("#pitch-role").textContent = P.role;
   $("#pitch-title").textContent = P.headline;
   $("#pitch-sub").textContent = P.summary;
-  $("#year").textContent = new Date().getFullYear();
 
   const navItems = $("#nav-items");
   navItems.innerHTML = SECTIONS.map(
@@ -1458,7 +1457,7 @@
         const y = d.y / dpr - oy;
         const l = d.l / dpr;
         if (x < -10 || x > box.w + 10 || y + l < 0 || y > box.h) continue;
-        for (const [width, alpha] of [[16, 0.1], [7, 0.34]]) {
+        for (const [width, alpha] of [[10, 0.1], [4, 0.4]]) {
           wctx.strokeStyle = `rgba(0, 0, 0, ${alpha})`;
           wctx.lineWidth = width * k;
           wctx.beginPath();
@@ -1476,7 +1475,7 @@
       vctx.letterSpacing = cs.letterSpacing;
       // En el color del papel y a medias: la lluvia lava la tinta sin llegar a borrarla del todo
       vctx.fillStyle = getComputedStyle(root).getPropertyValue("--paper").trim();
-      vctx.globalAlpha = 0.62;
+      vctx.globalAlpha = 0.3;
       const ascent = vctx.measureText("A").fontBoundingBoxAscent;
       for (const w of h1.querySelectorAll(".w")) {
         const wr = w.getBoundingClientRect();
