@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /designs/
+
+Sitemap: https://alfonsocaballero.com/sitemap.xml

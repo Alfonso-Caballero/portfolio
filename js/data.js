@@ -8,6 +8,7 @@
 const PORTFOLIO = {
   name: "Alfonso Caballero.", // TODO (aparece también en la placa del edificio)
   initials: "AC",
+  site: "https://alfonsocaballero.com/", // la dirección pública (para compartir y para los buscadores)
   role: "Desarrollador de software",
   tagline: "Diseño y construyo productos digitales completos, de la idea al servidor.",
   location: "Madrid",

@@ -20,6 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Contenido estático al día (sin JavaScript y buscadores)
+        run: node scripts/estatico.mjs
+
       - name: Build de la imagen Docker
         run: docker build -t portfolio:${{ github.sha }} .
 
@@ -35,7 +38,7 @@ jobs:
       - name: Preparar sitio
         run: |
           mkdir _site
-          cp -r index.html css js assets designs _site/
+          cp -r index.html robots.txt sitemap.xml css js assets designs _site/
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

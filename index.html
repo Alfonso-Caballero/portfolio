@@ -4,10 +4,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Alfonso Caballero · Desarrollador de software</title>
-    <meta
-      name="description"
-      content="Alfonso Caballero. Diseño y construyo productos digitales completos, de la idea al servidor. Autor de Lookesp."
-    />
+    <meta name="description" content="Alfonso Caballero, desarrollador de software en Madrid. Diseño y construyo productos digitales completos, de la idea al servidor. Autor de Lookesp." />
+    <link rel="canonical" href="https://alfonsocaballero.com/" />
+    <!-- Al compartir el enlace: título, frase e imagen (la torre de noche, con la luna) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Alfonso Caballero" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:url" content="https://alfonsocaballero.com/" />
+    <meta property="og:title" content="Alfonso Caballero · Desarrollador de software" />
+    <meta property="og:description" content="Diseño y construyo productos digitales completos, de la idea al servidor." />
+    <meta property="og:image" content="https://alfonsocaballero.com/assets/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Alfonso Caballero, desarrollador de software: un rascacielos Art Déco de noche, con la luna detrás" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- datos:inicio -->
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Alfonso Caballero","jobTitle":"Desarrollador de software","description":"Diseño y construyo productos digitales completos, de la idea al servidor.","url":"https://alfonsocaballero.com/","email":"mailto:alfonso@caballeroalvarez.com","address":{"@type":"PostalAddress","addressLocality":"Madrid","addressCountry":"ES"},"sameAs":["https://github.com/Alfonso-Caballero","https://www.linkedin.com/in/alfonso-caballero-alvarez"],"knowsAbout":["Diseño de interfaces","Visualización de datos","HTML y CSS","SVG y animación","Diseño para móvil","Accesibilidad","TypeScript","JavaScript","React","Next.js","Python","FastAPI","SQL","Pipelines de datos","Web scraping","Automatización de procesos","Integración de modelos de IA","DuckDB","Docker","Linux"],"alumniOf":["U-tad · Universidad Camilo José Cela","Universidad Internacional de La Rioja (UNIR)","The Bridge","CES, Escuela Superior de Imagen y Sonido"]}</script>
+      <!-- datos:fin -->
     <meta name="theme-color" content="#f7f6f3" />
     <script>
       // Por defecto, de día; de noche solo si el visitante lo eligió en otra visita. Se aplica antes
@@ -17,6 +30,7 @@
       } catch {}
     </script>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="assets/icono-180.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -26,6 +40,72 @@
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body>
+    <!-- Sin JavaScript (y para los buscadores): lo esencial, en una página normal. Lo genera
+         scripts/estatico.mjs a partir de js/data.js; no editar a mano -->
+    <noscript>
+      <style>
+        .scene, .nav, .ruler, .room, .push, .tip, #scroll-space { display: none !important; }
+        html { scrollbar-width: auto; }
+        .plain { max-width: 720px; margin: 0 auto; padding: 8vh 24px 12vh; }
+        .plain h1 { font: 400 clamp(3rem, 9vw, 5rem) / 0.95 var(--display); letter-spacing: -0.02em; margin: 0 0 16px; }
+        .plain h2 { margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--ink); font: 400 0.72rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey); }
+        .plain h3 { margin: 18px 0 6px; font-size: 1.4rem; font-weight: 400; }
+        .plain p, .plain li { margin: 0 0 10px; }
+        .plain ul { padding-left: 18px; }
+        .plain a { color: inherit; text-underline-offset: 4px; }
+      </style>
+      <!-- estatico:inicio -->
+      <main class="plain">
+        <h1>Alfonso Caballero</h1>
+        <p><strong>Desarrollador de software</strong> · Madrid</p>
+        <p>Diseño y construyo productos digitales completos, de la idea al servidor.</p>
+        <p>Me gusta construir productos enteros: entender el problema, diseñar la interfaz, programarla y dejarla funcionando para gente de verdad.</p>
+        <p>Tengo más de tres años de experiencia desarrollando aplicaciones y automatizando procesos con datos, sobre todo con Python y JavaScript. A la vez curso el Grado en Ingeniería del Software, con mención en Ingeniería de Datos, después de formarme en desarrollo de aplicaciones, Data Science y DevOps.</p>
+        <p>Lookesp es el mejor ejemplo: una web con las estadísticas oficiales de España y un asistente que comprueba cada cifra, pensada, diseñada, programada y publicada por mí.</p>
+        <h2>Proyectos</h2>
+        <h3><a href="https://lookesp.es">Lookesp</a></h3>
+        <p>Las estadísticas oficiales de España, en gráficos para explorarlas, y un asistente que responde preguntas y comprueba titulares solo con esos datos.</p>
+        <p>Cada día se oyen cifras sobre el paro, los precios o las pensiones, y casi ninguna llega con el dato que la respalda. Los datos existen y son públicos, pero están repartidos entre 16 organismos, cada uno con su formato. Lookesp los reúne, los explica y los usa para contrastar lo que se dice, con la fuente de cada cifra.</p>
+        <ul>
+          <li><strong>Datos que se revisan solos.</strong> Un pipeline en Python descarga y normaliza las tablas en DuckDB. Antes de publicar comprueba que los totales cuadran con sus desgloses y contrasta cifras con las oficiales. Si algo falla, sigue publicada la versión anterior.</li>
+          <li><strong>Un examen antes de elegir modelo.</strong> Un examen fijo de 59 preguntas y titulares mide cuántas acierta cada modelo de IA y cuánto cuesta. El modelo se elige con ese resultado, no con impresiones.</li>
+          <li><strong>El gasto, bajo control.</strong> Cupo diario por cuenta, topes de gasto por día y por mes, y respuestas guardadas: la misma pregunta con los mismos datos se sirve al instante y sin coste.</li>
+          <li><strong>Cuentas sin contraseña y sin rastro.</strong> Se entra con un enlace o un código de seis cifras que llega al correo. Solo se guardan huellas cifradas: ni contraseñas, ni direcciones IP.</li>
+          <li><strong>Hecha para compartirse.</strong> Cada respuesta genera su propia tarjeta para redes y mensajería, con el veredicto y la cifra principal, y un enlace que abre la respuesta ya comprobada.</li>
+          <li><strong>En servidor propio.</strong> Un servidor Linux con Caddy y systemd, tareas programadas para actualizar los datos, copias diarias y despliegue desde el repositorio.</li>
+        </ul>
+        <p>Next.js · React · TypeScript · Python · DuckDB · SQLite · IA · Caddy · Linux</p>
+        <h2>Experiencia</h2>
+        <ul>
+          <li><strong>Desarrollador de aplicaciones</strong> · Getronics · 2023 – 2026. Herramientas internas para trabajar con datos: aplicaciones web con Streamlit, web scraping con Selenium, automatización de procesos con Python y SQL, y flujos de trabajo en Google Workspace con Apps Script.</li>
+          <li><strong>Desarrollador en prácticas</strong> · Aiuken Cybersecurity · 2023. Extracción, limpieza y validación de datos con Python, a partir de archivos Excel y APIs externas.</li>
+        </ul>
+        <h2>Formación</h2>
+        <ul>
+          <li><strong>Grado en Ingeniería del Software</strong> · U-tad · Universidad Camilo José Cela · 2024 – 2028</li>
+          <li><strong>Programa Avanzado en DevOps &amp; Cloud</strong> · Universidad Internacional de La Rioja (UNIR) · 2024</li>
+          <li><strong>Data Science, Data Analytics y Data Engineering</strong> · The Bridge · 2023</li>
+          <li><strong>CFGS Desarrollo de Aplicaciones Multiplataforma (DAM)</strong> · CES, Escuela Superior de Imagen y Sonido · 2021 – 2023</li>
+          <li><strong>Microsoft Certified: Azure Fundamentals</strong> · Microsoft</li>
+          <li><strong>C1 Advanced (inglés)</strong> · Cambridge</li>
+        </ul>
+        <h2>Habilidades</h2>
+        <ul>
+          <li><strong>Diseño de producto:</strong> Diseño de interfaces, Visualización de datos, HTML y CSS, SVG y animación, Diseño para móvil, Accesibilidad</li>
+          <li><strong>Desarrollo:</strong> TypeScript, JavaScript, React, Next.js, Python, FastAPI, SQL</li>
+          <li><strong>Datos, IA y despliegue:</strong> Pipelines de datos, Web scraping, Automatización de procesos, Integración de modelos de IA, DuckDB, Docker, Linux</li>
+        </ul>
+        <h2>Contacto</h2>
+        <ul>
+          <li><a href="mailto:alfonso@caballeroalvarez.com">alfonso@caballeroalvarez.com</a></li>
+          <li><a href="https://github.com/Alfonso-Caballero">GitHub</a></li>
+          <li><a href="https://www.linkedin.com/in/alfonso-caballero-alvarez">LinkedIn</a></li>
+          <li><a href="assets/cv.pdf">CV (PDF)</a></li>
+        </ul>
+        <p>Esta página es un edificio interactivo: con JavaScript activado se recorre en ascensor.</p>
+      </main>
+      <!-- estatico:fin -->
+    </noscript>
     <!-- Pantalla del edificio: todo lo que se aparta cuando entra una sala -->
     <div class="scene" id="scene">
     <!-- Escena: blanco liso, edificio y suelo mojado -->
