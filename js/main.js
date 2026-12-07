@@ -440,6 +440,34 @@
   // motivo (onCamera). Los prepara setupButtons
   let ride = null;
   let onCamera = null;
+  // Rótulo de la parada: se rellena al cambiar de sección y se enseña mientras la cámara está en ella
+  const stopBox = $("#stop");
+  let stopShown = null;
+  let stopY = 0;
+  let stopTimer = 0;
+  function showStop(id, y) {
+    if (id === stopShown) return;
+    // Se va y llega acompañando al edificio: si la cámara baja, el texto sube, y al revés
+    stopBox.style.setProperty("--dir", y >= stopY ? 1 : -1);
+    stopY = y;
+    stopShown = id;
+    clearTimeout(stopTimer);
+    const s = id && SECTIONS.find((x) => x.id === id);
+    if (!s) return stopBox.classList.remove("on");
+    const fill = () => {
+      stopBox.style.setProperty("--c", s.color);
+      $("#stop-kicker").textContent = `${s.n} — ${placeOf(s)}`;
+      $("#stop-title").textContent = s.label;
+      $("#stop-text").textContent = P.stops[id];
+      void stopBox.offsetWidth; // que entre desde su lado, no desde donde salió el anterior
+      stopBox.classList.add("on");
+    };
+    // Si el anterior aún se está yendo, espera a que termine para no cambiarle el texto a la vista
+    if (parseFloat(getComputedStyle(stopBox).opacity) > 0.05) {
+      stopBox.classList.remove("on");
+      stopTimer = setTimeout(fill, 320);
+    } else fill();
+  }
   function render() {
     const y = clamp(scrollY, 0, G.D);
     towerLayer.style.transform = `translate3d(0, ${-y}px, 0)`;
@@ -448,11 +476,19 @@
     intro.style.opacity = fade;
     intro.style.translate = `0 ${-y * 0.2}px`;
     intro.style.visibility = fade ? "visible" : "hidden";
-    // Al llegar a la calle, la presentación sube un poco y aparece (como el nombre, al revés)
-    const near = clamp((y - (G.D - G.Hv * 0.45)) / (G.Hv * 0.35), 0, 1);
+    // Parado en una sección con rótulo, a la izquierda se lee qué hay tras sus luces
+    // Entra ya mientras el ascensor frena, desde el lado del que viene el edificio
+    const powering = tower.classList.contains("powering");
+    const stopId = !state.open && !powering ? (ride?.at(y) ?? ride?.arriving(y))?.id : null;
+    showStop(stopId && P.stops?.[stopId] ? stopId : null, y);
+    // Al llegar a la calle, la presentación sube un poco y aparece (como el nombre, al revés). Es
+    // la de Sobre mí: con ascensor solo se ve parado en esa sección o yendo hacia ella, no al pasar
+    // entre otras dos (Formación está a esa altura)
+    const dest = ride && !powering ? (ride.at(y) ?? ride.going())?.id : "sobre-mi";
+    const near = dest === "sobre-mi" ? clamp((y - (G.D - G.Hv * 0.45)) / (G.Hv * 0.35), 0, 1) : 0;
     pitch.style.opacity = near;
     pitch.style.translate = `0 ${((1 - near) * 24).toFixed(1)}px`;
-    pitch.style.visibility = near > 0.02 ? "visible" : "hidden";
+    pitch.classList.toggle("off", near <= 0.02); // se oculta al acabar de desvanecerse, no de golpe
 
     moon.style.transform = `translate3d(0, ${(y * 0.25).toFixed(1)}px, 0)`;
     for (const c of CLOUDS) c.el.style.transform = `translate3d(0, ${(-(c.f - 1) * (y - c.s0)).toFixed(1)}px, 0)`;
@@ -1745,6 +1781,10 @@
       toY: (y) => to(nearest(y)),
       // La sección en la que está parada la cabina (o null si va de camino)
       at: (y) => (!anim && Math.abs(yOf(target) - y) < 3 ? stops[target] : null),
+      // De camino: la sección a la que va, y si ya está llegando (frenando, a menos de un tercio de
+      // pantalla)
+      going: () => (anim ? stops[target] : null),
+      arriving: (y) => (anim && Math.abs(yOf(target) - y) < G.Hv * 0.33 ? stops[target] : null),
     };
     // Si la cámara la mueve otro (al volver de una sala, "Ver en el edificio"...), la próxima
     // parada se cuenta desde la sección más cercana

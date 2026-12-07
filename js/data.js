@@ -16,6 +16,13 @@ const PORTFOLIO = {
   headline: "Diseño y construyo productos digitales completos, de la idea al servidor.",
   summary: "Diseño · Desarrollo · Datos — estudiando Ingeniería del Software",
 
+  // Rótulo de cada parada del ascensor: una línea con lo que hay tras las luces de esa sección
+  stops: {
+    proyectos: "Lookesp: las estadísticas oficiales de España y un asistente que comprueba cada cifra.",
+    habilidades: "Diseño, desarrollo y datos: lo que hace falta para llevar un producto de principio a fin.",
+    formacion: "Ingeniería del Software, DevOps & Cloud, Data Science y DAM.",
+  },
+
   email: "alfonso@caballeroalvarez.com",
   // Deja "" lo que no tengas todavía: el enlace no se muestra
   links: {
