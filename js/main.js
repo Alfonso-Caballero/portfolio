@@ -228,7 +228,7 @@
     const D = Math.max(0, sceneH - Hv);
     const cx = Wv >= 1100 ? Wv * 0.6 : Wv / 2;
     const left = cx - 300 * s;
-    Object.assign(G, { Wv, Hv, s, topPad, D, mobile, left });
+    Object.assign(G, { Wv, Hv, s, topPad, D, mobile, left, edges: null });
 
     space.style.height = `${Hv + D}px`;
     towerLayer.style.height = `${sceneH}px`;
@@ -468,6 +468,13 @@
       stopTimer = setTimeout(fill, 320);
     } else fill();
   }
+  // A qué altura de la escena empiezan los charcos de la calle y acaba la baliza de la antena (se
+  // mide una vez por tamaño de ventana): con eso se sabe cuándo quedan fuera de la pantalla
+  function sceneEdges(y) {
+    const tops = [...groundSvg.querySelectorAll(".puddle, .splash")].map((el) => el.getBoundingClientRect().top + y);
+    const beacon = tower.querySelector(".beacon");
+    return { street: tops.length ? Math.min(...tops) : 0, spire: beacon ? beacon.getBoundingClientRect().bottom + y : Infinity };
+  }
   function render() {
     const y = clamp(scrollY, 0, G.D);
     towerLayer.style.transform = `translate3d(0, ${-y}px, 0)`;
@@ -492,6 +499,11 @@
 
     moon.style.transform = `translate3d(0, ${(y * 0.25).toFixed(1)}px, 0)`;
     for (const c of CLOUDS) c.el.style.transform = `translate3d(0, ${(-(c.f - 1) * (y - c.s0)).toFixed(1)}px, 0)`;
+
+    // Lo que queda fuera de la pantalla deja de animarse (lo para el CSS)
+    const e = (G.edges ??= sceneEdges(y));
+    root.classList.toggle("no-street", e.street - y > G.Hv + 40);
+    root.classList.toggle("no-spire", e.spire - y < -40);
 
     updateLift(y);
     const at = ride?.at(y);
@@ -1302,17 +1314,19 @@
     let W = 0;
     let H = 0;
     let drops = [];
+    // Cuatro intensidades: las gotas de cada una se trazan juntas, de una sola pasada
+    const SHADES = [0.07, 0.11, 0.15, 0.19];
     const drop = (init) => ({
       x: Math.random() * (W + H * 0.4), // de más a la derecha: con viento entran en diagonal
       y: init ? Math.random() * H : -30 - Math.random() * 200,
       l: (10 + Math.random() * 18) * dpr,
       v: (9 + Math.random() * 7) * dpr,
-      o: 0.06 + Math.random() * 0.14,
     });
     const size = () => {
       W = c.width = innerWidth * dpr;
       H = c.height = innerHeight * dpr;
-      drops = Array.from({ length: Math.round(innerWidth / 8) }, () => drop(true));
+      drops = Array.from({ length: Math.round(innerWidth / 8) }, (_, i) => ({ ...drop(true), o: SHADES[i % SHADES.length] }));
+      drops.sort((a, b) => a.o - b.o);
     };
     size();
     addEventListener("resize", size);
@@ -1330,6 +1344,7 @@
     const sheen = Array.from({ length: 34 }, () => ({ u: Math.random() * 2 - 1, f: Math.random(), l: 12 + Math.random() * 16, v: 10 + Math.random() * 6 }));
     const frame = () => {
       requestAnimationFrame(frame);
+      if (root.classList.contains("room-open") && !root.classList.contains("falling")) return; // la sala la tapa
       ctx.clearRect(0, 0, W, H);
       // Viento: arriba del todo la lluvia cae muy inclinada y se endereza al bajar a la calle
       const alt = G.D ? 1 - clamp(scrollY, 0, G.D) / G.D : 0;
@@ -1356,6 +1371,11 @@
         }
       }
       const base = isNight() ? [226, 230, 240] : [18, 18, 18]; // de noche, gotas claras
+      // Las gotas normales van agrupadas por intensidad (un trazo por grupo, no uno por gota);
+      // solo las que cruzan una luz se pintan aparte, teñidas
+      let shade = -1;
+      const flush = () => shade >= 0 && ctx.stroke();
+      ctx.lineWidth = 0.8 * dpr;
       for (const d of drops) {
         let i = 0;
         if (L) {
@@ -1364,21 +1384,31 @@
           i = Math.max(0, 1 - dx * dx - dy * dy) * L.k;
         }
         if (i > 0) {
+          flush();
+          shade = -1;
           const [r, g, b] = L.rgb.map((v, k) => Math.round(base[k] + (v - base[k]) * Math.min(1, i * 1.6)));
           ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${(d.o + (0.9 - d.o) * i).toFixed(3)})`;
           ctx.lineWidth = (0.8 + 0.6 * i) * dpr;
-        } else {
-          ctx.strokeStyle = `rgba(${base.join(", ")}, ${d.o})`;
+          ctx.beginPath();
+          ctx.moveTo(d.x, d.y);
+          ctx.lineTo(d.x - d.l * slant, d.y + d.l);
+          ctx.stroke();
           ctx.lineWidth = 0.8 * dpr;
+        } else {
+          if (d.o !== shade) {
+            flush();
+            shade = d.o;
+            ctx.strokeStyle = `rgba(${base.join(", ")}, ${d.o})`;
+            ctx.beginPath();
+          }
+          ctx.moveTo(d.x, d.y);
+          ctx.lineTo(d.x - d.l * slant, d.y + d.l);
         }
-        ctx.beginPath();
-        ctx.moveTo(d.x, d.y);
-        ctx.lineTo(d.x - d.l * slant, d.y + d.l);
-        ctx.stroke();
         d.y += d.v;
         d.x -= d.v * slant;
         if (d.y > H) Object.assign(d, drop(false));
       }
+      flush();
     };
     frame();
   }
@@ -1880,5 +1910,29 @@
     if (playIntro) powerOn();
     else igniteOnScroll();
     inviteToTouch();
+  }
+
+  // Medidor para probar el rendimiento (solo con ?fps en la dirección): fotogramas por segundo y
+  // el peor fotograma del último segundo
+  if (new URLSearchParams(location.search).has("fps")) {
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:999;padding:6px 10px;background:#000;color:#fff;font:12px/1.4 ui-monospace,Consolas,monospace;pointer-events:none";
+    document.body.append(box);
+    let n = 0;
+    let worst = 0;
+    let last = performance.now();
+    let since = last;
+    const tick = (now) => {
+      requestAnimationFrame(tick);
+      n++;
+      worst = Math.max(worst, now - last);
+      last = now;
+      if (now - since < 1000) return;
+      box.textContent = `${Math.round((n * 1000) / (now - since))} fps · peor ${worst.toFixed(0)} ms`;
+      n = 0;
+      worst = 0;
+      since = now;
+    };
+    requestAnimationFrame(tick);
   }
 })();

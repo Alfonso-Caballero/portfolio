@@ -1,3 +1,23 @@
+/* Tipografías, servidas desde el propio sitio (subconjunto latino; licencia SIL OFL) */
+@font-face {
+  font-family: "Geist";
+  font-weight: 300 600;
+  font-display: swap;
+  src: url(../assets/fonts/geist.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-weight: 400 500;
+  font-display: swap;
+  src: url(../assets/fonts/geist-mono.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-weight: 400;
+  font-display: swap;
+  src: url(../assets/fonts/instrument-serif.woff2) format("woff2");
+}
+
 /* ── Tokens ─────────────────────────────────────────────── */
 :root {
   --paper: #f7f6f3; /* blanco papel, ligeramente cálido */
@@ -2656,4 +2676,12 @@ html.on-page .ruler {
   .room-body {
     transition: none !important;
   }
+}
+
+/* Rendimiento: lo que no se ve no se anima. Con una sala abierta (tapa toda la escena) se para
+   la escena entera; desde arriba, los charcos de la calle; desde abajo, la baliza de la antena */
+html.room-open:not(.falling) :is(.world, .intro, .pitch, .stop) :is(*, *::before, *::after),
+html.no-street :is(.ripple, .splash),
+html.no-spire .beacon {
+  animation-play-state: paused !important;
 }
