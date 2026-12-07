@@ -114,13 +114,77 @@ const PORTFOLIO = {
    *        marcas ninguno, salen los tres primeros)
    * repo / demo: deja "" si no aplica.
    */
+  projectsLead: "Productos reales, publicados y en marcha.",
   projects: [
     {
-      title: "Aletheia",
-      text: "Los datos oficiales del INE sobre población, empleo, coste de la vida, vivienda, y seguridad y justicia, comparados con el resto de la UE con los de Eurostat, explicados con claridad y siempre con su fuente. Un pipeline en Python descarga y normaliza 101 tablas (más de 4 millones de datos) en DuckDB; la web en Next.js tiene páginas por tema y un explorador para filtrar, comparar y descargar cualquier tabla.",
-      tags: ["Python", "DuckDB", "Next.js", "TypeScript", "Datos abiertos", "Eurostat"],
-      repo: "", // TODO: enlace cuando el repositorio esté en GitHub
-      demo: "", // TODO: enlace cuando la web esté publicada
+      title: "Lookesp",
+      text: "Las estadísticas oficiales de España, en gráficos para explorarlas, y un asistente que responde preguntas y comprueba titulares solo con esos datos.",
+      tags: ["Next.js", "React", "TypeScript", "Python", "DuckDB", "SQLite", "IA", "Caddy", "Linux"],
+      repo: "", // TODO: enlace si el repositorio es público
+      demo: "https://lookesp.es",
+      demoLabel: "lookesp.es",
+      cover: { src: "assets/lookesp/portada.webp", alt: "Portada de Lookesp: «Pregunta a los datos, o comprueba un titular»" },
+      // Ficha: lo que se lee de un vistazo
+      meta: [
+        ["Papel", "Idea, diseño y desarrollo"],
+        ["Año", "2026"],
+        ["Estado", "Publicado y en uso"],
+      ],
+      figures: [
+        ["224", "tablas oficiales"],
+        ["16", "organismos públicos"],
+        ["11", "temas explicados"],
+        ["Diaria", "actualización automática"],
+      ],
+      problem:
+        "Cada día se oyen cifras sobre el paro, los precios o las pensiones, y casi ninguna llega con el dato que la respalda. " +
+        "Los datos existen y son públicos, pero están repartidos entre 16 organismos, cada uno con su formato. " +
+        "Lookesp los reúne, los explica y los usa para contrastar lo que se dice, con la fuente de cada cifra.",
+      // Lo que se ve: cada parte con su captura
+      parts: [
+        {
+          title: "Cada tema, con lo esencial",
+          text: "Once temas, del empleo a las cuentas públicas. Cada uno abre con las cifras que el propio organismo destaca, sigue con sus tablas y termina con gráficos listos para mirar. Sin titulares interpretativos: qué se mide y cómo.",
+          img: { src: "assets/lookesp/tema.webp", alt: "Página del tema Empleo, con sus cifras clave" },
+        },
+        {
+          title: "Cada tabla, con su gráfico interactivo",
+          text: "Las 224 tablas se pueden recorrer enteras: filtrar por cualquier campo, comparar territorios o años, descargar justo lo que se ve y compartir la selección con un enlace. Cada una explica en lenguaje claro qué mide y cómo leerla.",
+          img: { src: "assets/lookesp/tabla.webp", alt: "Explorador de una tabla: filtros a la izquierda y gráfico a la derecha" },
+        },
+        {
+          title: "Un asistente que no responde de memoria",
+          text: "Solo puede consultar esas tablas. Cruza las que hagan falta y hace las cuentas; después, el servidor busca cada cifra de la respuesta en la tabla de la que sale, antes de enseñarla. Si el dato no está, contesta «Sin datos para responder».",
+          img: { src: "assets/lookesp/asistente.webp", alt: "Respuesta del asistente a un titular, con su veredicto y las cifras enlazadas a su tabla" },
+        },
+      ],
+      // Por dentro: las decisiones que no se ven
+      decisions: [
+        {
+          title: "Datos que se revisan solos",
+          text: "Un pipeline en Python descarga y normaliza las tablas en DuckDB. Antes de publicar comprueba que los totales cuadran con sus desgloses y contrasta cifras con las oficiales. Si algo falla, sigue publicada la versión anterior.",
+        },
+        {
+          title: "Un examen antes de elegir modelo",
+          text: "Un examen fijo de 59 preguntas y titulares mide cuántas acierta cada modelo de IA y cuánto cuesta. El modelo se elige con ese resultado, no con impresiones.",
+        },
+        {
+          title: "El gasto, bajo control",
+          text: "Cupo diario por cuenta, topes de gasto por día y por mes, y respuestas guardadas: la misma pregunta con los mismos datos se sirve al instante y sin coste.",
+        },
+        {
+          title: "Cuentas sin contraseña y sin rastro",
+          text: "Se entra con un enlace o un código de seis cifras que llega al correo. Solo se guardan huellas cifradas: ni contraseñas, ni direcciones IP.",
+        },
+        {
+          title: "Hecha para compartirse",
+          text: "Cada respuesta genera su propia tarjeta para redes y mensajería, con el veredicto y la cifra principal, y un enlace que abre la respuesta ya comprobada.",
+        },
+        {
+          title: "En servidor propio",
+          text: "Un servidor Linux con Caddy y systemd, tareas programadas para actualizar los datos, copias diarias y despliegue desde el repositorio.",
+        },
+      ],
     },
   ],
 };

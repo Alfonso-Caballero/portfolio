@@ -800,6 +800,10 @@
   const head = (title, lead, cls = "") =>
     `<h1 class="r-title ${cls}" id="room-title">${title}</h1>${lead ? `<p class="r-lead">${lead}</p>` : ""}`;
 
+  // Captura de un proyecto, enmarcada como una ventana de navegador (las capturas son 16:10)
+  const shot = (img, eager) =>
+    `<span class="shot"><i class="shot-bar"><b></b><b></b><b></b></i><img src="${esc(img.src)}" alt="${esc(img.alt || "")}" width="2160" height="1350" ${eager ? "" : 'loading="lazy" '}decoding="async" /></span>`;
+
   function view(t) {
     if (t.kind === "page") return essentialView();
     if (t.kind === "project") return projectView(t.item);
@@ -867,10 +871,25 @@
         return {
           ...base,
           html:
-            head("Proyectos", PROJECTS.length === 1 ? "Un proyecto." : `${PROJECTS.length} proyectos.`) +
+            head("Proyectos", esc(P.projectsLead || (PROJECTS.length === 1 ? "Un proyecto." : `${PROJECTS.length} proyectos.`))) +
             `<ul class="plist">${PROJECTS
-               .map(
-                 (it) => `
+               .map((it) =>
+                 // Con portada, una tarjeta grande con su captura; sin ella, la fila de siempre
+                 it.p.cover
+                   ? `
+               <li${t.pick === it.index ? ' class="picked"' : ""}>
+                 <button type="button" class="pcard" data-project="${it.index}" style="--c:${it.p.color}">
+                   <span class="pcard-shot">${shot(it.p.cover, true)}</span>
+                   <span class="pcard-main">
+                     <span class="pcard-n"><i></i>${String(it.index + 1).padStart(2, "0")}${it.p.meta ? ` — ${esc(it.p.meta.map((m) => m[1]).slice(1).join(" · "))}` : ""}</span>
+                     <strong>${esc(it.p.title)}</strong>
+                     <span class="pcard-text">${esc(it.p.text)}</span>
+                     <span class="pcard-tags">${(it.p.tags || []).slice(0, 5).map(esc).join(" · ")}</span>
+                     <span class="pcard-go">Ver el proyecto${ICONS.arrow}</span>
+                   </span>
+                 </button>
+               </li>`
+                   : `
                <li${t.pick === it.index ? ' class="picked"' : ""}>
                  <button type="button" class="prow" data-project="${it.index}" style="--c:${it.p.color}">
                    <span class="prow-floor">${String(it.index + 1).padStart(2, "0")}</span>
@@ -994,19 +1013,61 @@
     };
   }
 
+  // Ficha de un proyecto. Con lo básico (título, texto, etiquetas y enlaces) queda una ficha corta;
+  // si en data.js trae portada, cifras, partes y decisiones, es un caso de estudio completo
   function projectView(it) {
+    const p = it.p;
+    const links = (primary) => `
+        <div class="actions">
+          ${p.demo ? `<a class="btn ${primary ? "solid" : "line"}" href="${esc(p.demo)}" target="_blank" rel="noopener">Ver ${esc(p.demoLabel || "la web")}${ICONS.out}</a>` : ""}
+          ${p.repo ? `<a class="btn line" href="${esc(p.repo)}" target="_blank" rel="noopener">${ICONS.github}Ver código</a>` : ""}
+          ${primary && it.lamp ? `<button type="button" class="btn text" data-locate="${it.lamp.index}">Ver en el edificio</button>` : ""}
+        </div>`;
+    const kicker = (n, label) => `<p class="cs-k"><i></i>${n} — ${label}</p>`;
+    let n = 0;
+    const num = () => String(++n).padStart(2, "0");
     return {
-      accent: it.p.color,
+      accent: p.color,
       crumb: `Planta ${it.floor} — Proyectos`,
       html: `
-        ${head(esc(it.p.title), esc(it.p.text))}
-        <ul class="tags">${(it.p.tags || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
-        <div class="actions">
-          ${it.p.repo ? `<a class="btn solid" href="${esc(it.p.repo)}" target="_blank" rel="noopener">${ICONS.github}Ver código</a>` : ""}
-          ${it.p.demo ? `<a class="btn line" href="${esc(it.p.demo)}" target="_blank" rel="noopener">Ver demo${ICONS.out}</a>` : ""}
-          ${it.lamp ? `<button type="button" class="btn text" data-locate="${it.lamp.index}">Ver en el edificio</button>` : ""}
-        </div>
-        <button type="button" class="link-back" data-go="proyectos">← Todos los proyectos</button>`,
+        <div class="cs">
+        ${head(esc(p.title), esc(p.text))}
+        ${p.meta ? `<dl class="cs-meta">${p.meta.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
+        ${links(true)}
+        ${p.cover ? `<figure class="cs-cover">${shot(p.cover, true)}</figure>` : ""}
+        ${p.figures ? `<ul class="cs-figures">${p.figures.map(([v, l]) => `<li><strong>${esc(v)}</strong><span>${esc(l)}</span></li>`).join("")}</ul>` : ""}
+        ${p.problem ? `<section class="cs-sec">${kicker(num(), "El problema")}<p class="cs-big">${esc(p.problem)}</p></section>` : ""}
+        ${
+          p.parts
+            ? `<section class="cs-sec">${kicker(num(), "Lo que se ve")}<div class="cs-parts">${p.parts
+                .map(
+                  (part, i) => `
+              <article class="cs-part">
+                <div class="cs-part-text">
+                  <p class="cs-part-n">${String(i + 1).padStart(2, "0")}</p>
+                  <h3>${esc(part.title)}</h3>
+                  <p>${esc(part.text)}</p>
+                </div>
+                ${part.img ? `<figure>${shot(part.img)}</figure>` : ""}
+              </article>`
+                )
+                .join("")}</div></section>`
+            : ""
+        }
+        ${
+          p.decisions
+            ? `<section class="cs-sec">${kicker(num(), "Por dentro")}<ul class="cs-decisions">${p.decisions
+                .map((d) => `<li><h3>${esc(d.title)}</h3><p>${esc(d.text)}</p></li>`)
+                .join("")}</ul></section>`
+            : ""
+        }
+        <section class="cs-sec cs-end">
+          ${kicker(num(), "Hecho con")}
+          <ul class="tags">${(p.tags || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+          ${p.cover ? links(false) : ""}
+        </section>
+        <button type="button" class="link-back" data-go="proyectos">← Todos los proyectos</button>
+        </div>`,
     };
   }
 

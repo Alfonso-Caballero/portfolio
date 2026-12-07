@@ -2014,6 +2014,288 @@ html.on-page .ruler {
   color: var(--ink);
 }
 
+/* Proyectos: tarjeta grande con la captura del proyecto */
+.pcard {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(28px, 4vw, 56px);
+  padding: 36px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pcard-main {
+  display: block;
+}
+.pcard-n {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--grey);
+}
+.pcard-n i {
+  width: 10px;
+  height: 10px;
+  background: var(--c);
+}
+.pcard strong {
+  display: block;
+  margin-top: 18px;
+  font-family: var(--display);
+  font-size: calc(clamp(2.4rem, 4.6vw, 4rem) * var(--display-size));
+  font-weight: var(--display-weight);
+  line-height: 1;
+  letter-spacing: var(--display-tracking);
+}
+.pcard-text {
+  display: block;
+  margin-top: 18px;
+  max-width: 40ch;
+  font-size: 1.04rem;
+  color: var(--grey);
+}
+.pcard-tags {
+  display: block;
+  margin-top: 18px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--grey);
+}
+.pcard-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--c);
+  font-size: 0.94rem;
+  font-weight: 500;
+}
+.pcard-go svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  transition: transform 0.35s var(--ease);
+}
+.pcard:hover .pcard-go svg,
+.pcard:focus-visible .pcard-go svg {
+  transform: translateX(5px);
+}
+.pcard-shot {
+  display: block;
+  transition: transform 0.35s var(--ease);
+}
+.pcard:hover .pcard-shot,
+.pcard:focus-visible .pcard-shot {
+  transform: translate(-4px, -4px);
+}
+.pcard:hover .shot,
+.pcard:focus-visible .shot {
+  box-shadow: 8px 8px 0 var(--c);
+}
+
+/* Captura enmarcada como una ventana de navegador, a línea */
+.shot {
+  display: block;
+  border: 1px solid var(--ink);
+  background: #f6f4ef;
+  transition: box-shadow 0.35s var(--ease);
+}
+.shot-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--ink);
+  background: var(--paper);
+}
+.shot-bar b {
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--ink);
+}
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Caso de estudio: la ficha larga de un proyecto */
+.cs-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 56px;
+  margin: 44px 0 0;
+}
+.cs-meta dt {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--grey);
+}
+.cs-meta dd {
+  margin: 6px 0 0;
+  font-size: 1.02rem;
+}
+.cs .actions {
+  margin-top: 36px;
+}
+.cs-cover {
+  margin: 64px 0 0;
+}
+.cs-figures {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 56px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+}
+.cs-figures li {
+  padding: 20px 20px 0 0;
+}
+.cs-figures li + li {
+  padding-left: 24px;
+  border-left: 1px solid var(--line);
+}
+.cs-figures strong {
+  display: block;
+  font-family: var(--display);
+  font-size: calc(clamp(2.2rem, 4vw, 3.4rem) * var(--display-size));
+  font-weight: var(--display-weight);
+  line-height: 1;
+  letter-spacing: var(--display-tracking);
+}
+.cs-figures span {
+  display: block;
+  margin-top: 10px;
+  font-size: 0.9rem;
+  color: var(--grey);
+}
+.cs-sec {
+  margin-top: 104px;
+}
+.cs-k {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--grey);
+}
+.cs-k i {
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+}
+.cs-big {
+  margin-top: 26px;
+  max-width: 44ch;
+  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+  line-height: 1.38;
+  letter-spacing: -0.02em;
+}
+.cs-parts {
+  margin-top: 34px;
+  border-top: 1px solid var(--ink);
+}
+.cs-part {
+  display: grid;
+  grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(28px, 4vw, 56px);
+  padding: 44px 0;
+  border-bottom: 1px solid var(--line);
+}
+.cs-part-text {
+  position: sticky;
+  top: 32px;
+}
+.cs-part-n {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--grey);
+}
+.cs-part h3,
+.cs-decisions h3 {
+  font-size: 1.55rem;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.cs-part h3 {
+  margin-top: 14px;
+}
+.cs-part-text > p:last-child,
+.cs-decisions p {
+  margin-top: 14px;
+  color: var(--grey);
+}
+.cs-part figure {
+  margin: 0;
+}
+.cs-decisions {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 clamp(28px, 4vw, 56px);
+  margin: 34px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+}
+.cs-decisions li {
+  padding: 28px 0 30px;
+  border-bottom: 1px solid var(--line);
+}
+.cs-decisions h3 {
+  font-size: 1.3rem;
+}
+.cs-end .tags {
+  margin-top: 26px;
+}
+@media (max-width: 900px) {
+  .pcard,
+  .cs-part {
+    grid-template-columns: 1fr;
+  }
+  .cs-part-text {
+    position: static;
+  }
+  .cs-figures,
+  .cs-decisions {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .cs-figures li:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .cs-figures li:nth-child(n + 3) {
+    margin-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 560px) {
+  .cs-decisions {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Contacto */
 .mail {
   display: inline-flex;
