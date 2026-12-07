@@ -8,7 +8,7 @@
 const PORTFOLIO = {
   name: "Alfonso Caballero.", // TODO (aparece también en la placa del edificio)
   initials: "AC",
-  role: "Desarrollador de producto",
+  role: "Desarrollador de software",
   tagline: "Diseño y construyo productos digitales completos, de la idea al servidor.",
   location: "Madrid",
   // Presentación de la calle (abajo, junto a Sobre mí) y de "Lo esencial": una frase que te resuma
@@ -21,12 +21,12 @@ const PORTFOLIO = {
   links: {
     github: "https://github.com/Alfonso-Caballero",
     linkedin: "https://www.linkedin.com/in/alfonso-caballero-alvarez",
-    cv: "", // TODO: guarda el PDF en assets/cv.pdf y pon aquí "assets/cv.pdf"
+    cv: "assets/cv.pdf",
   },
 
   about: [
     "Me gusta construir productos enteros: entender el problema, diseñar la interfaz, programarla y dejarla funcionando para gente de verdad.",
-    "Llevo más de tres años desarrollando aplicaciones y automatizando procesos con datos, sobre todo con Python y JavaScript. " +
+    "Tengo más de tres años de experiencia desarrollando aplicaciones y automatizando procesos con datos, sobre todo con Python y JavaScript. " +
       "A la vez curso el Grado en Ingeniería del Software, con mención en Ingeniería de Datos, después de formarme en desarrollo de aplicaciones, Data Science y DevOps.",
     "Lookesp es el mejor ejemplo: una web con las estadísticas oficiales de España y un asistente que comprueba cada cifra, " +
       "pensada, diseñada, programada y publicada por mí.",
@@ -57,10 +57,10 @@ const PORTFOLIO = {
     {
       title: "Grado en Ingeniería del Software",
       area: "dev",
-      center: "U-tad · Mención en Ingeniería de Datos",
+      center: "U-tad · Universidad Camilo José Cela",
       period: "2024 – 2028",
       current: true,
-      text: "Arquitectura del software, ingeniería de requisitos, calidad, testing y gestión de proyectos.",
+      text: "Mención en Ingeniería de Datos. Arquitectura del software, ingeniería de requisitos, calidad, testing y gestión de proyectos.",
     },
     {
       title: "Programa Avanzado en DevOps & Cloud",
@@ -85,14 +85,19 @@ const PORTFOLIO = {
     },
   ],
 
+  // Certificaciones (al final de Formación y en "Lo esencial")
+  certs: [
+    { title: "Microsoft Certified: Azure Fundamentals", center: "Microsoft" },
+    { title: "C1 Advanced (inglés)", center: "Cambridge" },
+  ],
+
   // Experiencia laboral, más reciente primero (aparece en "Sobre mí" y en "Lo esencial")
   experience: [
     {
       title: "Desarrollador de aplicaciones",
       center: "Getronics",
-      period: "2023 – Actualidad",
-      current: true,
-      text: "Herramientas internas para trabajar con datos: aplicaciones web con Streamlit, automatización de procesos con Python y SQL, y flujos de trabajo en Google Workspace con Apps Script.",
+      period: "2023 – 2026",
+      text: "Herramientas internas para trabajar con datos: aplicaciones web con Streamlit, web scraping con Selenium, automatización de procesos con Python y SQL, y flujos de trabajo en Google Workspace con Apps Script.",
     },
     {
       title: "Desarrollador en prácticas",
@@ -113,13 +118,13 @@ const PORTFOLIO = {
     },
     {
       area: "dev",
-      title: "Desarrollo web",
-      items: ["TypeScript", "React", "Next.js", "Python", "SQL", "APIs REST"],
+      title: "Desarrollo",
+      items: ["TypeScript", "JavaScript", "React", "Next.js", "Python", "FastAPI", "SQL"],
     },
     {
       area: "data",
       title: "Datos, IA y despliegue",
-      items: ["DuckDB", "Pipelines de datos", "Integración de modelos de IA", "Linux", "Docker", "GitHub Actions"],
+      items: ["Pipelines de datos", "Web scraping", "Automatización de procesos", "Integración de modelos de IA", "DuckDB", "Docker", "Linux"],
     },
   ],
 

@@ -867,7 +867,14 @@
                 <span class="row-tag">${e.current ? "<i></i>En curso" : ""}</span>
               </li>`
               )
-              .join("")}</ol>`,
+              .join("")}</ol>
+            ${
+              P.certs?.length
+                ? `<section class="r-sec"><p class="cs-k"><i></i>Certificaciones</p><ul class="certs">${P.certs
+                    .map((c) => `<li><strong>${esc(c.title)}</strong><span>${esc(c.center)}</span></li>`)
+                    .join("")}</ul></section>`
+                : ""
+            }`,
         };
 
       case "habilidades":
@@ -1034,6 +1041,12 @@
                 ${e.current ? '<span class="ess-now"><i></i>En curso</span>' : ""}
               </li>`
               )
+              .join("")}${(P.certs || [])
+              .map((c) => `
+              <li>
+                <span class="ess-when">Certificación</span>
+                <span class="ess-what"><strong>${esc(c.title)}</strong>${esc(c.center)}</span>
+              </li>`)
               .join("")}</ol>`)}
           </div>
         </div>

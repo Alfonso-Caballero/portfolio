@@ -2307,6 +2307,37 @@ html.on-page .ruler {
   margin-top: 22px;
 }
 
+.certs {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 clamp(28px, 4vw, 56px);
+  margin: 22px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+}
+.certs li {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line);
+}
+.certs strong {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.certs span {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.92rem;
+  color: var(--grey);
+}
+@media (max-width: 760px) {
+  .certs {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Contacto */
 .mail {
   display: inline-flex;

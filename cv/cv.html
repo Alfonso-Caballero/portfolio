@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Alfonso Caballero · CV</title>
+<!-- Origen del CV. El PDF (assets/cv.pdf) se genera imprimiendo esta página en A4 con Edge o Chrome:
+     Imprimir → Guardar como PDF → sin márgenes, con gráficos de fondo. -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Geist:wght@300..600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { width: 210mm; height: 297mm; padding: 15mm 16mm 13mm; font: 400 8.6pt/1.5 "Geist", Helvetica, Arial, sans-serif; color: #121212; background: #fff; overflow: hidden; }
+  a { color: inherit; text-decoration: none; }
+  .mono { font: 400 6.6pt/1.4 "Geist Mono", monospace; letter-spacing: 0.1em; text-transform: uppercase; color: #6b6b67; }
+  header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10mm; padding-bottom: 6mm; border-bottom: 1px solid #121212; }
+  h1 { font: 400 45pt/0.9 "Instrument Serif", Georgia, serif; letter-spacing: -0.02em; }
+  h1 i { display: inline-block; width: 0.14em; height: 0.14em; margin-left: 0.06em; background: #4d6dff; }
+  .role { margin-top: 3.5mm; }
+  .contact { list-style: none; text-align: right; font-size: 8.2pt; line-height: 1.65; }
+  .contact a { border-bottom: 1px solid rgba(18, 18, 18, 0.25); }
+  main { display: grid; grid-template-columns: 1.72fr 1fr; gap: 9mm; margin-top: 6mm; }
+  section + section { margin-top: 6mm; }
+  h2 { display: flex; align-items: center; gap: 2mm; padding-bottom: 2mm; border-bottom: 1px solid rgba(18, 18, 18, 0.14); }
+  h2 i { width: 2.2mm; height: 2.2mm; background: var(--c, #121212); }
+  .lead { margin-top: 3mm; font-size: 10.2pt; line-height: 1.42; letter-spacing: -0.012em; }
+  .item { margin-top: 3.2mm; }
+  .item + .item { margin-top: 4.2mm; }
+  .item-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4mm; }
+  h3 { font-size: 10.6pt; font-weight: 500; letter-spacing: -0.015em; }
+  .when { font: 400 6.8pt "Geist Mono", monospace; color: #6b6b67; white-space: nowrap; }
+  .sub { color: #6b6b67; }
+  .item ul { margin: 1.6mm 0 0; padding-left: 3.6mm; }
+  .item li { margin-top: 0.9mm; padding-left: 0.6mm; }
+  .item li::marker { color: #a2a29d; }
+  .stack { margin-top: 2mm; font: 400 6.9pt/1.5 "Geist Mono", monospace; color: #6b6b67; }
+  b { font-weight: 500; }
+  aside .item + .item { margin-top: 3mm; }
+  aside h3 { font-size: 8.9pt; line-height: 1.3; }
+  .skills { margin-top: 3mm; }
+  .skills div + div { margin-top: 2.4mm; }
+  .skills dt { font-weight: 500; }
+  .skills dd { color: #4a4a47; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Alfonso Caballero<i></i></h1>
+    <p class="mono role">Desarrollador de software</p>
+  </div>
+  <ul class="contact">
+    <li>Madrid, España</li>
+    <li><a href="mailto:alfonso@caballeroalvarez.com">alfonso@caballeroalvarez.com</a></li>
+    <li><a href="https://www.linkedin.com/in/alfonso-caballero-alvarez">linkedin.com/in/alfonso-caballero-alvarez</a></li>
+    <li><a href="https://github.com/Alfonso-Caballero">github.com/Alfonso-Caballero</a></li>
+  </ul>
+</header>
+<main>
+  <div>
+    <section>
+      <h2 class="mono" style="--c:#7b2dff"><i></i>Perfil</h2>
+      <p class="lead">Desarrollador de software con más de tres años de experiencia en aplicaciones, automatización e integración de datos. Diseño y construyo productos digitales completos, de la idea al servidor: el último, Lookesp, está publicado y en uso.</p>
+    </section>
+    <section>
+      <h2 class="mono" style="--c:#4d6dff"><i></i>Proyecto destacado</h2>
+      <div class="item">
+        <div class="item-head"><h3>Lookesp · <a href="https://lookesp.es">lookesp.es</a></h3><span class="when">2026</span></div>
+        <p class="sub">Idea, diseño y desarrollo</p>
+        <ul>
+          <li>Web con las <b>estadísticas oficiales de España</b>: 224 tablas de 16 organismos públicos, cada una con su gráfico interactivo, explicadas y con su fuente.</li>
+          <li><b>Asistente de IA</b> que responde preguntas y comprueba titulares solo con esas tablas; el servidor verifica cada cifra de la respuesta antes de mostrarla.</li>
+          <li><b>Pipeline de datos</b> en Python y DuckDB que se actualiza cada día y revisa los datos antes de publicarlos; si algo falla, se mantiene la versión anterior.</li>
+          <li>En producción en <b>servidor Linux propio</b>: cuentas sin contraseña, cupos y topes de gasto de la IA, copias diarias y despliegue desde el repositorio.</li>
+        </ul>
+        <p class="stack">Next.js · React · TypeScript · Python · DuckDB · SQLite · Caddy · Linux</p>
+      </div>
+    </section>
+    <section>
+      <h2 class="mono" style="--c:#ff6a00"><i></i>Experiencia</h2>
+      <div class="item">
+        <div class="item-head"><h3>Desarrollador de software</h3><span class="when">dic. 2023 – oct. 2026</span></div>
+        <p class="sub">Getronics · Madrid</p>
+        <ul>
+          <li>Aplicaciones web con interfaces interactivas en <b>Python y Streamlit</b> para automatizar procesos y gestionar datos.</li>
+          <li>Web scraping y automatización web con <b>Selenium y BeautifulSoup</b> para extraer datos y automatizar tareas de usuario.</li>
+          <li>Scripts de automatización sobre bases de datos: consultas <b>SQL</b>, sincronización entre fuentes y envío de informes.</li>
+          <li>Flujos de trabajo en Google Workspace con <b>JavaScript y Google Apps Script</b>, incluidas migraciones desde Excel y macros VBA.</li>
+        </ul>
+      </div>
+      <div class="item">
+        <div class="item-head"><h3>Desarrollador de software en prácticas</h3><span class="when">feb. – jun. 2023</span></div>
+        <p class="sub">Aiuken Cybersecurity · Boadilla del Monte</p>
+        <ul>
+          <li>Extracción, transformación y limpieza de datos con <b>Python</b>, a partir de archivos Excel y APIs externas.</li>
+          <li>Automatización de la preparación de los datos y validación de su calidad para el análisis.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+  <aside>
+    <section>
+      <h2 class="mono" style="--c:#ffb300"><i></i>Competencias</h2>
+      <dl class="skills">
+        <div><dt>Lenguajes</dt><dd>Python · TypeScript · JavaScript · SQL · Java</dd></div>
+        <div><dt>Web e interfaces</dt><dd>React · Next.js · FastAPI · Streamlit · HTML y CSS · visualización de datos</dd></div>
+        <div><dt>Datos</dt><dd>DuckDB · Pandas · MySQL · MongoDB · Selenium · Power BI · Tableau</dd></div>
+        <div><dt>Cloud y DevOps</dt><dd>Docker · Linux · GitHub Actions · AWS · Azure · Jenkins</dd></div>
+        <div><dt>IA</dt><dd>Integración de modelos (Claude, OpenAI), evaluación con casos de prueba y control de costes</dd></div>
+        <div><dt>Herramientas</dt><dd>Git · GitHub · Google Apps Script</dd></div>
+      </dl>
+    </section>
+    <section>
+      <h2 class="mono" style="--c:#ff6a00"><i></i>Formación</h2>
+      <div class="item">
+        <div class="item-head"><h3>Grado en Ingeniería del Software</h3><span class="when">2024 – 2028</span></div>
+        <p class="sub">U-tad · Universidad Camilo José Cela. Mención en Ingeniería de Datos. En curso</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><h3>Programa Avanzado en DevOps &amp; Cloud</h3><span class="when">2024</span></div>
+        <p class="sub">Universidad Internacional de La Rioja (UNIR)</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><h3>Data Science, Analytics &amp; Engineering</h3><span class="when">2023</span></div>
+        <p class="sub">The Bridge</p>
+      </div>
+      <div class="item">
+        <div class="item-head"><h3>CFGS Desarrollo de Aplicaciones Multiplataforma</h3><span class="when">2021 – 2023</span></div>
+        <p class="sub">CES, Escuela Superior de Imagen y Sonido</p>
+      </div>
+    </section>
+    <section>
+      <h2 class="mono" style="--c:#ff3344"><i></i>Certificaciones e idiomas</h2>
+      <div class="item"><h3>Microsoft Certified: Azure Fundamentals</h3><p class="sub">Microsoft</p></div>
+      <div class="item"><h3>Inglés · C1 Advanced</h3><p class="sub">Cambridge</p></div>
+      <div class="item"><h3>Español</h3><p class="sub">Nativo</p></div>
+    </section>
+  </aside>
+</main>
+</body>
+</html>
