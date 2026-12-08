@@ -2428,6 +2428,13 @@ html.on-page .ruler {
 .cs-decisions h3 {
   font-size: 1.3rem;
 }
+/* Si el número de decisiones es impar, la última ocupa el ancho entero en vez de dejar un hueco */
+.cs-decisions li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.cs-decisions li:last-child:nth-child(odd) p {
+  max-width: 46em;
+}
 .cs-end .tags {
   margin-top: 26px;
 }

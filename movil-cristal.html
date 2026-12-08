@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<meta name="theme-color" content="#f7f6f3" />
+<title>Alfonso Caballero — versión móvil (prueba)</title>
+<link rel="preload" href="assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
+<style>
+  @font-face { font-family: "Geist"; font-weight: 300 600; font-display: swap; src: url(assets/fonts/geist.woff2) format("woff2"); }
+  @font-face { font-family: "Geist Mono"; font-weight: 400 500; font-display: swap; src: url(assets/fonts/geist-mono.woff2) format("woff2"); }
+  @font-face { font-family: "Instrument Serif"; font-display: swap; src: url(assets/fonts/instrument-serif.woff2) format("woff2"); }
+  :root {
+    --font: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace; --display: "Instrument Serif", Georgia, serif;
+    --paper: #f7f6f3; --ink: #121212; --grey: #63625d; --line: #d9d7d1; --card: #fffefb;
+    --pad: 22px; --ease: cubic-bezier(0.16, 0.8, 0.24, 1);
+   
+  }
+  html[data-mode="noche"] { --paper: #0b0b0c; --ink: #ece9e2; --grey: #9c9a93; --line: #2a2a2e; --card: #131315; }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 12px; }
+  body { position: relative; font: 400 17px/1.5 var(--font); max-width: 560px; margin: 0 auto; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+  img { display: block; width: 100%; height: auto; }
+  .mono { font: 400 11px/1.5 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey); }
+
+  /* Barra */
+  .bar { position: absolute; z-index: 20; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: calc(14px + env(safe-area-inset-top)) var(--pad) 12px; }
+  .mark { font: 600 13px var(--font); background: var(--ink); color: var(--paper); padding: 7px 9px; letter-spacing: 0.02em; }
+  .bar div { display: flex; align-items: center; gap: 18px; }
+  .bar .mono { color: var(--ink); }
+  .mode { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--ink); position: relative; overflow: hidden; }
+  .mode::after { content: ""; position: absolute; inset: 0; background: var(--ink); translate: 50% 0; transition: translate 0.5s var(--ease); }
+  html[data-mode="noche"] .mode::after { translate: -50% 0; }
+
+  /* La ventana encendida: la seña del edificio. Parpadea al encenderse, como un neón */
+  .pane { display: inline-block; width: 9px; height: 13px; background: var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); flex: none; }
+  .wake .pane { opacity: 0.18; box-shadow: none; }
+  .wake.on .pane { animation: ignite 0.9s steps(1) forwards; }
+  @keyframes ignite { 0% { opacity: 0.18; box-shadow: none; } 12% { opacity: 1; } 20% { opacity: 0.25; } 30% { opacity: 1; } 38% { opacity: 0.4; } 52%, 100% { opacity: 1; box-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent), 0 0 26px color-mix(in srgb, var(--c) 35%, transparent); } }
+
+  /* Portada */
+  .hero { min-height: 100svh; display: flex; flex-direction: column; padding: 96px var(--pad) calc(26px + env(safe-area-inset-bottom)); }
+  .hero h1 { font: 400 clamp(4.6rem, 23.5vw, 8.4rem)/0.86 var(--display); letter-spacing: -0.035em; margin: 18px 0 0 -3px; }
+  .hero h1 span { display: block; overflow: hidden; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+  .hero h1 i { display: block; font-style: normal; translate: 0 105%; animation: rise 1.1s var(--ease) forwards; }
+  .hero h1 span + span i { animation-delay: 0.12s; }
+  @keyframes rise { to { translate: 0 0; } }
+  .hero .lead { margin-top: 26px; font-size: 1.22rem; line-height: 1.35; max-width: 19em; opacity: 0; animation: fade 0.9s 0.5s forwards; }
+  @keyframes fade { to { opacity: 1; } }
+  .index { margin-top: auto; padding-top: 36px; list-style: none; padding-left: 0; opacity: 0; animation: fade 0.9s 0.75s forwards; }
+  .index a { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 1.08rem; -webkit-tap-highlight-color: transparent; }
+  .index a > span { font: 400 1rem var(--mono); color: var(--grey); transition: translate 0.4s var(--ease), color 0.3s; }
+  .index a.called > span { translate: 0 4px; color: var(--c); }
+  /* Botón de planta, como los del ascensor: al pulsarlo se hunde, se enciende de su color y se
+     queda encendido hasta llegar */
+  .fl { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--grey); display: grid; place-items: center; font: 500 10px var(--mono); letter-spacing: 0.04em; color: var(--ink); background: var(--paper); transition: background 0.25s, border-color 0.25s, color 0.25s, box-shadow 0.4s, scale 0.18s; }
+  [data-go]:active .fl { scale: 0.9; }
+  .called .fl, .here .fl { background: var(--c); border-color: var(--c); color: #0b0b0c; box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent), 0 0 18px color-mix(in srgb, var(--c) 70%, transparent); }
+  .index li:last-child a { border-bottom: 1px solid var(--line); }
+
+  /* El ascensor: la aguja de plantas, fija arriba a la derecha. Marca la sección en la que se
+     está; al tocarla despliega la botonera */
+
+  /* De noche los títulos son letreros de neón: el tubo dibuja la letra en el color de su sección
+     y se enciende con su parpadeo al llegar */
+  html[data-mode="noche"] h2 { color: transparent; -webkit-text-stroke: 1.1px color-mix(in srgb, var(--c) 62%, #fff); text-shadow: 0 0 5px var(--c), 0 0 16px color-mix(in srgb, var(--c) 70%, transparent), 0 0 44px color-mix(in srgb, var(--c) 45%, transparent); }
+  html[data-mode="noche"] h2.on { animation: neon 1.5s steps(1) both; }
+  @keyframes neon { 0% { opacity: 0.12; } 9% { opacity: 1; } 14% { opacity: 0.2; } 22% { opacity: 0.95; } 27% { opacity: 0.3; } 31% { opacity: 1; } 58% { opacity: 1; } 61% { opacity: 0.55; } 64%, 100% { opacity: 1; } }
+  html[data-mode="noche"] .pane { box-shadow: 0 0 10px var(--c), 0 0 28px color-mix(in srgb, var(--c) 60%, transparent); }
+  html[data-mode="noche"] .mail { border-bottom-color: var(--c); box-shadow: 0 10px 22px -12px var(--c); }
+  /* El cambio de día a noche se abre en círculo desde su botón */
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+  ::view-transition-new(root) { animation: iris 0.75s cubic-bezier(0.5, 0, 0.2, 1); }
+  @keyframes iris { from { clip-path: circle(0 at var(--ix, 80%) var(--iy, 4%)); } to { clip-path: circle(150vmax at var(--ix, 80%) var(--iy, 4%)); } }
+
+  /* Secciones */
+  section { padding: 84px var(--pad) 0; }
+  section p.head.mono { display: flex; align-items: center; gap: 10px; margin: 0; font: 400 11px/1.5 var(--mono); }
+  .figs .mono { display: block; margin-top: 6px; }
+  h2 { font: 400 clamp(3.2rem, 15vw, 4.6rem)/0.95 var(--display); letter-spacing: -0.03em; margin: 12px 0 0 -2px; }
+  .intro { margin-top: 18px; font-size: 1.12rem; line-height: 1.42; color: var(--grey); }
+  .rise { opacity: 0; translate: 0 22px; transition: opacity 0.9s var(--ease), translate 1s var(--ease); }
+  .rise.on { opacity: 1; translate: 0 0; }
+
+  /* Proyecto */
+  .shot { margin: 30px calc(var(--pad) * -1) 0; border-block: 1px solid var(--ink); background: var(--card); }
+  .shot img { aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
+  .proj h3 { font: 400 3.6rem/1 var(--display); letter-spacing: -0.03em; margin-top: 26px; }
+  .proj h3 em { font-style: normal; color: var(--c); }
+  .proj > p { margin-top: 12px; font-size: 1.1rem; line-height: 1.42; }
+  .figs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 28px; border-top: 1px solid var(--ink); }
+  .figs div { padding: 16px 0 14px; border-bottom: 1px solid var(--line); }
+  .figs div:nth-child(odd) { border-right: 1px solid var(--line); padding-right: 12px; }
+  .figs div:nth-child(even) { padding-left: 16px; }
+  .figs strong { display: block; font: 400 2.9rem/1 var(--display); letter-spacing: -0.02em; }
+  .cta { display: flex; align-items: center; justify-content: space-between; margin-top: 26px; padding: 18px 20px; background: var(--ink); color: var(--paper); font-weight: 500; font-size: 1.05rem; }
+  .cta:active { background: var(--c); color: #0b0b0c; }
+  .parts { display: flex; gap: 14px; margin: 16px calc(var(--pad) * -1) 0; padding: 0 var(--pad) 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .parts::-webkit-scrollbar { display: none; }
+  .part { flex: 0 0 84%; scroll-snap-align: center; }
+  .part img { border: 1px solid var(--ink); background: var(--card); aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
+  .part h4 { font: 500 1.05rem/1.25 var(--font); margin-top: 14px; }
+  .part p { margin-top: 6px; font-size: 0.95rem; line-height: 1.45; color: var(--grey); }
+  .tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 26px; padding: 0; list-style: none; }
+  .tags li { font: 400 11px var(--mono); letter-spacing: 0.06em; padding: 5px 9px; border: 1px solid var(--line); }
+
+  .meta { margin-top: 26px; border-top: 1px solid var(--ink); }
+  .meta div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 0.98rem; }
+  .proj h4.sub { font: 400 11px/1.5 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey); margin-top: 46px; }
+  .proj .problem { font: 400 1.6rem/1.18 var(--display); letter-spacing: -0.012em; margin-top: 14px; }
+  .inside { margin-top: 14px; border-top: 1px solid var(--ink); }
+  .inside details { border-bottom: 1px solid var(--line); }
+  .inside summary { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px 0; font-weight: 500; font-size: 1.04rem; list-style: none; cursor: pointer; }
+  .inside summary::-webkit-details-marker { display: none; }
+  .inside summary::after { content: "+"; font: 400 1.3rem/1 var(--mono); color: var(--c); transition: rotate 0.35s var(--ease); }
+  .inside details[open] summary::after { rotate: 45deg; }
+  .inside details p { padding: 0 0 18px; font-size: 0.97rem; line-height: 1.45; color: var(--grey); }
+  /* Sobre mí */
+  .about p { margin-top: 20px; font-size: 1.14rem; line-height: 1.45; }
+  .about p:first-of-type { font: 400 1.95rem/1.14 var(--display); letter-spacing: -0.015em; margin-top: 24px; }
+
+  /* Listas */
+  .rows { margin-top: 30px; border-top: 1px solid var(--ink); }
+  .row { padding: 18px 0 20px; border-bottom: 1px solid var(--line); }
+  .row header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .row h3 { font: 500 1.1rem/1.25 var(--font); margin-top: 6px; }
+  .row p { margin-top: 6px; font-size: 0.97rem; line-height: 1.45; color: var(--grey); }
+  .sub { margin-top: 44px; }
+  .skill h3 { font: 400 2rem/1.05 var(--display); letter-spacing: -0.02em; display: flex; align-items: center; gap: 12px; margin-top: 0; }
+  .skill .tags { margin-top: 14px; }
+
+  /* Contacto */
+  .mail { display: block; margin-top: 26px; font: 400 clamp(1.7rem, 8.4vw, 2.6rem)/1.1 var(--display); letter-spacing: -0.02em; overflow-wrap: anywhere; padding-bottom: 12px; border-bottom: 3px solid var(--c); }
+  .links { margin-top: 10px; }
+  .links a { display: flex; justify-content: space-between; padding: 17px 0; border-bottom: 1px solid var(--line); font-size: 1.08rem; }
+  footer { margin-top: 76px; padding: 18px var(--pad) calc(30px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; border-top: 1px solid var(--ink); }
+  /* ── Cristal con textura (pruebas) ──────────────────────────
+     La página entera es una lámina de vidrio con relieve y el texto va escrito sobre ella. La
+     textura sube con el contenido; la luz de detrás se queda quieta, así que al deslizar se la ve
+     cambiar a través del relieve. Nada se desenfoca ni se deforma en vivo */
+  html { background: #dcdbd7; --w6: rgba(255, 255, 255, 0.6); --w3: rgba(255, 255, 255, 0.35); --w1: rgba(255, 255, 255, 0.08); --d1: rgba(40, 40, 50, 0.07); --d2: rgba(40, 40, 50, 0.13); --veil: rgba(255, 255, 255, 0.28); }
+  html[data-mode="noche"] { background: #060607; --w6: rgba(255, 255, 255, 0.13); --w3: rgba(255, 255, 255, 0.08); --w1: rgba(255, 255, 255, 0.02); --d1: rgba(0, 0, 0, 0.25); --d2: rgba(0, 0, 0, 0.45); --veil: rgba(255, 255, 255, 0.03); }
+  .light { position: fixed; z-index: 0; inset: 0; pointer-events: none; background:
+    radial-gradient(75% 36% at 92% 8%, #fff, transparent 72%),
+    radial-gradient(62% 30% at 0% 44%, rgba(255, 255, 255, 0.95), transparent 70%),
+    radial-gradient(70% 30% at 100% 70%, rgba(120, 122, 132, 0.45), transparent 70%),
+    radial-gradient(80% 30% at 30% 100%, rgba(255, 255, 255, 0.9), transparent 70%),
+    radial-gradient(55% 22% at 24% 20%, rgba(120, 122, 132, 0.4), transparent 70%); }
+  html[data-mode="noche"] .light { background:
+    radial-gradient(75% 36% at 92% 8%, rgba(255, 255, 255, 0.2), transparent 72%),
+    radial-gradient(62% 30% at 0% 44%, rgba(255, 255, 255, 0.11), transparent 70%),
+    radial-gradient(80% 30% at 30% 100%, rgba(255, 255, 255, 0.14), transparent 70%); }
+  body { z-index: 1; }
+  body::before, body::after { content: ""; position: absolute; z-index: 0; inset: 0; pointer-events: none; }
+  main, footer { position: relative; z-index: 1; }
+  .bar { z-index: 20; }
+  html[data-glass="1"] body::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.6 0 0 0 -0.55'/%3E%3C/filter%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.4 0 0 0 -0.62'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url%28%23f%29'/%3E%3Crect width='220' height='220' filter='url%28%23g%29'/%3E%3C/svg%3E"), var(--veil); opacity: 0.4; }
+  html[data-glass="2"] body::before { background: repeating-linear-gradient(90deg, var(--w6) 0, var(--w1) 3.0px, transparent 7.0px, var(--d1) 11.0px, var(--d2) 13.0px, var(--w3) 14px);  }
+  html[data-glass="3"] body::before { background: repeating-linear-gradient(90deg, var(--w6) 0, var(--w1) 6.4px, transparent 15.0px, var(--d1) 23.6px, var(--d2) 27.9px, var(--w3) 30px);  }
+  html[data-glass="4"] body::before { background: repeating-linear-gradient(90deg, var(--w6) 0, var(--w1) 1.3px, transparent 3.0px, var(--d1) 4.7px, var(--d2) 5.6px, var(--w3) 6px); opacity: 0.8; }
+  html[data-glass="5"] body::before { background: repeating-linear-gradient(90deg, var(--w6) 0, var(--w1) 3.0px, transparent 7.0px, var(--d1) 11.0px, var(--d2) 13.0px, var(--w3) 14px);  }
+  html[data-glass="6"] body::before { background: repeating-linear-gradient(90deg, var(--w6) 0, var(--w1) 12.0px, transparent 28.0px, var(--d1) 44.0px, var(--d2) 52.0px, var(--w3) 56px), repeating-linear-gradient(180deg, var(--w6) 0, var(--w1) 12.0px, transparent 28.0px, var(--d1) 44.0px, var(--d2) 52.0px, var(--w3) 56px); opacity: 0.85; }
+  html[data-glass="7"] body::before { background: repeating-linear-gradient(115deg, var(--w6) 0, var(--w1) 3.0px, transparent 7.0px, var(--d1) 11.0px, var(--d2) 13.0px, var(--w3) 14px);  }
+  html[data-glass="8"] body::before { background: radial-gradient(circle at 34% 32%, var(--w6) 0, transparent 36%) 0 0 / 11px 11px, radial-gradient(circle at 64% 66%, var(--d2) 0, transparent 52%) 0 0 / 11px 11px;  }
+  html[data-glass="9"] body::before { background: repeating-linear-gradient(180deg, var(--w6) 0, var(--w1) 3.9px, transparent 9.0px, var(--d1) 14.1px, var(--d2) 16.7px, var(--w3) 18px);  }
+  html[data-glass="5"] body::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.6 0 0 0 -0.55'/%3E%3C/filter%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.4 0 0 0 -0.62'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url%28%23f%29'/%3E%3Crect width='220' height='220' filter='url%28%23g%29'/%3E%3C/svg%3E"); opacity: 0.22; }
+  .shot, .part img { box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.5); }
+  footer { margin-bottom: 64px; }
+  /* ── La luz de detrás (pruebas): A neutra · B del color de la sección · C además respira · D además alguien cruza */
+  html { --lk: 42%; }
+  .light .finger { --lc: rgba(255, 255, 255, 0); }
+  html[data-mode="noche"] { --lk: 62%; }
+  .light::after { content: ""; position: absolute; inset: -18%; opacity: 0; transition: opacity 0.6s; background:
+    radial-gradient(46% 26% at 78% 30%, color-mix(in srgb, var(--lc) var(--lk), transparent), transparent 72%),
+    radial-gradient(52% 24% at 20% 72%, color-mix(in srgb, var(--lc) calc(var(--lk) * 0.75), transparent), transparent 72%); }
+  html:not([data-luz="A"]) .light::after { opacity: 1; }
+  html[data-luz="D"] .light::after { animation: breathe 16s ease-in-out infinite alternate; }
+  @keyframes breathe { from { transform: translate3d(-5%, -3%, 0) scale(1); } to { transform: translate3d(6%, 4%, 0) scale(1.12); } }
+  /* Alguien cruza por detrás: una mancha oscura y difusa, sin contorno, que pasa de lado a lado.
+     Es la primera versión, la que el usuario prefirió a la figura dibujada y a la mancha que late */
+  /* Quien pasa: tres manchas blandas (cabeza, tronco, piernas) que se funden; nada de contorno */
+  .light i { --s: 20, 20, 26; --a: 0.3; position: absolute; top: 13%; bottom: -12%; left: -50%; width: 46%; opacity: 0; background:
+    radial-gradient(21% 7.5% at 53% 9%, rgba(var(--s), calc(var(--a) * 0.95)), rgba(var(--s), calc(var(--a) * 0.5)) 50%, transparent 100%),
+    radial-gradient(44% 23% at 50% 35%, rgba(var(--s), var(--a)), rgba(var(--s), calc(var(--a) * 0.5)) 52%, transparent 100%),
+    radial-gradient(31% 34% at 48% 72%, rgba(var(--s), calc(var(--a) * 0.75)), rgba(var(--s), calc(var(--a) * 0.32)) 50%, transparent 100%); }
+  html[data-mode="noche"] .light i { --s: 0, 0, 0; --a: 0.85; }
+  html[data-luz="D"] .light i { animation: cross 15s linear 2s infinite; }
+  @keyframes cross { 0% { transform: translate3d(0, 0, 0); opacity: 1; } 42% { transform: translate3d(340%, 0, 0); opacity: 1; } 42.1%, 100% { transform: translate3d(340%, 0, 0); opacity: 0; } }
+  .pick .row2 { grid-template-columns: repeat(3, 1fr); margin-top: 4px; }
+  .pick .row2 button { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; height: 30px; }
+  footer { margin-bottom: 104px; }
+  @media (prefers-reduced-motion: reduce) { .light::after, .light i { animation: none !important; } }
+  /* ── Lo que hay dentro, tras el cristal (pruebas, cada cosa con su interruptor) ── */
+  .light b { position: absolute; display: none; pointer-events: none; }
+  /* La luz de la sala: una capa por sección, de su color; se enciende la de la sección en la que
+     se está y se funde con la anterior (solo cambia la opacidad, que no le cuesta nada al móvil) */
+  .light::after { display: none; }
+  .light .rooms { display: block; inset: -18%; }
+  html[data-luz="A"] .light .rooms { display: none; }
+  html[data-luz="D"] .light .rooms { animation: breathe 16s ease-in-out infinite alternate; }
+  .light .room { display: block; inset: 0; opacity: 0; transition: opacity 1.4s ease; background:
+    radial-gradient(46% 26% at 78% 30%, color-mix(in srgb, var(--c) var(--lk), transparent), transparent 72%),
+    radial-gradient(52% 24% at 20% 72%, color-mix(in srgb, var(--c) calc(var(--lk) * 0.75), transparent), transparent 72%); }
+  .light .room.on { opacity: 1; }
+  /* La luz bajo el dedo: se enciende detrás del vidrio donde se toca y lo sigue */
+  html.on-finger .light .finger { display: block; left: -130px; top: -130px; width: 260px; height: 260px; opacity: 0; transition: opacity 0.7s ease; background: radial-gradient(50% 50% at 50% 50%, #fff, color-mix(in srgb, var(--lc) 30%, rgba(255, 255, 255, 0.5)) 34%, transparent 70%); will-change: transform, opacity; }
+  html[data-mode="noche"].on-finger .light .finger { background: radial-gradient(50% 50% at 50% 50%, rgba(255, 255, 255, 0.4), color-mix(in srgb, var(--lc) 45%, rgba(255, 255, 255, 0.12)) 34%, transparent 70%); }
+  html.on-finger .light .finger.lit { opacity: 1; transition-duration: 0.18s; }
+  .pick .row3 { grid-template-columns: 1fr; margin-top: 4px; }
+  .pick .row3 button { font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; height: 30px; }
+  footer { margin-bottom: 140px; }
+  /* ── El texto en el cristal (pruebas) ──
+     Los efectos van en el nombre y en los títulos; el texto corrido sigue en tinta, para leerse.
+     D · Dentro: el relieve del vidrio pasa, muy tenue, por encima de todo el texto
+     G · Grabado: letra rebajada al ácido, translúcida y con bisel
+     V · Relieve: letra moldeada en el propio vidrio; solo la dibujan su brillo y su sombra
+     E · Esmerilado: letra mate, blanca, sobre el cristal
+     C · Despejado: el cristal es translúcido y la letra es la parte transparente; se ve el interior
+     I · Iluminado: grabado que recoge la luz por el canto y brilla */
+  html[data-texto="D"] main::after { content: ""; position: absolute; z-index: 5; inset: 0; pointer-events: none; opacity: 0.34; }
+  html[data-texto="D"] .shot, html[data-texto="D"] .part img { position: relative; z-index: 6; }
+  html[data-glass="1"][data-texto="D"] main::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.6 0 0 0 -0.55'/%3E%3C/filter%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.4 0 0 0 -0.62'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url%28%23f%29'/%3E%3Crect width='220' height='220' filter='url%28%23g%29'/%3E%3C/svg%3E"), var(--veil); }
+  html[data-glass="2"][data-texto="D"] main::after { background: repeating-linear-gradient(90deg, var(--w6) 0, var(--w1) 3.0px, transparent 7.0px, var(--d1) 11.0px, var(--d2) 13.0px, var(--w3) 14px); }
+  html[data-glass="3"][data-texto="D"] main::after { background: repeating-linear-gradient(90deg, var(--w6) 0, var(--w1) 6.4px, transparent 15.0px, var(--d1) 23.6px, var(--d2) 27.9px, var(--w3) 30px); }
+  html[data-glass="4"][data-texto="D"] main::after { background: repeating-linear-gradient(90deg, var(--w6) 0, var(--w1) 1.3px, transparent 3.0px, var(--d1) 4.7px, var(--d2) 5.6px, var(--w3) 6px); }
+  html[data-glass="5"][data-texto="D"] main::after { background: repeating-linear-gradient(90deg, var(--w6) 0, var(--w1) 3.0px, transparent 7.0px, var(--d1) 11.0px, var(--d2) 13.0px, var(--w3) 14px); }
+  html[data-glass="6"][data-texto="D"] main::after { background: repeating-linear-gradient(90deg, var(--w6) 0, var(--w1) 12.0px, transparent 28.0px, var(--d1) 44.0px, var(--d2) 52.0px, var(--w3) 56px), repeating-linear-gradient(180deg, var(--w6) 0, var(--w1) 12.0px, transparent 28.0px, var(--d1) 44.0px, var(--d2) 52.0px, var(--w3) 56px); }
+  html[data-glass="7"][data-texto="D"] main::after { background: repeating-linear-gradient(115deg, var(--w6) 0, var(--w1) 3.0px, transparent 7.0px, var(--d1) 11.0px, var(--d2) 13.0px, var(--w3) 14px); }
+  html[data-glass="8"][data-texto="D"] main::after { background: radial-gradient(circle at 34% 32%, var(--w6) 0, transparent 36%) 0 0 / 11px 11px, radial-gradient(circle at 64% 66%, var(--d2) 0, transparent 52%) 0 0 / 11px 11px; }
+  html[data-glass="9"][data-texto="D"] main::after { background: repeating-linear-gradient(180deg, var(--w6) 0, var(--w1) 3.9px, transparent 9.0px, var(--d1) 14.1px, var(--d2) 16.7px, var(--w3) 18px); }
+  html[data-texto="G"] h1, html[data-texto="G"] h2 { animation: none !important; color: rgba(255, 255, 255, 0.5); -webkit-text-stroke: 0.6px rgba(20, 20, 30, 0.2); text-shadow: 0 -1px 0 rgba(20, 20, 30, 0.3), 0 1.5px 0 #fff, 0 3px 6px rgba(20, 20, 30, 0.1); }
+  html[data-mode="noche"][data-texto="G"] h1, html[data-mode="noche"][data-texto="G"] h2 { color: rgba(255, 255, 255, 0.2); -webkit-text-stroke: 0.6px rgba(255, 255, 255, 0.5); text-shadow: 0 -1px 0 #000, 0 1.5px 0 rgba(255, 255, 255, 0.32); }
+  html[data-texto="V"] h1, html[data-texto="V"] h2 { animation: none !important; color: rgba(255, 255, 255, 0.1); -webkit-text-stroke: 0; text-shadow: -1px -1px 0 rgba(255, 255, 255, 0.95), 1px 1px 0 rgba(20, 20, 30, 0.34), 2px 4px 6px rgba(20, 20, 30, 0.14); }
+  html[data-mode="noche"][data-texto="V"] h1, html[data-mode="noche"][data-texto="V"] h2 { color: rgba(255, 255, 255, 0.05); -webkit-text-stroke: 0; text-shadow: -1px -1px 0 rgba(255, 255, 255, 0.5), 1px 1px 0 #000, 2px 4px 6px rgba(0, 0, 0, 0.6); }
+  html[data-texto="E"] h1, html[data-texto="E"] h2 { animation: none !important; color: rgba(255, 255, 255, 0.86); -webkit-text-stroke: 0; text-shadow: 0 1px 1px rgba(20, 20, 30, 0.45), 0 0 1px rgba(20, 20, 30, 0.55), 0 4px 10px rgba(20, 20, 30, 0.12); }
+  html[data-mode="noche"][data-texto="E"] h1, html[data-mode="noche"][data-texto="E"] h2 { color: rgba(255, 255, 255, 0.5); -webkit-text-stroke: 0; text-shadow: 0 0 1px rgba(255, 255, 255, 0.5), 0 0 14px rgba(255, 255, 255, 0.12); }
+  html[data-texto="C"] h1, html[data-texto="C"] h2 { animation: none !important; color: rgba(16, 16, 24, 0.46); -webkit-text-stroke: 0; text-shadow: 0 1.5px 0 rgba(255, 255, 255, 0.85), 0 -1px 0 rgba(20, 20, 30, 0.4); }
+  html[data-mode="noche"][data-texto="C"] h1, html[data-mode="noche"][data-texto="C"] h2 { color: color-mix(in srgb, var(--c, #ece9e2) 62%, transparent); -webkit-text-stroke: 0; text-shadow: 0 0 20px color-mix(in srgb, var(--c, #ece9e2) 45%, transparent), 0 1px 0 rgba(0, 0, 0, 0.85); }
+  html[data-texto="I"] h1, html[data-texto="I"] h2 { animation: none !important; color: #fff; -webkit-text-stroke: 0.5px rgba(20, 20, 30, 0.22); text-shadow: 0 0 8px #fff, 0 0 24px #fff, 0 0 44px color-mix(in srgb, var(--c, #fff) 55%, #fff), 0 1px 2px rgba(20, 20, 30, 0.4); }
+  html[data-mode="noche"][data-texto="I"] h1, html[data-mode="noche"][data-texto="I"] h2 { color: color-mix(in srgb, var(--c, #fff) 22%, #fff); -webkit-text-stroke: 0; text-shadow: 0 0 6px var(--c, #fff), 0 0 22px color-mix(in srgb, var(--c, #fff) 75%, transparent), 0 0 50px color-mix(in srgb, var(--c, #fff) 40%, transparent); }
+  /* Tallado con fondo: la letra es un corte en el vidrio. El relleno es lo que se ve por el hueco;
+     la sombra, desplazada hacia abajo, deja a oscuras el borde de arriba por dentro (el grosor del
+     corte) y asoma como un filo de luz por debajo. --k es el color de la sala (el nombre no tiene) */
+  html { --k: #3c3c46; }
+  html[data-mode="noche"] { --k: #ece9e2; }
+  section { --k: var(--c); }
+  html[data-texto="H"] .hero h1 span, html[data-texto="L"] .hero h1 span { overflow: visible; }
+  html[data-texto="H"] .hero h1 i, html[data-texto="H"] h2 { animation-name: rise !important; color: transparent; -webkit-text-stroke: 0; -webkit-background-clip: text; background-clip: text; background-image: linear-gradient(180deg, rgba(4, 4, 12, 0.92), rgba(4, 4, 12, 0.6)); text-shadow: 0 3px 3px rgba(255, 255, 255, 0.3), 0 1px 0 rgba(255, 255, 255, 0.45); }
+  html[data-texto="H"] h2 { animation: none !important; }
+  html[data-mode="noche"][data-texto="H"] .hero h1 i, html[data-mode="noche"][data-texto="H"] h2 { background-image: linear-gradient(180deg, #000, color-mix(in srgb, var(--k) 46%, #000)); text-shadow: 0 3px 3px color-mix(in srgb, var(--k) 34%, transparent), 0 1px 0 rgba(255, 255, 255, 0.22); }
+  html[data-texto="L"] .hero h1 i, html[data-texto="L"] h2 { animation-name: rise !important; color: transparent; -webkit-text-stroke: 0; -webkit-background-clip: text; background-clip: text; background-image: linear-gradient(180deg, color-mix(in srgb, var(--k) 62%, #000), var(--k)); text-shadow: 0 3px 3px rgba(255, 255, 255, 0.16), 0 1px 0 rgba(255, 255, 255, 0.24); }
+  html[data-texto="L"] h2 { animation: none !important; }
+  html[data-mode="noche"][data-texto="L"] .hero h1 i, html[data-mode="noche"][data-texto="L"] h2 { background-image: linear-gradient(180deg, color-mix(in srgb, var(--k) 38%, #000), var(--k) 62%, color-mix(in srgb, var(--k) 62%, #fff)); text-shadow: 0 3px 4px rgba(255, 255, 255, 0.2), 0 1px 0 rgba(255, 255, 255, 0.4), 0 0 26px color-mix(in srgb, var(--k) 55%, transparent), 0 0 60px color-mix(in srgb, var(--k) 28%, transparent); }
+  /* El resplandor no cabe en la caja que recorta la subida del nombre */
+  html:not([data-mode="noche"])[data-texto="M"] h1, html:not([data-mode="noche"])[data-texto="M"] h2 { animation: none !important; color: rgba(16, 16, 24, 0.46); -webkit-text-stroke: 0; text-shadow: 0 1.5px 0 rgba(255, 255, 255, 0.85), 0 -1px 0 rgba(20, 20, 30, 0.4); }
+  html[data-mode="noche"][data-texto="M"] h1, html[data-mode="noche"][data-texto="M"] h2 { animation: none !important; color: rgba(255, 255, 255, 0.2); -webkit-text-stroke: 0.6px rgba(255, 255, 255, 0.5); text-shadow: 0 -1px 0 #000, 0 1.5px 0 rgba(255, 255, 255, 0.32); }
+  html[data-texto="I"] .hero h1 span { overflow: visible; }
+  .pick.min > div { display: none; }
+  .pick.min p { margin: 0; }
+  .pick p::after { content: "  ▾ ocultar"; opacity: 0.6; }
+  .pick.min p::after { content: "  ▴ opciones"; }
+  .pick .row4 { grid-template-columns: repeat(4, 1fr); margin-top: 4px; }
+  .pick .row4 button { font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; height: 30px; }
+  footer { margin-bottom: 76px; }
+  .pick .row2, .pick .row3, .pick .row4 { display: none; }
+  .pick #pick-btns { grid-template-columns: 1fr 1fr; }
+  .pick #pick-btns button { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; height: 32px; }
+  /* Menú de secciones: una hilera de ventanas; la de la sección en la que estás está encendida,
+     se abre para decir su nombre y su borde inferior se va llenando según avanzas por ella */
+  .dock { position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(80px + env(safe-area-inset-bottom)); width: min(100% - 2 * var(--pad), 516px); height: 46px; margin: 0 auto; display: flex; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 10px 26px rgba(20, 20, 30, 0.14); opacity: 0; translate: 0 14px; pointer-events: none; transition: opacity 0.35s, translate 0.5s var(--ease), bottom 0.3s; }
+  html[data-mode="noche"] .dock { box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6); }
+  .pick.min ~ .dock { bottom: calc(42px + env(safe-area-inset-bottom)); }
+  .dock.show { opacity: 1; translate: 0 0; pointer-events: auto; }
+  .dock a { position: relative; flex: 0 0 46px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 9px; overflow: hidden; border-left: 1px solid var(--line); font: 500 11px var(--mono); letter-spacing: 0.04em; color: var(--grey); transition: flex-grow 0.5s var(--ease), background 0.4s, color 0.3s; -webkit-tap-highlight-color: transparent; }
+  .dock a:first-child { border-left: 0; }
+  .dock a:active { background: color-mix(in srgb, var(--c) 16%, transparent); }
+  .dock a .pane, .dock a b { display: none; }
+  .dock a b { font: 500 14px var(--font); letter-spacing: 0; white-space: nowrap; }
+  .dock a.on { flex-grow: 1; justify-content: flex-start; padding-left: 14px; color: var(--ink); background: color-mix(in srgb, var(--c) 11%, var(--paper)); }
+  .dock a.on .pane, .dock a.on b { display: block; animation: fade 0.5s 0.12s both; }
+  .dock a.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--c); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); }
+  footer { margin-bottom: 140px; }
+  /* Selector provisional para comparar texturas */
+  .pick { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: #111; color: #eee; font: 400 11px var(--mono); }
+  .pick p { margin: 0 0 5px; text-align: center; letter-spacing: 0.08em; text-transform: uppercase; }
+  .pick div { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+  .pick button { height: 34px; border: 1px solid #555; color: #eee; font: 500 13px var(--mono); }
+  .pick button.on { background: #eee; color: #111; border-color: #eee; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+</style>
+</head>
+<body>
+<div class="light" aria-hidden="true"><b class="rooms"></b><i></i><b class="finger"></b></div>
+<div class="pick"><p id="pick-name"></p><div id="pick-btns"></div><div class="row2" id="luz-btns"><button data-l="A">Neutra</button><button data-l="B">Color</button><button data-l="D">Cruza</button></div><div class="row3" id="fx-btns"><button data-f="finger">Luz bajo el dedo</button></div><div class="row4" id="txt-btns"><button data-x="N">Normal</button><button data-x="D">Dentro</button><button data-x="G">Grabado</button><button data-x="V">Relieve</button><button data-x="C">Tallado</button><button data-x="H">Tallado hondo</button><button data-x="L">Tallado con luz</button><button data-x="M">Tallado + Grabado</button></div></div>
+<script>
+  (() => {
+    const names = {4:"Estriado fino",5:"Acanalado esmerilado"};
+    const set = (n) => {
+      document.documentElement.dataset.glass = n;
+      document.getElementById("pick-name").textContent = "Cristal";
+      try { localStorage.setItem("cristal", n); } catch {}
+      document.querySelectorAll("#pick-btns button").forEach((b) => b.classList.toggle("on", b.dataset.n == n));
+      history.replaceState(null, "", "?t=" + n + location.hash);
+    };
+    document.getElementById("pick-btns").innerHTML = Object.keys(names).map((n) => `<button data-n="${n}">${names[n]}</button>`).join("");
+    document.getElementById("pick-btns").addEventListener("click", (e) => e.target.dataset.n && set(e.target.dataset.n));
+    let g = (location.search.match(/t=([45])/) || [])[1];
+    try { g = g || localStorage.getItem("cristal"); } catch {}
+    set(names[g] ? g : "4");
+    // La luz: qué hay detrás del cristal
+    const luz = (l) => {
+      document.documentElement.dataset.luz = l;
+      document.querySelectorAll("#luz-btns button").forEach((b) => b.classList.toggle("on", b.dataset.l === l));
+      try { localStorage.setItem("luz", l); } catch {}
+    };
+    document.getElementById("luz-btns").addEventListener("click", (e) => e.target.dataset.l && luz(e.target.dataset.l));
+    let saved = "B";
+    try { saved = localStorage.getItem("luz") || "D"; if (saved === "C") saved = "D"; } catch {}
+    luz("D");
+    // Tocar el nombre pliega o despliega el selector, para ver la página entera
+    document.getElementById("pick-name").addEventListener("click", () => document.querySelector(".pick").classList.toggle("min"));
+    // Cómo va el texto sobre el cristal
+    const txt = (x) => {
+      document.documentElement.dataset.texto = x;
+      document.querySelectorAll("#txt-btns button").forEach((b) => b.classList.toggle("on", b.dataset.x === x));
+      try { localStorage.setItem("texto2", x); } catch {}
+    };
+    document.getElementById("txt-btns").addEventListener("click", (e) => e.target.dataset.x && txt(e.target.dataset.x));
+    let tx = "N";
+    try { tx = localStorage.getItem("texto2") || "M"; } catch {}
+    if (!document.querySelector(`[data-x="${tx}"]`)) tx = "M";
+    txt("M");
+    // Interruptor de la luz bajo el dedo
+    const root = document.documentElement;
+    let off = [];
+    try { off = JSON.parse(localStorage.getItem("fx-off") || "[]"); } catch {}
+    const fx = () => document.querySelectorAll("#fx-btns button").forEach((b) => {
+      const on = !off.includes(b.dataset.f);
+      b.classList.toggle("on", on);
+      root.classList.toggle("on-" + b.dataset.f, on);
+    });
+    document.getElementById("fx-btns").addEventListener("click", (e) => {
+      const f = e.target.dataset.f;
+      if (!f) return;
+      off = off.includes(f) ? off.filter((x) => x !== f) : [...off, f];
+      try { localStorage.setItem("fx-off", JSON.stringify(off)); } catch {}
+      fx();
+    });
+    fx();
+    // La luz bajo el dedo
+    const finger = document.querySelector(".light .finger");
+    let fr = 0;
+    let fp = null;
+    const follow = (e) => {
+      fp = e.touches ? e.touches[0] : e;
+      if (!fp || fr) return;
+      fr = requestAnimationFrame(() => ((fr = 0), (finger.style.transform = `translate3d(${fp.clientX}px, ${fp.clientY}px, 0)`)));
+    };
+    addEventListener("touchstart", (e) => !e.target.closest(".pick") && (follow(e), finger.classList.add("lit")), { passive: true });
+    addEventListener("touchmove", follow, { passive: true });
+    for (const t of ["touchend", "touchcancel"]) addEventListener(t, () => finger.classList.remove("lit"), { passive: true });
+    // El color de la luz es el de la sección que ocupa el centro de la pantalla; en la portada, ninguno
+    addEventListener("load", () => {
+      const rooms = [...document.querySelectorAll("main > section[id]")].map((sec) => {
+        const r = document.createElement("b");
+        r.className = "room";
+        r.dataset.id = sec.id;
+        r.style.setProperty("--c", getComputedStyle(sec).getPropertyValue("--c").trim());
+        return document.querySelector(".light .rooms").appendChild(r);
+      });
+      const io = new IntersectionObserver((es) => es.forEach((e) => {
+        if (!e.isIntersecting) return;
+        const c = getComputedStyle(e.target).getPropertyValue("--c").trim();
+        rooms.forEach((r) => r.classList.toggle("on", r.dataset.id === e.target.id));
+        finger.style.setProperty("--lc", e.target.matches("section[id]") && c ? c : "rgba(255, 255, 255, 0)");
+      }), { rootMargin: "-45% 0px -45% 0px" });
+      document.querySelectorAll("main > *").forEach((el) => io.observe(el));
+    });
+  })();
+</script>
+<header class="bar"><a class="mark" href="#top" id="mark"></a><div><a class="mono" id="cv" download>CV ↓</a><button class="mode" id="mode" aria-label="Modo noche"></button></div></header>
+<nav class="dock" id="dock" aria-label="Secciones"></nav>
+<main id="top"></main>
+<script src="js/data.js"></script>
+<script>
+  const P = PORTFOLIO;
+  const C = { proyectos: "#4d6dff", sobre: "#8a55ff", habilidades: "#ffb000", trayectoria: "#ff6a00", contacto: "#ff3344" };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const head = (n, label, title) => `<p class="head mono wake"><i class="pane"></i>${n} — ${label}</p><h2 class="rise">${title}</h2>`;
+  // Las capturas, en su versión de móvil: 1080 px de ancho en vez de 2160
+  const small = (src) => src.replace(".webp", "-m.webp");
+  const tags = (xs) => `<ul class="tags rise">${xs.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
+  const [first, ...rest] = P.name.split(" ");
+  const pr = P.projects[0];
+  const NAV = [["proyectos", "Proyectos"], ["sobre", "Sobre mí"], ["habilidades", "Habilidades"], ["trayectoria", "Trayectoria"], ["contacto", "Contacto"]];
+  const rows = (xs) => `<div class="rows">${xs.map((e) => `<article class="row rise"><header><span class="mono">${esc(e.center)}</span><span class="mono">${esc(e.period || "")}</span></header><h3>${esc(e.title)}</h3>${e.text ? `<p>${esc(e.text)}</p>` : ""}</article>`).join("")}</div>`;
+
+  document.getElementById("mark").textContent = P.initials;
+  document.getElementById("cv").href = P.links.cv;
+  document.getElementById("top").innerHTML = `
+    <div class="hero">
+      <p class="mono">${esc(P.role)} — ${esc(P.location)}</p>
+      <h1><span><i>${esc(first)}</i></span><span><i>${esc(rest.join(" "))}</i></span></h1>
+      <p class="lead">${esc(P.headline)}</p>
+      <ul class="index">${NAV.map(([id, l], i) => `<li><a href="#${id}" data-go="${id}" style="--c:${C[id]}"><b class="fl">0${i + 1}</b>${l}<span>↓</span></a></li>`).join("")}</ul>
+    </div>
+
+    <section id="proyectos" class="proj" style="--c:${C.proyectos}">
+      ${head("01", "Proyectos", "Proyectos")}
+      <p class="intro rise">${esc(P.projectsLead)}</p>
+      <div class="shot rise"><img src="${small(pr.cover.src)}" alt="${esc(pr.cover.alt)}" width="1080" height="675" decoding="async" /></div>
+      <h3 class="rise">${esc(pr.title)}<em>.</em></h3>
+      <p class="rise">${esc(pr.text)}</p>
+      <div class="figs rise">${pr.figures.map(([n, l]) => `<div><strong>${esc(n)}</strong><span class="mono">${esc(l)}</span></div>`).join("")}</div>
+      <a class="cta rise" href="${pr.demo}" target="_blank" rel="noopener"><span>Ver ${esc(pr.demoLabel)}</span><span>↗</span></a>
+      <div class="meta rise">${pr.meta.map(([k, v]) => `<div><span class="mono">${esc(k)}</span><span>${esc(v)}</span></div>`).join("")}</div>
+      <h4 class="sub rise">El problema</h4>
+      <p class="problem rise">${esc(pr.problem.split(". ")[0])}.</p>
+      <p class="rise" style="color:var(--grey);font-size:1rem">${esc(pr.problem.split(". ").slice(1).join(". "))}</p>
+      <h4 class="sub rise">Lo que se ve</h4>
+      <div class="parts">${pr.parts.map((x) => `<article class="part"><img src="${small(x.img.src)}" alt="${esc(x.img.alt)}" width="1080" height="675" loading="lazy" decoding="async" /><h4>${esc(x.title)}</h4><p>${esc(x.text)}</p></article>`).join("")}</div>
+      <h4 class="sub rise">Por dentro</h4>
+      <div class="inside rise">${pr.decisions.map((d) => `<details><summary>${esc(d.title)}</summary><p>${esc(d.text)}</p></details>`).join("")}</div>
+      ${tags(pr.tags)}
+    </section>
+
+    <section id="sobre" class="about" style="--c:${C.sobre}">
+      ${head("02", "Sobre mí", "Sobre mí")}
+      ${P.about.map((t) => `<p class="rise">${esc(t)}</p>`).join("")}
+    </section>
+
+    <section id="habilidades" style="--c:${C.habilidades}">
+      ${head("03", "Habilidades", "Habilidades")}
+      <p class="intro rise">${esc(P.skillsLead)}</p>
+      <div class="rows">${P.skills.map((s) => `<article class="row skill rise"><h3>${esc(s.title)}</h3>${tags(s.items).replace(" rise", "")}</article>`).join("")}</div>
+    </section>
+
+    <section id="trayectoria" style="--c:${C.trayectoria}">
+      ${head("04", "Trayectoria", "Trayectoria")}
+      <p class="mono sub">Experiencia</p>${rows(P.experience)}
+      <p class="mono sub">Formación</p>${rows(P.education)}
+      <p class="mono sub">Certificaciones</p>${rows(P.certs)}
+    </section>
+
+    <section id="contacto" style="--c:${C.contacto}">
+      ${head("05", "Contacto", "Hablemos.")}
+      <a class="mail rise" href="mailto:${P.email}">${P.email.replace("@", "@<wbr>")}</a>
+      <div class="links rise">
+        <a href="${P.links.github}" target="_blank" rel="noopener"><span>GitHub</span><span>↗</span></a>
+        <a href="${P.links.linkedin}" target="_blank" rel="noopener"><span>LinkedIn</span><span>↗</span></a>
+        <a href="${P.links.cv}" download><span>Currículum (PDF)</span><span>↓</span></a>
+      </div>
+    </section>
+    <footer><span class="mono">${esc(P.name)}</span><span class="mono">${esc(P.location)} · ${new Date().getFullYear()}</span></footer>`;
+
+  // Lo que entra en pantalla sube y aparece; la ventana de cada sección se enciende con su parpadeo
+  const io = new IntersectionObserver(
+    (es) =>
+      es.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.classList.add("on");
+        io.unobserve(e.target);
+      }),
+    { rootMargin: "0px 0px -8% 0px" }
+  );
+  document.querySelectorAll(".rise, .wake").forEach((el) => io.observe(el));
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Menú de secciones: aparece al salir de la portada y marca dónde estás y cuánto llevas
+  const dock = document.getElementById("dock");
+  dock.innerHTML = NAV.map(([id, l], i) => `<a href="#${id}" style="--c:${C[id]}" aria-label="${l}"><i class="pane"></i>0${i + 1}<b>${l}</b></a>`).join("");
+  const stops = [...dock.children];
+  let here = null, lit = null, tick = 0;
+  const fill = () => {
+    tick = 0;
+    if (!here || !lit) return;
+    const r = here.getBoundingClientRect();
+    lit.style.setProperty("--p", Math.min(1, Math.max(0, (innerHeight / 2 - r.top) / r.height)).toFixed(3));
+  };
+  const spy = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    const sec = e.target.matches("section[id]");
+    if (!sec && !e.target.matches(".hero")) return;
+    dock.classList.toggle("show", sec);
+    if (!sec) return;
+    here = e.target;
+    stops.forEach((a) => {
+      const on = a.hash === "#" + here.id;
+      a.classList.toggle("on", on);
+      if (on) (lit = a).setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    });
+    fill();
+  }), { rootMargin: "-45% 0px -45% 0px" });
+  document.querySelectorAll("main > *").forEach((el) => spy.observe(el));
+  addEventListener("scroll", () => tick || (tick = requestAnimationFrame(fill)), { passive: true });
+
+  // Modo noche, recordado como en la versión de ordenador
+  const root = document.documentElement;
+  const setMode = (m) => { root.dataset.mode = m; document.querySelector('meta[name="theme-color"]').content = m === "noche" ? "#0b0b0c" : "#f7f6f3"; };
+  try { setMode(localStorage.getItem("modo") === "noche" ? "noche" : "dia"); } catch { setMode("dia"); }
+  document.getElementById("mode").addEventListener("click", (e) => {
+    const m = root.dataset.mode === "noche" ? "dia" : "noche";
+    const apply = () => { setMode(m); try { localStorage.setItem("modo", m); } catch {} };
+    // El cambio se abre en círculo desde el botón, como la luna en el ordenador
+    const r = e.currentTarget.getBoundingClientRect();
+    root.style.setProperty("--ix", `${r.left + r.width / 2}px`);
+    root.style.setProperty("--iy", `${r.top + r.height / 2}px`);
+    if (document.startViewTransition && !reduce) document.startViewTransition(apply);
+    else apply();
+  });
+</script>
+</body>
+</html>

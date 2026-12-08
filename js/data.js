@@ -55,7 +55,7 @@ const PORTFOLIO = {
     {
       area: "data",
       title: "Datos",
-      text: "Datos fiables de principio a fin: descargarlos, comprobarlos y publicarlos cada día, y una IA encima con el gasto bajo control.",
+      text: "Datos fiables de principio a fin: descargarlos, comprobarlos y publicarlos cada día, y una IA encima que responde solo con ellos.",
     },
   ],
 
@@ -196,10 +196,6 @@ const PORTFOLIO = {
         {
           title: "Un examen antes de elegir modelo",
           text: "Un examen fijo de 59 preguntas y titulares mide cuántas acierta cada modelo de IA y cuánto cuesta. El modelo se elige con ese resultado, no con impresiones.",
-        },
-        {
-          title: "El gasto, bajo control",
-          text: "Cupo diario por cuenta, topes de gasto por día y por mes, y respuestas guardadas: la misma pregunta con los mismos datos se sirve al instante y sin coste.",
         },
         {
           title: "Cuentas sin contraseña y sin rastro",

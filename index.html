@@ -3,6 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- En el móvil se ve la versión pensada para él (movil.html); ?torre enseña esta -->
+    <script>
+      if (matchMedia("(max-width: 760px)").matches && !/[?&]torre/.test(location.search)) location.replace("movil.html");
+    </script>
     <title>Alfonso Caballero · Desarrollador de software</title>
     <meta name="description" content="Alfonso Caballero, desarrollador de software en Madrid. Diseño y construyo productos digitales completos, de la idea al servidor. Autor de Lookesp." />
     <link rel="canonical" href="https://alfonsocaballero.com/" />
@@ -66,7 +70,6 @@
         <ul>
           <li><strong>Datos que se revisan solos.</strong> Un pipeline en Python descarga y normaliza las tablas en DuckDB. Antes de publicar comprueba que los totales cuadran con sus desgloses y contrasta cifras con las oficiales. Si algo falla, sigue publicada la versión anterior.</li>
           <li><strong>Un examen antes de elegir modelo.</strong> Un examen fijo de 59 preguntas y titulares mide cuántas acierta cada modelo de IA y cuánto cuesta. El modelo se elige con ese resultado, no con impresiones.</li>
-          <li><strong>El gasto, bajo control.</strong> Cupo diario por cuenta, topes de gasto por día y por mes, y respuestas guardadas: la misma pregunta con los mismos datos se sirve al instante y sin coste.</li>
           <li><strong>Cuentas sin contraseña y sin rastro.</strong> Se entra con un enlace o un código de seis cifras que llega al correo. Solo se guardan huellas cifradas: ni contraseñas, ni direcciones IP.</li>
           <li><strong>Hecha para compartirse.</strong> Cada respuesta genera su propia tarjeta para redes y mensajería, con el veredicto y la cifra principal, y un enlace que abre la respuesta ya comprobada.</li>
           <li><strong>En servidor propio.</strong> Un servidor Linux con Caddy y systemd, tareas programadas para actualizar los datos, copias diarias y despliegue desde el repositorio.</li>
