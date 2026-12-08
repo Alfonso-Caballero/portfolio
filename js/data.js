@@ -179,7 +179,7 @@ const PORTFOLIO = {
         {
           title: "Cada tabla, con su gráfico interactivo",
           text: "Las 224 tablas se pueden recorrer enteras: filtrar por cualquier campo, comparar territorios o años, descargar justo lo que se ve y compartir la selección con un enlace. Cada una explica en lenguaje claro qué mide y cómo leerla.",
-          img: { src: "assets/lookesp/tabla.webp", alt: "Explorador de una tabla: filtros a la izquierda y gráfico a la derecha" },
+          img: { src: "assets/lookesp/tabla.webp", alt: "Explorador de una tabla: filtros a la izquierda y gráfico a la derecha", altMovil: "Explorador de una tabla en el móvil: qué mide, su fuente y el gráfico de la serie" },
         },
         {
           title: "Un asistente que no responde de memoria",
