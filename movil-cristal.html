@@ -186,9 +186,11 @@
      Es la primera versión, la que el usuario prefirió a la figura dibujada y a la mancha que late */
   /* Quien pasa: tres manchas blandas (cabeza, tronco, piernas) que se funden; nada de contorno */
   .light i { --s: 20, 20, 26; --a: 0.3; position: absolute; top: 13%; bottom: -12%; left: -50%; width: 46%; opacity: 0; background:
-    radial-gradient(21% 7.5% at 53% 9%, rgba(var(--s), calc(var(--a) * 0.95)), rgba(var(--s), calc(var(--a) * 0.5)) 50%, transparent 100%),
-    radial-gradient(44% 23% at 50% 35%, rgba(var(--s), var(--a)), rgba(var(--s), calc(var(--a) * 0.5)) 52%, transparent 100%),
-    radial-gradient(31% 34% at 48% 72%, rgba(var(--s), calc(var(--a) * 0.75)), rgba(var(--s), calc(var(--a) * 0.32)) 50%, transparent 100%); }
+    radial-gradient(15% 9.5% at 54% 12%, rgba(var(--s), calc(var(--a) * 0.62)), rgba(var(--s), calc(var(--a) * 0.4)) 45%, transparent 100%),
+    radial-gradient(24% 11% at 52% 21%, rgba(var(--s), calc(var(--a) * 0.6)), rgba(var(--s), calc(var(--a) * 0.3)) 55%, transparent 100%),
+    radial-gradient(39% 21% at 49% 36%, rgba(var(--s), var(--a)), rgba(var(--s), calc(var(--a) * 0.5)) 52%, transparent 100%),
+    radial-gradient(20% 15% at 63% 45%, rgba(var(--s), calc(var(--a) * 0.42)), transparent 100%),
+    radial-gradient(29% 31% at 47% 68%, rgba(var(--s), calc(var(--a) * 0.72)), rgba(var(--s), calc(var(--a) * 0.3)) 50%, transparent 100%); }
   html[data-mode="noche"] .light i { --s: 0, 0, 0; --a: 0.85; }
   html[data-luz="D"] .light i { animation: cross 15s linear 2s infinite; }
   @keyframes cross { 0% { transform: translate3d(0, 0, 0); opacity: 1; } 42% { transform: translate3d(340%, 0, 0); opacity: 1; } 42.1%, 100% { transform: translate3d(340%, 0, 0); opacity: 0; } }
@@ -208,6 +210,8 @@
     radial-gradient(46% 26% at 78% 30%, color-mix(in srgb, var(--c) var(--lk), transparent), transparent 72%),
     radial-gradient(52% 24% at 20% 72%, color-mix(in srgb, var(--c) calc(var(--lk) * 0.75), transparent), transparent 72%); }
   .light .room.on { opacity: 1; }
+  /* De noche, sobre negro, el mismo color deslumbra: la luz de la sala baja a algo más de la mitad */
+  html[data-mode="noche"] .light .room.on { opacity: 0.58; }
   /* La luz bajo el dedo: se enciende detrás del vidrio donde se toca y lo sigue */
   html.on-finger .light .finger { display: block; left: -130px; top: -130px; width: 260px; height: 260px; opacity: 0; transition: opacity 0.7s ease; background: radial-gradient(50% 50% at 50% 50%, #fff, color-mix(in srgb, var(--lc) 30%, rgba(255, 255, 255, 0.5)) 34%, transparent 70%); will-change: transform, opacity; }
   html[data-mode="noche"].on-finger .light .finger { background: radial-gradient(50% 50% at 50% 50%, rgba(255, 255, 255, 0.4), color-mix(in srgb, var(--lc) 45%, rgba(255, 255, 255, 0.12)) 34%, transparent 70%); }
@@ -313,6 +317,42 @@
   .dock a.on { flex-grow: 1; justify-content: flex-start; padding-left: 14px; color: var(--ink); background: color-mix(in srgb, var(--c) 11%, var(--paper)); }
   .dock a.on .pane, .dock a.on b { display: block; animation: fade 0.5s 0.12s both; }
   .dock a.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--c); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); }
+  /* Respuesta al dedo. Los tres botones de arriba eran pequeños para pulsarlos: su zona de toque crece a 44 px
+     sin cambiar lo que se ve. Y todo lo que se pulsa contesta al instante con un estado propio, no con el
+     destello gris del navegador */
+  a, button, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .mark, .bar .mono { position: relative; }
+  .mark::after, .bar .mono::after { content: ""; position: absolute; inset: -9px -8px; }
+  .bar .mono::after { inset: -14px -10px; }
+  .mark:active, .bar .mono:active { opacity: 0.55; }
+  .mode { width: 44px; height: 44px; margin: -12px; border: 0; border-radius: 0; overflow: visible; display: grid; place-items: center; }
+  .mode::after, html[data-mode="noche"] .mode::after { content: none; }
+  .mode::before { content: ""; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--ink); background: linear-gradient(90deg, transparent 50%, var(--ink) 50%); transition: rotate 0.5s var(--ease), scale 0.15s; }
+  html[data-mode="noche"] .mode::before { rotate: 180deg; }
+  .mode:active::before { scale: 0.86; }
+  .cta { transition: background 0.15s, color 0.15s; }
+  .inside summary:active { color: var(--c); }
+  .part:active img { opacity: 0.92; }
+  :focus-visible { outline: 2px solid var(--c, var(--ink)); outline-offset: 3px; }
+  /* Pantallas bajas: la portada se aprieta por pasos para que el índice entero quepa sin desplazarse */
+  @media (max-height: 740px) {
+    .hero { padding-top: 78px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+    .hero h1 { font-size: clamp(3.9rem, 21vw, 7rem); margin-top: 12px; }
+    .hero .lead { margin-top: 18px; font-size: 1.1rem; }
+    .index { padding-top: 22px; }
+    .index a { padding: 6px 0; }
+  }
+  @media (max-height: 610px) {
+    .hero { padding-top: 68px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .hero h1 { font-size: clamp(3.2rem, 17.5vw, 5rem); margin-top: 8px; }
+    .hero .lead { margin-top: 12px; font-size: 1rem; }
+    .index { padding-top: 14px; }
+    .index a { padding: 4px 0; font-size: 1rem; grid-template-columns: 42px 1fr auto; }
+    .fl { width: 29px; height: 29px; font-size: 10px; }
+  }
+  /* En pantallas estrechas las ventanas del menú se encogen para que el nombre de la sección quepa */
+  @media (max-width: 380px) { .dock a { flex-basis: 40px; } .dock a.on { padding-left: 11px; gap: 8px; } }
+  @media (max-width: 340px) { .dock a { flex-basis: 36px; } .dock a.on .pane { display: none; } }
   footer { margin-bottom: 0; padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
   /* El marco de la ventana: cuatro perfiles de aluminio oscuro cortados a inglete. Cada uno tiene su canto
      exterior, su cara, el bisel que baja hacia el vidrio y la junta de goma negra. La luz viene de arriba:
@@ -541,22 +581,44 @@
     const r = here.getBoundingClientRect();
     lit.style.setProperty("--p", Math.min(1, Math.max(0, (innerHeight / 2 - r.top) / r.height)).toFixed(3));
   };
-  const spy = new IntersectionObserver((es) => es.forEach((e) => {
-    if (!e.isIntersecting) return;
-    const sec = e.target.matches("section[id]");
-    if (!sec && !e.target.matches(".hero")) return;
+  // Marca en el menú la sección dada (o lo esconde si es la portada)
+  const arrive = (el) => {
+    const sec = el.matches("section[id]");
+    if (!sec && !el.matches(".hero")) return;
     dock.classList.toggle("show", sec);
     if (!sec) return;
-    here = e.target;
+    here = el;
     stops.forEach((a) => {
       const on = a.hash === "#" + here.id;
       a.classList.toggle("on", on);
       if (on) (lit = a).setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
     });
     fill();
-  }), { rootMargin: "-50% 0px -50% 0px" });
+  };
+  let going = 0;
+  const spy = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && !going && arrive(e.target)), { rootMargin: "-50% 0px -50% 0px" });
   document.querySelectorAll("main > *").forEach((el) => spy.observe(el));
   addEventListener("scroll", () => tick || (tick = requestAnimationFrame(fill)), { passive: true });
+
+  // Ir a una sección: el menú contesta en el acto, sin esperar a que llegue el desplazamiento ni parpadear
+  // por las secciones intermedias, y sin llenar el historial (atrás sale de la página, no recorre secciones)
+  const settle = () => {
+    clearTimeout(going); going = 0;
+    const el = [...document.querySelectorAll("main > *")].find((x) => { const r = x.getBoundingClientRect(); return r.top <= innerHeight / 2 && r.bottom > innerHeight / 2; });
+    if (el) arrive(el);
+  };
+  addEventListener("scrollend", () => going && settle());
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    const el = a && document.getElementById(a.hash.slice(1));
+    if (!el) return;
+    e.preventDefault();
+    clearTimeout(going);
+    going = setTimeout(settle, 1400);
+    arrive(el.matches("main") ? document.querySelector(".hero") : el);
+    el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    history.replaceState(null, "", el.matches("main") ? location.pathname + location.search : a.hash);
+  });
 
   // El carrusel de capturas dice por cuál vas
   const parts = document.querySelector(".parts"), pager = [...document.getElementById("pager").children];
@@ -600,7 +662,7 @@
 
   // Modo noche, recordado como en la versión de ordenador
   const root = document.documentElement;
-  const setMode = (m) => { root.dataset.mode = m; document.querySelector('meta[name="theme-color"]').content = m === "noche" ? "#0b0b0c" : "#f7f6f3"; };
+  const setMode = (m) => { root.dataset.mode = m; document.getElementById("mode").setAttribute("aria-label", m === "noche" ? "Pasar a modo claro" : "Pasar a modo noche"); document.querySelector('meta[name="theme-color"]').content = m === "noche" ? "#0b0b0c" : "#f7f6f3"; };
   try { setMode(localStorage.getItem("modo") === "noche" ? "noche" : "dia"); } catch { setMode("dia"); }
   document.getElementById("mode").addEventListener("click", (e) => {
     const m = root.dataset.mode === "noche" ? "dia" : "noche";
