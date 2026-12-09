@@ -39,7 +39,7 @@ jobs:
       - name: Preparar sitio
         run: |
           mkdir _site
-          cp -r index.html movil.html robots.txt sitemap.xml css js assets designs _site/
+          cp -r index.html movil.html robots.txt sitemap.xml css js assets designs pre _site/
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
