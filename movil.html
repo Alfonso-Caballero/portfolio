@@ -178,9 +178,7 @@
      cambiar a través del relieve. Nada se desenfoca ni se deforma en vivo */
   html { background: #dcdbd7; --w6: rgba(255, 255, 255, 0.6); --w3: rgba(255, 255, 255, 0.35); --w1: rgba(255, 255, 255, 0.08); --d1: rgba(40, 40, 50, 0.07); --d2: rgba(40, 40, 50, 0.13); --veil: rgba(255, 255, 255, 0.28); }
   html[data-mode="noche"] { background: #060607; --w6: rgba(255, 255, 255, 0.13); --w3: rgba(255, 255, 255, 0.08); --w1: rgba(255, 255, 255, 0.02); --d1: rgba(0, 0, 0, 0.25); --d2: rgba(0, 0, 0, 0.45); --veil: rgba(255, 255, 255, 0.03); }
-  /* La capa mide siempre la pantalla entera (lvh), no el hueco visible: en el iPhone ese hueco crece y encoge
-     cuando la barra del navegador se esconde o vuelve al desplazar, y lo anclado abajo daba un salto con el dedo */
-  .light { position: fixed; z-index: 0; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; pointer-events: none; background:
+  .light { position: fixed; z-index: 0; inset: 0; pointer-events: none; background:
     radial-gradient(75% 36% at 92% 8%, #fff, transparent 72%),
     radial-gradient(62% 30% at 0% 44%, rgba(255, 255, 255, 0.95), transparent 70%),
     radial-gradient(70% 30% at 100% 70%, rgba(120, 122, 132, 0.45), transparent 70%),
@@ -230,7 +228,10 @@
      puesto se va primero y la silueta vuelve a empezar su paseo desde fuera, nunca a mitad de camino */
   .light > i { transition: opacity 0.7s ease; }
   .light.staged > i { opacity: 0; }
-  .sc { position: absolute; left: 50%; bottom: 7%; width: min(84vw, 50vh); aspect-ratio: 1 / 1.05; translate: -50% 0; opacity: 0; transition: opacity 0.7s ease; pointer-events: none; }
+  /* El puesto y la silueta se colocan desde arriba y con la altura de la pantalla entera (lvh), no desde el borde
+     de abajo: en el iPhone ese borde sube y baja cuando la barra del navegador se esconde o vuelve, y lo anclado
+     a él daba un salto con el dedo. La capa sí sigue cubriendo todo el hueco, para no dejar una franja sin luz */
+  .sc { position: absolute; left: 50%; top: calc(93vh - min(84vw, 50vh) * 1.05); top: calc(93lvh - min(84vw, 50vh) * 1.05); width: min(84vw, 50vh); aspect-ratio: 1 / 1.05; translate: -50% 0; opacity: 0; transition: opacity 0.7s ease; pointer-events: none; }
   .sc.on { opacity: 1; transition: opacity 1.6s ease 0.6s; }
   .sc u { position: absolute; display: block; text-decoration: none; }
   .sc .m { background: radial-gradient(closest-side, rgba(var(--s), var(--o, var(--a))), rgba(var(--s), calc(var(--o, var(--a)) * 0.6)) 58%, transparent); }
@@ -254,7 +255,7 @@
   @media (min-width: 700px) { .sc { left: 72%; } }
   @media (prefers-reduced-motion: reduce) { .sc u { animation: none !important; } }
   /* La silueta que cruza, algo más lejos: más pequeña y con los pies dentro de la pantalla */
-  .light > i { top: 27%; bottom: -5%; width: 38%; opacity: 1; }
+  .light > i { top: 27vh; top: 27lvh; bottom: auto; height: 78vh; height: 78lvh; width: 38%; opacity: 1; }
   html[data-luz="D"] .light > i { animation-name: crossw; }
   /* ── Lo que hay dentro, tras el cristal (pruebas, cada cosa con su interruptor) ── */
   .light b { position: absolute; display: none; pointer-events: none; }
@@ -501,17 +502,19 @@
       });
       const io = new IntersectionObserver((es) => es.forEach((e) => {
         if (!e.isIntersecting) return;
-        const c = getComputedStyle(e.target).getPropertyValue("--c").trim();
-        rooms.forEach((r) => r.classList.toggle("on", r.dataset.id === e.target.id));
-        scenes.forEach((x) => x.classList.toggle("on", x.dataset.id === e.target.id));
-        const era = light.classList.contains("staged"), es = e.target.id in SC;
+        // El pie es el final de Contacto: con el móvil tumbado ocupa el centro de la pantalla y apagaba la planta
+        const t = e.target.matches("footer") ? document.getElementById("contacto") : e.target;
+        const c = getComputedStyle(t).getPropertyValue("--c").trim();
+        rooms.forEach((r) => r.classList.toggle("on", r.dataset.id === t.id));
+        scenes.forEach((x) => x.classList.toggle("on", x.dataset.id === t.id));
+        const era = light.classList.contains("staged"), es = t.id in SC;
         light.classList.toggle("staged", es);
         if (era && !es) {
           // Al salir de la escena la silueta empieza de nuevo, con su pausa: deja sitio a que el puesto se vaya
           const w = light.querySelector(":scope > i");
           w.style.animation = "none"; void w.offsetWidth; w.style.animation = "";
         }
-        finger.style.setProperty("--lc", e.target.matches("section[id]") && c ? c : "rgba(255, 255, 255, 0)");
+        finger.style.setProperty("--lc", t.matches("section[id]") && c ? c : "rgba(255, 255, 255, 0)");
       }), { rootMargin: "-50% 0px -50% 0px" });
       document.querySelectorAll("main > *").forEach((el) => io.observe(el));
     });
