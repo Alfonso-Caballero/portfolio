@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Experimentos · Alfonso Caballero</title>
+<script>try { if (localStorage.getItem("modo") === "noche") document.documentElement.dataset.mode = "noche"; } catch {}</script>
+<style>
+  @font-face { font-family: "Geist"; font-weight: 300 600; font-display: swap; src: url(../assets/fonts/geist.woff2) format("woff2"); }
+  @font-face { font-family: "Geist Mono"; font-weight: 400 500; font-display: swap; src: url(../assets/fonts/geist-mono.woff2) format("woff2"); }
+  @font-face { font-family: "Instrument Serif"; font-display: swap; src: url(../assets/fonts/instrument-serif.woff2) format("woff2"); }
+  :root { --paper: #f7f6f3; --ink: #121212; --grey: #63625d; --line: #d9d7d1; --pad: 22px; }
+  html[data-mode="noche"] { --paper: #0b0b0c; --ink: #ece9e2; --grey: #9c9a93; --line: #2a2a2e; }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; }
+  body { font: 400 16px/1.5 "Geist", system-ui, sans-serif; padding: 0 var(--pad) 80px; max-width: 760px; margin: 0 auto; }
+  .mono { font: 400 11px/1.5 "Geist Mono", ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey); }
+  header { padding: 28px 0 8px; display: flex; justify-content: space-between; align-items: center; }
+  header button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); padding: 6px 10px; cursor: pointer; }
+  h1 { font: 400 3.4rem/0.95 "Instrument Serif", Georgia, serif; letter-spacing: -0.02em; margin-top: 34px; }
+  .lead { margin-top: 14px; color: var(--grey); max-width: 34em; }
+  section { margin-top: 64px; }
+  section > p.mono { display: flex; align-items: center; gap: 10px; }
+  section > p.mono i { width: 10px; height: 10px; background: var(--c); }
+  h2 { font: 400 2rem/1.05 "Instrument Serif", Georgia, serif; letter-spacing: -0.02em; margin-top: 8px; }
+  .how { margin-top: 6px; color: var(--grey); font-size: 0.95rem; }
+  .piece { position: relative; margin-top: 18px; border-block: 1px solid var(--ink); color: var(--ink); touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .piece canvas { display: block; width: 100%; height: 168px; }
+  /* Mezcla: tres cuadrados que se arrastran */
+  #mezcla { height: 200px; overflow: hidden; }
+  #mezcla b { position: absolute; width: 96px; height: 96px; touch-action: none; cursor: grab; mix-blend-mode: multiply; }
+  html[data-mode="noche"] #mezcla b { mix-blend-mode: screen; }
+  #mezcla b.drag { cursor: grabbing; }
+</style>
+</head>
+<body>
+<header><span class="mono">AC — Pruebas</span><button class="mono" id="modo">Día / noche</button></header>
+<h1>Experimentos</h1>
+<p class="lead">Piezas pequeñas hechas con el cuadrado del sitio. Todas responden al dedo o al ratón; ninguna se mueve si no las tocas.</p>
+
+<section style="--c:#ffb000"><p class="mono"><i></i>01 — Campo</p><h2>Campo</h2><p class="how">Pasa el dedo de lado. Toca para lanzar una onda.</p><div class="piece" id="campo"><canvas></canvas></div></section>
+<section style="--c:#4d6dff"><p class="mono"><i></i>02 — Letras</p><h2>Letras</h2><p class="how">Toca: los cuadrados se recolocan para escribir la siguiente palabra.</p><div class="piece" id="letras"><canvas></canvas></div></section>
+<section style="--c:#ff3344"><p class="mono"><i></i>03 — Muelle</p><h2>Muelle</h2><p class="how">Tira de la fila con el dedo y suelta.</p><div class="piece" id="muelle"><canvas></canvas></div></section>
+<section style="--c:#8a55ff"><p class="mono"><i></i>04 — Mezcla</p><h2>Mezcla</h2><p class="how">Arrastra los tres cuadrados y móntalos unos sobre otros.</p><div class="piece" id="mezcla"></div></section>
+<section style="--c:#ff6a00"><p class="mono"><i></i>05 — Orden</p><h2>Orden</h2><p class="how">Toca para ordenar; toca otra vez para barajar.</p><div class="piece" id="orden"><canvas></canvas></div></section>
+<section style="--c:#00c8ff"><p class="mono"><i></i>06 — Estrías</p><h2>Estrías</h2><p class="how">Pasa el dedo: las líneas se abren como bajo una lupa.</p><div class="piece" id="estrias"><canvas></canvas></div></section>
+<section style="--c:#a8ff00"><p class="mono"><i></i>07 — Hora</p><h2>Hora</h2><p class="how">La hora de Madrid, cuadrado a cuadrado. Toca para cambiar el color.</p><div class="piece" id="hora"><canvas></canvas></div></section>
+
+<script>
+  const AREAS = ["#ff2e97", "#00c8ff", "#a8ff00"];
+  const RGB = AREAS.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const rand = (k) => { const x = Math.sin(k * 127.1) * 43758.5453; return x - Math.floor(x); };
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Color a lo largo de las tres áreas: 0 rosa, 0.5 azul, 1 verde
+  const ramp = (u) => { u = clamp(u, 0, 1) * 2; const i = Math.min(1, Math.floor(u)), f = u - i; return `rgb(${[0, 1, 2].map((k) => Math.round(RGB[i][k] + (RGB[i + 1][k] - RGB[i][k]) * f))})`; };
+  const sq = (ctx, x, y, s) => ctx.fillRect(x - s / 2, y - s / 2, s, s);
+
+  // Cada pieza: un lienzo que solo se dibuja mientras está a la vista y algo se mueve
+  function piece(id, make) {
+    const box = document.getElementById(id), cv = box.querySelector("canvas"), ctx = cv.getContext("2d");
+    const p = { W: 0, H: 0, ink: "#000", ptr: { x: 0, y: 0, on: false }, kick: () => (raf ||= requestAnimationFrame(frame)) };
+    let raf = 0, vis = false;
+    const api = make(p);
+    function frame(t) {
+      raf = 0;
+      p.ink = getComputedStyle(box).color;
+      ctx.clearRect(0, 0, p.W, p.H);
+      const more = api.draw(ctx, t);
+      ctx.globalAlpha = 1;
+      if (vis && (more || p.ptr.on)) p.kick();
+    }
+    const pos = (e) => { const r = cv.getBoundingClientRect(); p.ptr.x = e.clientX - r.left; p.ptr.y = e.clientY - r.top; };
+    cv.addEventListener("pointerdown", (e) => { pos(e); p.ptr.on = true; api.down?.(); p.kick(); });
+    cv.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || p.ptr.on) { pos(e); p.ptr.on = true; p.kick(); } });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) cv.addEventListener(ev, () => { if (p.ptr.on) { p.ptr.on = false; api.up?.(); p.kick(); } });
+    cv.addEventListener("click", (e) => { pos(e); api.tap?.(); p.kick(); });
+    new ResizeObserver(() => {
+      const d = Math.min(devicePixelRatio || 1, 2);
+      p.W = cv.clientWidth; p.H = cv.clientHeight;
+      cv.width = Math.round(p.W * d); cv.height = Math.round(p.H * d);
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+      api.layout?.();
+      p.kick();
+    }).observe(cv);
+    new IntersectionObserver(([e]) => { vis = e.isIntersecting; if (vis) p.kick(); }).observe(box);
+    new MutationObserver(p.kick).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
+    return p;
+  }
+
+  // 01 — Campo: rejilla que se enciende bajo el dedo; un toque lanza una onda
+  piece("campo", (p) => {
+    let dots = [], waves = [];
+    return {
+      layout() {
+        const S = 14, cols = Math.floor(p.W / S), rows = Math.floor(p.H / S), ox = (p.W - (cols - 1) * S) / 2, oy = (p.H - (rows - 1) * S) / 2;
+        dots = [];
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = ox + c * S; dots.push({ x, y: oy + r * S, v: 0, color: ramp(x / p.W + (rand(c * 31 + r * 17) - 0.5) * 0.14) }); }
+      },
+      tap() { waves.push({ x: p.ptr.x, y: p.ptr.y, t0: performance.now() }); },
+      draw(ctx, now) {
+        waves = waves.filter((w) => now - w.t0 < 1600);
+        let more = waves.length > 0;
+        for (const d of dots) {
+          let t = 0;
+          if (p.ptr.on) t = Math.exp(-((d.x - p.ptr.x) ** 2 + (d.y - p.ptr.y) ** 2) / 4200);
+          for (const w of waves) { const age = (now - w.t0) / 1600, R = age * 320; t = Math.max(t, Math.exp(-(((Math.hypot(d.x - w.x, d.y - w.y) - R) / 20) ** 2)) * (1 - age)); }
+          const diff = t - d.v;
+          if (Math.abs(diff) > 0.003) { d.v += diff * (diff > 0 ? 0.3 : 0.08); more = true; } else d.v = t;
+          ctx.globalAlpha = 0.22; ctx.fillStyle = p.ink; sq(ctx, d.x, d.y, 2.5);
+          if (d.v > 0.015) { ctx.globalAlpha = Math.min(1, 0.3 + d.v * 0.8); ctx.fillStyle = d.color; sq(ctx, d.x, d.y, 2.5 + d.v * 7.5); }
+        }
+        return more;
+      },
+    };
+  });
+
+  // 02 — Letras: los mismos cuadrados se recolocan para escribir cada palabra
+  piece("letras", (p) => {
+    const F = { D: "11110,10001,10001,10001,10001,10001,11110", I: "111,010,010,010,010,010,111", S: "01111,10000,10000,01110,00001,00001,11110", E: "11111,10000,10000,11110,10000,10000,11111",
+      "Ñ": "01110,00000,10001,11001,10101,10011,10001", O: "01110,10001,10001,10001,10001,10001,01110", A: "01110,10001,10001,11111,10001,10001,10001", R: "11110,10001,10001,11110,10100,10010,10001",
+      L: "10000,10000,10000,10000,10000,10000,11111", T: "11111,00100,00100,00100,00100,00100,00100" };
+    const WORDS = ["DISEÑO", "DESARROLLO", "DATOS"];
+    let parts = [], word = 0, t0 = 0;
+    const cells = (w) => { const out = []; let cx = 0; for (const ch of w) { const g = F[ch].split(","); g.forEach((row, r) => [...row].forEach((b, c) => b === "1" && out.push([cx + c, r]))); cx += g[0].length + 1; } return { out, cols: cx - 1 }; };
+    const MAXCOLS = Math.max(...WORDS.map((w) => cells(w).cols));
+    function aim() {
+      const { out, cols } = cells(WORDS[word]);
+      const S = Math.min(p.W / (MAXCOLS + 2), p.H / 10), ox = (p.W - cols * S) / 2 + S / 2, oy = (p.H - 7 * S) / 2 + S / 2;
+      const n = Math.max(parts.length, ...WORDS.map((w) => cells(w).out.length));
+      while (parts.length < n) parts.push({ x: rand(parts.length) * p.W, y: rand(parts.length + 0.5) * p.H, s: 0 });
+      parts.forEach((q, i) => { const c = out[i % out.length]; q.tx = ox + c[0] * S; q.ty = oy + c[1] * S; q.ts = i < out.length ? S * 0.78 : 0; q.delay = rand(i * 3.3 + word) * 260; });
+      t0 = performance.now();
+    }
+    return {
+      layout: aim,
+      tap() { word = (word + 1) % WORDS.length; aim(); },
+      draw(ctx, now) {
+        let more = false;
+        ctx.fillStyle = AREAS[word];
+        for (const q of parts) {
+          if (now - t0 < q.delay && !reduce) { more = true; } else {
+            const k = reduce ? 1 : 0.16;
+            q.x += (q.tx - q.x) * k; q.y += (q.ty - q.y) * k; q.s += (q.ts - q.s) * k;
+            if (Math.abs(q.tx - q.x) + Math.abs(q.ty - q.y) + Math.abs(q.ts - q.s) > 0.2) more = true;
+          }
+          if (q.s > 0.3) sq(ctx, q.x, q.y, q.s);
+        }
+        return more;
+      },
+    };
+  });
+
+  // 03 — Muelle: una fila de cuadrados unidos entre sí; se tira de ella y vuelve oscilando
+  piece("muelle", (p) => {
+    let n = 0, y = [], v = [];
+    return {
+      layout() { n = Math.max(12, Math.floor(p.W / 13)); y = Array(n).fill(0); v = Array(n).fill(0); },
+      draw(ctx) {
+        const mid = p.H / 2, gap = p.W / n;
+        let energy = 0;
+        for (let step = 0; step < 2; step++)
+          for (let i = 0; i < n; i++) {
+            const x = (i + 0.5) * gap;
+            let f = -0.03 * y[i] + 0.22 * ((y[i - 1] ?? 0) + (y[i + 1] ?? 0) - 2 * y[i]);
+            if (p.ptr.on) { const g = Math.exp(-((x - p.ptr.x) ** 2) / 900); f += g * 0.5 * (clamp(p.ptr.y - mid, -mid + 8, mid - 8) - y[i]); }
+            v[i] = (v[i] + f) * 0.955;
+          }
+        for (let i = 0; i < n; i++) { y[i] += v[i]; energy += Math.abs(v[i]) + Math.abs(y[i]) * 0.02; }
+        for (let i = 0; i < n; i++) {
+          const a = clamp(Math.abs(y[i]) / (mid * 0.6), 0, 1);
+          ctx.globalAlpha = 0.25; ctx.fillStyle = p.ink; sq(ctx, (i + 0.5) * gap, mid, 2);
+          ctx.globalAlpha = 0.45 + a * 0.55; ctx.fillStyle = a > 0.04 ? ramp(i / (n - 1)) : p.ink; sq(ctx, (i + 0.5) * gap, mid + y[i], 6 + a * 4);
+        }
+        return energy > 0.15;
+      },
+    };
+  });
+
+  // 04 — Mezcla: tres cuadrados de color que se arrastran; donde se pisan, se mezclan
+  (function () {
+    const box = document.getElementById("mezcla");
+    AREAS.forEach((c, i) => {
+      const b = document.createElement("b");
+      b.style.background = c;
+      let x = 30 + i * 70, y = 30 + (i % 2) * 44, ox = 0, oy = 0;
+      const put = () => (b.style.transform = `translate3d(${x}px, ${y}px, 0)`);
+      put();
+      b.addEventListener("pointerdown", (e) => { b.setPointerCapture(e.pointerId); b.classList.add("drag"); box.append(b); ox = e.clientX - x; oy = e.clientY - y; });
+      b.addEventListener("pointermove", (e) => { if (!b.classList.contains("drag")) return; x = clamp(e.clientX - ox, -40, box.clientWidth - 56); y = clamp(e.clientY - oy, -40, box.clientHeight - 56); put(); });
+      for (const ev of ["pointerup", "pointercancel"]) b.addEventListener(ev, () => b.classList.remove("drag"));
+      box.append(b);
+    });
+  })();
+
+  // 05 — Orden: barras hechas de cuadrados; un toque las ordena, otro las baraja
+  piece("orden", (p) => {
+    const N = 22, bars = Array.from({ length: N }, (_, i) => ({ h: 1 + Math.floor(rand(i * 5.1 + 2) * 8), slot: i, x: null, d: 0 }));
+    let sorted = false, t0 = 0;
+    return {
+      tap() {
+        sorted = !sorted;
+        const order = sorted ? [...bars].sort((a, b) => a.h - b.h || a.slot - b.slot) : [...bars].sort((a, b) => rand(a.h * 7 + a.slot + performance.now() % 97) - 0.5);
+        order.forEach((b, i) => { b.slot = i; b.d = i * 22; });
+        t0 = performance.now();
+      },
+      draw(ctx, now) {
+        const gap = p.W / N, S = Math.min(gap * 0.62, (p.H - 24) / 8.6);
+        let more = false;
+        for (const b of bars) {
+          const tx = (b.slot + 0.5) * gap;
+          if (b.x == null || reduce) b.x = tx;
+          else if (now - t0 >= b.d) b.x += (tx - b.x) * 0.16;
+          if (Math.abs(tx - b.x) > 0.3) more = true;
+          ctx.fillStyle = ramp((b.h - 1) / 8);
+          for (let k = 0; k < b.h; k++) sq(ctx, b.x, p.H - 14 - k * (S + 2) - S / 2, S);
+        }
+        return more;
+      },
+    };
+  });
+
+  // 06 — Estrías: líneas verticales, como el vidrio del sitio, que se abren bajo el dedo
+  piece("estrias", (p) => {
+    let s = 0;
+    return {
+      draw(ctx) {
+        s += ((p.ptr.on ? 1 : 0) - s) * 0.14;
+        const n = Math.floor(p.W / 7), gap = p.W / n;
+        for (let i = 0; i < n; i++) {
+          const x0 = (i + 0.5) * gap, d = x0 - p.ptr.x, g = Math.exp(-(d * d) / 5200) * s;
+          const x = x0 + d * g * 0.9;
+          ctx.globalAlpha = 0.28 + g * 0.72;
+          ctx.fillStyle = g > 0.08 ? ramp(x0 / p.W) : p.ink;
+          const w = 1 + g * 3.2, top = 16 - g * 8;
+          ctx.fillRect(x - w / 2, top, w, p.H - top * 2);
+        }
+        return s > 0.01 && s < 0.99;
+      },
+    };
+  });
+
+  // 07 — Hora: la de Madrid, en cuadrados
+  piece("hora", (p) => {
+    const D = ["111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001", "111100111001111", "111100111101111", "111001001001001", "111101111101111", "111101111001111"];
+    const fmt = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+    let hue = 0;
+    setInterval(() => p.kick(), 1000);
+    return {
+      tap() { hue = (hue + 1) % 3; },
+      draw(ctx) {
+        const txt = fmt.format(new Date()).replace(/[^\d:]/g, "");
+        const units = txt.split("").reduce((a, ch) => a + (ch === ":" ? 2 : 4), 0) - 1;
+        const S = Math.min(p.W / (units + 2), p.H / 8), y0 = (p.H - 5 * S) / 2 + S / 2;
+        let cx = (p.W - units * S) / 2 + S / 2, part = 0;
+        for (const ch of txt) {
+          if (ch === ":") { ctx.globalAlpha = 0.4; ctx.fillStyle = p.ink; sq(ctx, cx, y0 + S, S * 0.5); sq(ctx, cx, y0 + 3 * S, S * 0.5); cx += 2 * S; part++; continue; }
+          for (let i = 0; i < 15; i++) {
+            const on = D[+ch][i] === "1";
+            ctx.globalAlpha = on ? 1 : 0.12;
+            ctx.fillStyle = on && part === 2 ? AREAS[hue] : p.ink;
+            sq(ctx, cx + (i % 3) * S, y0 + Math.floor(i / 3) * S, on ? S * 0.8 : S * 0.3);
+          }
+          cx += 4 * S;
+        }
+        return false;
+      },
+    };
+  });
+
+  document.getElementById("modo").addEventListener("click", () => {
+    const n = document.documentElement.dataset.mode === "noche" ? "dia" : "noche";
+    document.documentElement.dataset.mode = n;
+    try { localStorage.setItem("modo", n); } catch {}
+  });
+</script>
+</body>
+</html>
