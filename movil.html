@@ -357,7 +357,7 @@
 <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <nav class="dock" id="dock" aria-label="Secciones"></nav>
 <main id="top"></main>
-<script src="js/data.js"></script>
+<script src="js/data.js?v=20261209"></script>
 <script>
   const P = PORTFOLIO;
   const C = { proyectos: "#4d6dff", sobre: "#8a55ff", habilidades: "#ffb000", trayectoria: "#ff6a00", contacto: "#ff3344" };
@@ -428,6 +428,7 @@
 
     <section id="contacto" style="--c:${C.contacto}">
       ${head("05", "Contacto", "Hablemos.")}
+      <p class="intro rise">${esc(P.availability)}</p>
       <a class="mail rise" href="mailto:${P.email}">${P.email.replace("@", "@<wbr>")}</a>
       <div class="links rise">
         <button type="button" id="copy"><span>Copiar el correo</span><span aria-hidden="true">⧉</span></button>

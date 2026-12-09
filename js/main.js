@@ -1037,7 +1037,7 @@
         return {
           ...base,
           html: `
-            ${head("¿Hablamos?", "Estoy buscando nuevas oportunidades. Si crees que puedo encajar en tu equipo, escríbeme.", "no-dot")}
+            ${head("¿Hablamos?", P.availability, "no-dot")}
             <a class="mail" href="mailto:${esc(P.email)}">${esc(P.email)}${ICONS.arrow}</a>
             <ul class="links">
               ${P.links.cv ? `<li><a href="${esc(P.links.cv)}" download>Descargar CV${ICONS.out}</a></li>` : ""}
