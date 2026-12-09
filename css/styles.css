@@ -2726,13 +2726,6 @@ html.no-spire .beacon {
 .sheen {
   transition: opacity 0.4s ease-out;
 }
-/* ── Vida en la fachada ── */
-/* Quien cruza por detrás de una ventana encendida: una sombra sobre el neón */
-.passer {
-  fill: #000000;
-  stroke: none;
-  pointer-events: none;
-}
 
 /* ── Modo noche, detalles ── */
 /* De noche mandan los neones: el resplandor late más grande y la fila tiñe la fachada de su planta */
