@@ -865,6 +865,9 @@
       room.setAttribute("aria-hidden", "true");
       root.classList.remove("room-open", "on-page");
       scene.inert = false;
+      // El edificio se repinta al volver: con la sala abierta no hay sección resaltada, y si no hubo scroll
+      // entre medias (se cambió de planta con el ascensor de la sala) se quedaban todas las luces igual
+      render();
     };
     // Desde lo esencial, el panel del edificio vuelve a subir; desde una sala, se pasa la página atrás
     if (fromPage) await fall(back, false);
@@ -1916,10 +1919,16 @@
       if (btn && (e.key === "Enter" || e.key === " ") && !e.repeat) press(btn);
     });
 
-    // Rueda: un gesto, una sección (la inercia del trackpad no cuenta como más gestos)
+    // Rueda: un gesto, una sección (la inercia del trackpad no cuenta como más gestos).
+    // El gesto se da por acabado tras 180 ms de silencio, pero quien gira la rueda deprisa o encadena
+    // deslizamientos no deja nunca ese silencio y el edificio se quedaba sin responder hasta que paraba
+    // (por ejemplo, para hacer clic). Por eso, con la rueda aún sonando, también cuenta como gesto nuevo:
+    // un cambio de sentido, un empujón claro tras haber decaído la inercia, o una rueda que sigue
+    // girando con la misma fuerza (la inercia decae; una rueda de ratón, no)
     let acc = 0;
     let wheelLock = false;
     let wheelTimer;
+    let lockT = 0, lockDir = 0, peak = 0, valley = 0;
     addEventListener(
       "wheel",
       (e) => {
@@ -1927,10 +1936,25 @@
         e.preventDefault();
         clearTimeout(wheelTimer);
         wheelTimer = setTimeout(() => ((wheelLock = false), (acc = 0)), 180);
-        if (wheelLock) return;
+        const d = Math.abs(e.deltaY);
+        if (wheelLock) {
+          const dt = performance.now() - lockT;
+          const again =
+            (d >= 4 && Math.sign(e.deltaY) !== lockDir && dt > 120) ||
+            (dt > 250 && d > 15 && d > valley * 3) ||
+            (dt > 650 && d > 15 && d >= peak * 0.9);
+          peak = Math.max(peak, d);
+          valley = Math.min(valley, d);
+          if (!again) return;
+          wheelLock = false;
+          acc = 0;
+        }
         acc += e.deltaY;
         if (Math.abs(acc) < 24) return;
         wheelLock = true;
+        lockT = performance.now();
+        lockDir = Math.sign(acc);
+        peak = valley = d;
         to(target + Math.sign(acc));
       },
       { passive: false }
