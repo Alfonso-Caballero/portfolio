@@ -31,6 +31,7 @@ jobs:
           docker run -d --name portfolio -p 8080:80 portfolio:${{ github.sha }}
           sleep 2
           curl -fsS http://localhost:8080/ | grep -q 'id="tower"'
+          curl -fsS http://localhost:8080/movil.html | grep -q 'id="dock"'
           curl -fsS -o /dev/null http://localhost:8080/js/data.js
           curl -fsS http://localhost:8080/designs/neon/ | grep -q 'id="tower"'
           docker rm -f portfolio
