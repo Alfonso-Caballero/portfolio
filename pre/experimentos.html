@@ -27,6 +27,8 @@
   .how { margin-top: 6px; color: var(--grey); font-size: 0.95rem; }
   .piece { position: relative; margin-top: 18px; border-block: 1px solid var(--ink); color: var(--ink); touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   .piece canvas { display: block; width: 100%; height: 168px; }
+  .cap { margin-top: 10px; min-height: 4.5em; font-size: 0.95rem; }
+  .cap b { display: block; font: 400 11px/1.5 "Geist Mono", ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey); }
   /* Mezcla: tres cuadrados que se arrastran */
   #mezcla { height: 200px; overflow: hidden; }
   #mezcla b { position: absolute; width: 96px; height: 96px; touch-action: none; cursor: grab; mix-blend-mode: multiply; }
@@ -47,7 +49,10 @@
 <section style="--c:#00c8ff"><p class="mono"><i></i>06 — Estrías</p><h2>Estrías</h2><p class="how">Pasa el dedo: las líneas se abren como bajo una lupa.</p><div class="piece" id="estrias"><canvas></canvas></div></section>
 <section style="--c:#a8ff00"><p class="mono"><i></i>07 — Hora</p><h2>Hora</h2><p class="how">La hora de Madrid, cuadrado a cuadrado. Toca para cambiar el color.</p><div class="piece" id="hora"><canvas></canvas></div></section>
 
+<section style="--c:#ff2e97"><p class="mono"><i></i>08 — Obra</p><h2>Obra</h2><p class="how">Cada cuadrado es un cambio real de este sitio; cada torre, un día de trabajo. Pasa el dedo para recorrer la obra.</p><div class="piece" id="obra"><canvas></canvas></div><p class="cap" id="obra-cap"></p></section>
+
 <script>
+  const OBRA = [["10-23","Portfolio: diseño minimal (torre negra) y diseño cyberpunk"],["10-23","CI: la prueba de humo comprueba el edificio de ambos disenos"],["10-23","Ventanas con profundidad y luz de neón; corona sin iniciales"],["10-23","Rasgadura de papel con el código fuente de la web"],["10-23","Rasgadura más ancha y asimétrica, código con más sintaxis y colores"],["10-23","Fondo roto estilo pladur a la derecha del nombre"],["10-23","Vuelve a la rasgadura de papel asimétrica"],["10-24","Encendido de neones en la entrada, fondo papel y rasgadura aparcada"],["10-24","Luces que se encienden al aparecer y tipografía editorial"],["10-24","Efecto al pasar por encima de una luz y contorno de la corona"],["10-24","Puertas del vestíbulo, nubes al bajar y viento en las alturas"],["10-24","Sonido de gota en el cristal al pasar por las luces"],["10-24","Ascensor lateral y paso de página con separadores de color"],["10-24","Modo noche con la torre a tinta blanca y la luna, iconos y fichas"],["10-24","Portada con solo el nombre, cable de la entrada y lluvia que lava la tinta"],["10-25","Edificio por cajas, ascensor con botones y entrada que baja hasta la calle"],["10-25","Limpieza: fuera las pruebas que ya no se usan"],["10-25","Presentación en la calle y \"Para los que no tienen tiempo\" con los planos del edificio"],["10-26","Correo profesional: alfonso@caballeroalvarez.com"],["10-27","Luces por sección, indicador de aguja y Radiografía Española"],["10-28","Proyecto Aletheia (antes Radiografía Española), con datos de Eurostat"],["12-07","Lookesp como caso de estudio y sala de Proyectos con tarjetas"],["12-07","Perfil de producto, habilidades respaldadas, experiencia y datos reales"],["12-07","CV nuevo con el estilo del portfolio, certificaciones y fechas al día"],["12-07","Rótulo de cada parada del ascensor, sin atajos a las salas"],["12-07","Vista previa al compartir, buscadores, versión sin JavaScript e icono con las iniciales"],["12-07","Rendimiento: lo que no se ve no se anima, lluvia por grupos y tipografías propias"],["12-07","Luces atenuadas con su color, lluvia más sutil en el nombre y fuera lo que sobraba"],["12-07","El cursor ilumina los cristales y alguien cruza tras las ventanas encendidas"],["12-07","La luz de la luna decae hacia la calle y la llamada de las luces acaba sin saltos"],["12-07","Modo noche: la lluvia cruza la luna, los neones tiñen su planta y los charcos reflejan"],["12-08","Versión móvil: página limpia, prueba sobre cristal con menú de secciones y capturas ligeras"],["12-08","Móvil: la página es una ventana de cristal, con marco, menú de secciones y capturas en vertical"],["12-09","Móvil: respuesta al toque, portada en pantallas bajas, silueta más difusa y luces de noche atenuadas"],["12-09","Título «Desarrollador de producto» y disponibilidad en el contacto, en ordenador y móvil"],["12-09","La página móvil sale de pruebas: título, descripción y canónica, y entra en la imagen y en la prueba del despliegue"],["12-09","README al día: las dos versiones, la estructura real y cómo se ejecuta"],["12-09","Primer despliegue en GitHub Pages"],["12-09","La torre solo con sitio (1200 px); el cristal a pantalla completa, con estriado ancho y sin marco"],["12-09","Móvil: en Contacto, tras el cristal, alguien trabaja ante el ordenador; la silueta que cruza, algo más lejos"],["12-09","Móvil: en Contacto queda el puesto sin nadie; relevo ordenado con la silueta, modo en fundido, fondo fijo y barra superior fluida"],["12-09","Móvil: la luz del fondo vuelve a cubrir toda la pantalla y el puesto de Contacto se mantiene con el teléfono tumbado"],["12-09","Torre: al volver de una sala solo queda encendida su planta, y la rueda ya no se bloquea al girarla deprisa"],["12-09","Torre: fuera las sombras que cruzaban por detrás de las ventanas encendidas"],["12-09","Carpeta de pruebas /pre/: copia de la torre para revisar cambios antes de publicarlos, fuera de buscadores"],["12-09","Pruebas /pre/: versión móvil con el campo de cuadrados en Habilidades"],["12-09","Pruebas /pre/: página de experimentos con siete piezas"]];
   const AREAS = ["#ff2e97", "#00c8ff", "#a8ff00"];
   const RGB = AREAS.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -265,6 +270,49 @@
           cx += 4 * S;
         }
         return false;
+      },
+    };
+  });
+
+  // 08 — Obra: el historial real del sitio, levantado como una fila de torres
+  piece("obra", (p) => {
+    const cap = document.getElementById("obra-cap"), MES = { 10: "oct", 11: "nov", 12: "dic" };
+    const days = [];
+    OBRA.forEach(([d], i) => { const last = days[days.length - 1]; if (last && last.d === d) last.n++; else days.push({ d, n: 1, i0: i }); });
+    const rows = Math.ceil(Math.max(...days.map((d) => d.n)) / 2);
+    let cells = [], at = OBRA.length - 1, shown = -2, free = true;
+    const say = () => {
+      if (shown === (free ? -1 : at)) return;
+      shown = free ? -1 : at;
+      const [d, s] = OBRA[at], [m, dd] = d.split("-");
+      cap.innerHTML = "<b></b><span></span>";
+      cap.firstChild.textContent = free ? OBRA.length + " cambios · " + days.length + " días" : +dd + " " + MES[+m] + " · " + (at + 1) + " de " + OBRA.length;
+      cap.lastChild.textContent = free ? "Último: " + s : s;
+    };
+    return {
+      layout() {
+        // Dos cuadrados de ancho por torre; un hueco mayor donde hubo parón
+        let units = 0; const xs = [];
+        days.forEach((d, k) => { if (k) units += days[k - 1].d.slice(0, 2) !== d.d.slice(0, 2) ? 2.2 : 0.7; xs.push(units); units += 2; });
+        const U = Math.min((p.H - 24) / rows, p.W / (units + 0.5)), x0 = (p.W - units * U) / 2, base = p.H - 12;
+        cells = [];
+        days.forEach((d, k) => { for (let j = 0; j < d.n; j++) cells.push({ x: x0 + (xs[k] + (j % 2) + 0.5) * U, y: base - (Math.floor(j / 2) + 0.5) * U, s: U, v: 1 }); });
+        p.base = base;
+      },
+      down() { free = false; },
+      draw(ctx) {
+        if (p.ptr.on) { free = false; at = clamp(Math.round((p.ptr.x / p.W) * (OBRA.length + 1) - 1), 0, OBRA.length - 1); }
+        say();
+        let more = false;
+        ctx.globalAlpha = 1; ctx.fillStyle = p.ink; ctx.fillRect(0, p.base, p.W, 1);
+        cells.forEach((c, i) => {
+          const t = i <= at ? 1 : 0, diff = t - c.v;
+          if (Math.abs(diff) > 0.01 && !reduce) { c.v += diff * 0.25; more = true; } else c.v = t;
+          const cur = !free && i === at;
+          ctx.globalAlpha = 0.16; ctx.fillStyle = p.ink; sq(ctx, c.x, c.y, c.s * 0.22);
+          if (c.v > 0.02) { ctx.globalAlpha = cur ? 1 : 0.2 + 0.8 * c.v; ctx.fillStyle = cur ? "#ff2e97" : p.ink; sq(ctx, c.x, c.y, c.s * (0.22 + 0.6 * c.v)); }
+        });
+        return more;
       },
     };
   });
