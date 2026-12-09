@@ -3,9 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <!-- En el móvil se ve la versión pensada para él (movil.html); ?torre enseña esta -->
+    <!-- La torre necesita sitio: por debajo de 1200 px de ancho o 540 de alto, el texto y el menú la pisan.
+         Ahí se ve la versión de cristal (movil.html), también si la ventana se estrecha. ?torre enseña esta -->
     <script>
-      if (matchMedia("(max-width: 760px)").matches && !/[?&]torre/.test(location.search)) location.replace("movil.html");
+      (function () {
+        if (/[?&]torre/.test(location.search)) return;
+        var q = matchMedia("(max-width: 1199px), (max-height: 539px)");
+        var ir = function () { if (q.matches) location.replace("movil.html"); };
+        ir();
+        if (q.addEventListener) q.addEventListener("change", ir);
+      })();
     </script>
     <title>Alfonso Caballero · Desarrollador de producto</title>
     <meta name="description" content="Alfonso Caballero, desarrollador de producto en Madrid. Diseño y construyo productos digitales completos, de la idea al servidor. Autor de Lookesp." />

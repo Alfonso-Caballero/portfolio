@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-glass="4" data-luz="D" data-texto="M">
+<html lang="es" data-glass="A" data-luz="D" data-texto="M">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -19,6 +19,16 @@
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Alfonso Caballero, desarrollador de producto: un rascacielos Art Déco de noche, con la luna detrás" />
 <meta name="twitter:card" content="summary_large_image" />
+<!-- En pantallas con sitio para la torre se ve la versión de ordenador; ?movil enseña esta -->
+<script>
+  (function () {
+    if (/[?&]movil/.test(location.search)) return;
+    var q = matchMedia("(min-width: 1200px) and (min-height: 540px)");
+    var ir = function () { if (q.matches) location.replace("./"); };
+    ir();
+    if (q.addEventListener) q.addEventListener("change", ir);
+  })();
+</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="assets/icono-180.png" />
 <link rel="preload" href="assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin />
@@ -175,7 +185,9 @@
   body::before, body::after { content: ""; position: absolute; z-index: 0; inset: 0; pointer-events: none; }
   main, footer { position: relative; z-index: 1; }
   .bar { z-index: 20; }
-  html[data-glass="4"] body::before { background: repeating-linear-gradient(90deg, var(--w6) 0, var(--w1) 1.3px, transparent 3.0px, var(--d1) 4.7px, var(--d2) 5.6px, var(--w3) 6px); opacity: 0.8; }
+  /* Estriado ancho, el vidrio decorativo del Art Déco: cañas de 28 px con perfil de cilindro. Junta fina y
+     oscura, un brillo suave a un lado y la sombra que crece hacia la junta siguiente */
+  html[data-glass="A"] body::before { background: repeating-linear-gradient(90deg, var(--d2) 0, var(--d1) 1.2px, var(--w1) 4px, var(--w3) 8.5px, var(--w1) 13px, transparent 18px, var(--d1) 26px, var(--d2) 28px); }
   .shot, .part img { box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.5); }
   /* ── La luz de detrás (pruebas): A neutra · B del color de la sección · C además respira · D además alguien cruza */
   html { --lk: 42%; }
@@ -311,18 +323,6 @@
   @media (max-width: 380px) { .dock a { flex-basis: 40px; } .dock a.on { padding-left: 11px; gap: 8px; } }
   @media (max-width: 340px) { .dock a { flex-basis: 36px; } .dock a.on .pane { display: none; } }
   footer { margin-bottom: 0; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-  /* El marco de la ventana: cuatro perfiles de aluminio oscuro cortados a inglete. Cada uno tiene su canto
-     exterior, su cara, el bisel que baja hacia el vidrio y la junta de goma negra. La luz viene de arriba:
-     el bisel de arriba queda en sombra y el de abajo la recoge. El vidrio va rehundido y el marco le da sombra */
-  .frame { --w: clamp(8px, 2.6vw, 12px); --a: calc(var(--w) * 0.1); --b: calc(var(--w) * 0.55); --g: calc(var(--w) * 0.87); --hi: #5a5a62; --face: #2a2a2f; --bev: #131316; --lit: #4a4a52; --lo: #0c0c0e; position: fixed; z-index: 35; top: 0; bottom: 0; left: max(0px, 50vw - 280px); right: max(0px, 50vw - 280px); pointer-events: none; }
-  html[data-mode="noche"] .frame { --hi: #55555f; --face: #232328; --bev: #0a0a0c; --lit: #3c3c45; --lo: #08080a; }
-  .frame i { position: absolute; }
-  .frame i:nth-child(1) { top: 0; left: 0; right: 0; height: var(--w); clip-path: polygon(0 0, 100% 0, calc(100% - var(--w)) 100%, var(--w) 100%); background: linear-gradient(180deg, var(--hi) 0 var(--a), var(--face) var(--a) var(--b), var(--bev) var(--b) var(--g), #000 var(--g)); }
-  .frame i:nth-child(2) { bottom: 0; left: 0; right: 0; height: var(--w); clip-path: polygon(var(--w) 0, calc(100% - var(--w)) 0, 100% 100%, 0 100%); background: linear-gradient(0deg, var(--lo) 0 var(--a), color-mix(in srgb, var(--face) 78%, #000) var(--a) var(--b), var(--lit) var(--b) var(--g), #000 var(--g)); }
-  .frame i:nth-child(3) { top: 0; bottom: 0; left: 0; width: var(--w); clip-path: polygon(0 0, 100% var(--w), 100% calc(100% - var(--w)), 0 100%); background: linear-gradient(90deg, var(--hi) 0 var(--a), color-mix(in srgb, var(--face) 90%, #000) var(--a) var(--b), color-mix(in srgb, var(--bev) 55%, var(--lit)) var(--b) var(--g), #000 var(--g)); }
-  .frame i:nth-child(4) { top: 0; bottom: 0; right: 0; width: var(--w); clip-path: polygon(0 var(--w), 100% 0, 100% 100%, 0 calc(100% - var(--w))); background: linear-gradient(270deg, var(--lo) 0 var(--a), color-mix(in srgb, var(--face) 84%, #000) var(--a) var(--b), color-mix(in srgb, var(--bev) 70%, var(--lit)) var(--b) var(--g), #000 var(--g)); }
-  .frame::after { content: ""; position: absolute; inset: var(--w); box-shadow: inset 0 9px 12px -7px rgba(0, 0, 0, 0.42), inset 7px 0 12px -9px rgba(0, 0, 0, 0.28), inset -5px 0 10px -9px rgba(0, 0, 0, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.35); }
-  html[data-mode="noche"] .frame::after { box-shadow: inset 0 10px 16px -6px #000, inset 8px 0 14px -8px rgba(0, 0, 0, 0.8), inset -6px 0 12px -8px rgba(0, 0, 0, 0.6), inset 0 -1px 0 rgba(255, 255, 255, 0.1); }
   /* La barra de arriba ya no se queda en la portada: se esconde al bajar y vuelve en cuanto subes un poco */
   html { scroll-padding-top: 74px; }
   .bar { position: fixed; z-index: 32; left: 0; right: 0; max-width: 560px; margin: 0 auto; padding: calc(21px + env(safe-area-inset-top)) calc(var(--pad) + 4px) 10px; border-bottom: 1px solid transparent; transition: translate 0.45s var(--ease), background 0.3s, border-color 0.3s; }
@@ -330,6 +330,86 @@
   .bar.away { translate: 0 -110%; }
   .dock { width: min(100% - 2 * var(--pad) - 8px, 508px); }
   html { scroll-padding-top: 10px; }
+  /* ── Pantallas anchas (tableta, ventana estrecha de ordenador, móvil tumbado) ──
+     La ventana ocupa siempre la pantalla entera. Dentro, el contenido se ensancha: el índice de la portada y
+     las cifras se ponen en fila, las capturas se ven las tres a la vez y las listas pasan a dos columnas */
+  @media (min-width: 700px) {
+    :root { --pad: clamp(40px, 7vw, 104px); }
+    body { max-width: none; font-size: 18px; }
+    .bar { max-width: none; }
+    main > section, footer { max-width: 1080px; margin-inline: auto; }
+    section { padding-top: 128px; }
+    .hero { padding-top: 104px; padding-bottom: 34px; }
+    .hero h1 { font-size: clamp(5rem, min(15.5vw, 25svh), 13rem); margin-top: 20px; }
+    .hero .lead { margin-top: 30px; font-size: 1.5rem; max-width: 21em; }
+    .index { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-top: 40px; }
+    .index a { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; padding: 16px 14px 16px 0; font-size: 1rem; white-space: nowrap; border-bottom: 1px solid var(--line); }
+    .index li + li a { padding-left: 14px; border-left: 1px solid var(--line); }
+    .fl { width: 34px; height: 34px; font-size: 11px; }
+    @media (max-width: 999px) {
+      .index a { column-gap: 9px; padding-right: 0; font-size: 15px; }
+      .index li + li a { padding-left: 11px; }
+      .index a > span { display: none; }
+      .fl { width: 28px; height: 28px; font-size: 10px; }
+    }
+    @media (max-width: 799px) {
+      .index a { column-gap: 7px; font-size: 14px; }
+      .index li + li a { padding-left: 8px; }
+      .fl { width: 24px; height: 24px; }
+    }
+    h2 { font-size: clamp(4.8rem, 10vw, 7rem); }
+    .intro { font-size: 1.3rem; max-width: 30em; }
+    .shot { margin-inline: 0; border: 1px solid var(--ink); }
+    .proj h3 { font-size: 5.2rem; margin-top: 40px; }
+    .proj > p { max-width: 36em; font-size: 1.18rem; }
+    .figs { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 36px; }
+    .figs div, .figs div:nth-child(odd), .figs div:nth-child(even) { padding: 20px 16px 18px; border-right: 1px solid var(--line); }
+    .figs div:first-child { padding-left: 0; }
+    .figs div:last-child { border-right: 0; }
+    .figs strong { font-size: 3.4rem; }
+    .cta { max-width: 420px; margin-top: 32px; }
+    .meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 32px; margin-top: 36px; }
+    .meta div { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .proj h4.sub { margin-top: 64px; }
+    .proj h4.sub span, .pager { display: none; }
+    .proj .problem { font-size: 2.5rem; max-width: 22em; }
+    .parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 3vw, 36px); margin-inline: 0; padding-inline: 0; overflow: visible; }
+    .inside details p { max-width: 42em; font-size: 1rem; }
+    .inside summary { font-size: 1.12rem; padding: 20px 0; }
+    .about p { max-width: 36em; font-size: 1.2rem; }
+    .about p:first-of-type { font-size: 2.7rem; max-width: 21em; }
+    .row.skill { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 32px; align-items: start; padding-block: 26px; }
+    .row.skill .tags { margin-top: 6px; }
+    .row:not(.skill) { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: 32px; padding-block: 24px; }
+    .row:not(.skill) header { grid-row: 1 / span 2; flex-direction: column; justify-content: flex-start; gap: 8px; }
+    .row:not(.skill) h3 { grid-column: 2; margin-top: 0; font-size: 1.25rem; }
+    .row:not(.skill) p { grid-column: 2; max-width: 38em; }
+    .mail { display: inline-block; font-size: clamp(2.6rem, 6.4vw, 4.6rem); margin-top: 34px; }
+    .links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; margin-top: 22px; }
+    footer { margin-top: 120px; }
+    /* La silueta sigue siendo una persona, no se ensancha con la pantalla; cruza de lado a lado igual */
+    .light i { width: min(46%, 44vh); }
+    html[data-luz="D"] .light i { animation-name: crossw; }
+  }
+  @keyframes crossw { 0% { transform: translate3d(0, 0, 0); opacity: 1; } 42% { transform: translate3d(165vw, 0, 0); opacity: 1; } 42.1%, 100% { transform: translate3d(165vw, 0, 0); opacity: 0; } }
+  /* Móvil tumbado: poca altura. El nombre va en una sola línea para que portada e índice quepan */
+  @media (min-width: 700px) and (max-height: 520px) {
+    .hero { padding-top: 62px; padding-bottom: 14px; }
+    .hero h1 { display: flex; gap: 0.2em; font-size: min(10.4vw, 27svh); margin-top: 6px; }
+    .hero .lead { margin-top: 10px; font-size: 1.1rem; max-width: none; }
+    .index { padding-top: 12px; }
+    .index a { padding-block: 8px; }
+    section { padding-top: 84px; }
+  }
+  /* Con ratón, lo que se pulsa responde también al pasar por encima */
+  @media (hover: hover) {
+    .index a:hover .fl { background: var(--c); border-color: var(--c); color: #0b0b0c; }
+    .index a:hover > span { translate: 0 4px; color: var(--c); }
+    .dock a:hover { background: color-mix(in srgb, var(--c) 16%, var(--paper)); color: var(--ink); }
+    .links a:hover, .links button:hover, footer .up:hover, .inside summary:hover { color: var(--c); }
+    .cta:hover { background: var(--c); color: #0b0b0c; }
+    .links button, .mode { cursor: pointer; }
+  }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
 </style>
 </head>
@@ -369,7 +449,6 @@
   })();
 </script>
 <header class="bar"><a class="mark" href="#top" id="mark"></a><div><a class="mono" id="cv" download>CV ↓</a><button class="mode" id="mode" aria-label="Modo noche"></button></div></header>
-<div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <nav class="dock" id="dock" aria-label="Secciones"></nav>
 <main id="top"></main>
 <script src="js/data.js?v=20261209"></script>
