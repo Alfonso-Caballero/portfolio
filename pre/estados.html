@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>[pruebas] Estados de la materia</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      body { background: #f7f6f2; color: #0b0b0c; font: 15px/1.45 system-ui, "Segoe UI", sans-serif; padding: 40px clamp(16px, 4vw, 56px) 80px; }
+      header { max-width: 62ch; margin-bottom: 8px; }
+      h1 { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+      h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin: 44px 0 16px; padding-top: 14px; border-top: 1px solid #0b0b0c; }
+      header p, figcaption p { color: #55555a; }
+      a { color: inherit; }
+      section { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 30px 24px; }
+      figure { min-width: 0; }
+      canvas { display: block; width: 100%; aspect-ratio: 16 / 10; background: #f7f6f2; border: 1px solid #0b0b0c1f; touch-action: pan-y; cursor: pointer; }
+      figcaption { margin-top: 9px; display: grid; grid-template-columns: 2.2em 1fr; }
+      figcaption b { font-weight: 600; }
+      figcaption span { color: #8a8a90; font-variant-numeric: tabular-nums; }
+      figcaption p { grid-column: 2; font-size: 14px; }
+      body.una { padding: 0; } body.una header, body.una h2, body.una figcaption { display: none; } body.una section { display: block; } body.una figure { display: none; }
+      body.una figure.sola { display: block; } body.una canvas { height: 100vh; aspect-ratio: auto; border: 0; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Estados de la materia</h1>
+      <p>La misma palabra hecha de veintisiete materias distintas. Pasa el ratón por encima de cada una y pulsa para que cambie de palabra. Antes: <a href="fluidos.html">fluidos</a> y <a href="materia.html">ferrofluido, materia activa, granular y la mezcla</a>.</p>
+    </header>
+    <main id="m"></main>
+    <script>
+      const DPR = Math.min(devicePixelRatio || 1, 1.5);
+      const WORDS = ["hola", "forma", "viva", "aquí"];
+      const MW = 512, MH = 320;
+
+      // ── La palabra como campo de distancias ───────────────────────────────────────
+      function alphaOf(word, blur) {
+        const c = document.createElement("canvas");
+        c.width = MW; c.height = MH;
+        const x = c.getContext("2d");
+        const font = (s) => `900 ${s}px "Arial Black", "Segoe UI Black", Impact, system-ui, sans-serif`;
+        x.font = font(100);
+        x.font = font(Math.min((100 * MW * 0.76) / x.measureText(word).width, MH * 0.6));
+        x.textAlign = "center"; x.textBaseline = "middle";
+        if (blur) x.filter = `blur(${blur}px)`;
+        x.fillText(word, MW / 2, MH / 2);
+        return x.getImageData(0, 0, MW, MH).data.filter((_, i) => i % 4 === 3);
+      }
+      function chamfer(inside) {
+        const d = new Float32Array(MW * MH).map((_, i) => (inside[i] ? 0 : 1e4));
+        const pass = (x0, x1, y0, y1, s) => {
+          for (let y = y0; y !== y1; y += s)
+            for (let x = x0; x !== x1; x += s) {
+              const i = y * MW + x;
+              let v = d[i];
+              if (x - s >= 0 && x - s < MW) v = Math.min(v, d[i - s] + 1);
+              if (y - s >= 0 && y - s < MH) {
+                v = Math.min(v, d[i - s * MW] + 1);
+                if (x - s >= 0 && x - s < MW) v = Math.min(v, d[i - s * MW - s] + 1.414);
+                if (x + s >= 0 && x + s < MW) v = Math.min(v, d[i - s * MW + s] + 1.414);
+              }
+              d[i] = v;
+            }
+        };
+        pass(0, MW, 0, MH, 1);
+        pass(MW - 1, -1, MH - 1, -1, -1);
+        return d;
+      }
+      function field(word) {
+        const a = alphaOf(word, 0), soft = alphaOf(word, 3);
+        const out = chamfer(Array.from(a, (v) => v > 127)), inn = chamfer(Array.from(a, (v) => v <= 127));
+        const px = new Uint8ClampedArray(MW * MH * 4);
+        for (let i = 0; i < MW * MH; i++) {
+          const sd = inn[i] - out[i] + (a[i] / 255 - 0.5) * (inn[i] + out[i] <= 1.5 ? 1 : 0);
+          px[i * 4] = 128 + sd * 4; px[i * 4 + 1] = soft[i]; px[i * 4 + 2] = 128 + sd; px[i * 4 + 3] = 255;
+        }
+        return new ImageData(px, MW, MH);
+      }
+
+      // ── Un solo contexto de WebGL para todas las piezas; cada una copia su imagen a su lienzo ──
+      const glc = document.createElement("canvas");
+      const gl = glc.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: true });
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      const TEX = WORDS.map((w) => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, field(w));
+        for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+        for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+        return t;
+      });
+      const VS = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(VS, "#version 300 es\nin vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }");
+      gl.compileShader(VS);
+      const HEAD = `#version 300 es
+precision highp float;
+uniform vec2 uRes, uPtr; uniform float uT, uM, uSince, uSpd; uniform sampler2D uA, uB; out vec4 o;
+const vec3 PAPER=vec3(.969,.965,.949), INK=vec3(.043,.043,.047);
+const vec2 ASP=vec2(1.6,1.);
+#define U(v) ((v)/ASP)
+#define L(i) mix(PAPER,INK,clamp(i,0.,1.))
+vec2 dp; float near, tr;
+float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+vec2 hash2(vec2 p){ return vec2(hash(p),hash(p+17.31)); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ return .5*noise(p)+.28*noise(p*2.1+7.)+.15*noise(p*4.3+3.)+.07*noise(p*8.7+1.); }
+float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
+float voro(vec2 p, out vec2 cen, out float edge){ vec2 i=floor(p), f=fract(p), best=i; float d1=9., d2=9.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y), c=g+hash2(i+g); float d=length(c-f);
+    if(d<d1){ d2=d1; d1=d; best=i+c; } else if(d<d2) d2=d; }
+  cen=best; edge=d2-d1; return d1; }
+// Distancia al borde de la palabra, positiva por dentro, en alturas de lienzo. A medio cambio, entre las dos palabras
+float dT(sampler2D s, vec2 uv){ vec4 t=texture(s,uv); float f=(t.r-.50196)*.19922, c=(t.b-.50196)*.79688; return abs(c)<.085?f:c; }
+float D(vec2 uv){ return mix(dT(uA,uv), dT(uB,uv), uM*uM*(3.-2.*uM)); }
+vec2 N(vec2 uv){ float e=.004; return normalize(vec2((D(uv+vec2(e,0))-D(uv-vec2(e,0)))/1.6, D(uv+vec2(0,e))-D(uv-vec2(0,e)))+1e-6); }
+float ink(float d){ float a=1.5/uRes.y; return smoothstep(-a,a,d); }
+vec2 toUV(vec2 P){ return P/ASP+.5; }
+`;
+      const TAIL = `
+void main(){ vec2 uv=gl_FragCoord.xy/uRes, P=(uv-.5)*ASP; dp=P-uPtr; near=exp(-dot(dp,dp)/.03); tr=sin(3.14159*uM); o=vec4(M(uv,P),1.); }`;
+
+      const tiles = [];
+      let host = null;
+      function group(name) {
+        const h = document.createElement("h2");
+        h.textContent = name;
+        host = document.createElement("section");
+        document.getElementById("m").append(h, host);
+      }
+      function tile(id, name, how, body) {
+        const fig = document.createElement("figure");
+        fig.id = id;
+        fig.innerHTML = `<canvas></canvas><figcaption><span>${String(tiles.length + 1).padStart(2, "0")}</span><b>${name}</b><p>${how}</p></figcaption>`;
+        host.append(fig);
+        const cv = fig.firstChild;
+        const t = { id, cv, body, x: cv.getContext("2d"), on: false, ptr: [9, 9], spd: 0, from: 0, word: 0, m: 0, moving: false, since: 99, lastMove: 0 };
+        const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - r.width / 2) / r.height, -(e.clientY - r.top - r.height / 2) / r.height]; };
+        cv.addEventListener("pointermove", (e) => {
+          const p = at(e), now = performance.now();
+          if (t.ptr[0] < 5) t.spd = Math.max(t.spd, Math.min(1, Math.hypot(p[0] - t.ptr[0], p[1] - t.ptr[1]) / Math.max(4, now - t.lastMove) * 1000 / 3.5));
+          t.lastMove = now; t.ptr = p;
+        });
+        cv.addEventListener("pointerleave", () => (t.ptr = [9, 9]));
+        cv.addEventListener("click", (e) => { t.ptr = at(e); if (t.moving) t.from = t.word; t.word = (t.word + 1) % WORDS.length; t.m = 0; t.moving = true; t.since = 0; });
+        new ResizeObserver(() => { cv.width = Math.round(cv.clientWidth * DPR); cv.height = Math.round(cv.clientHeight * DPR); }).observe(cv);
+        new IntersectionObserver(([x]) => (t.on = x.isIntersecting), { rootMargin: "80px" }).observe(cv);
+        tiles.push(t);
+      }
+      function build(t) {
+        const fs = gl.createShader(gl.FRAGMENT_SHADER);
+        gl.shaderSource(fs, HEAD + t.body + TAIL);
+        gl.compileShader(fs);
+        if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) { console.error(t.id, gl.getShaderInfoLog(fs)); return (t.dead = true); }
+        const p = (t.prog = gl.createProgram());
+        gl.attachShader(p, VS); gl.attachShader(p, fs);
+        gl.bindAttribLocation(p, 0, "a");
+        gl.linkProgram(p);
+        t.u = {};
+        for (const n of ["uRes", "uPtr", "uT", "uM", "uSince", "uSpd", "uA", "uB"]) t.u[n] = gl.getUniformLocation(p, n);
+      }
+      let last = performance.now();
+      function loop(now) {
+        requestAnimationFrame(loop);
+        const dt = Math.min(0.04, (now - last) / 1000);
+        last = now;
+        for (const t of tiles) {
+          if (!t.on || !t.cv.width || t.dead) continue;
+          if (!t.prog && build(t)) continue;
+          if (t.moving && (t.m += dt / 1.5) >= 1) { t.moving = false; t.from = t.word; t.m = 0; }
+          t.since += dt;
+          t.spd *= Math.exp(-2.5 * dt);
+          if (glc.width !== t.cv.width || glc.height !== t.cv.height) { glc.width = t.cv.width; glc.height = t.cv.height; }
+          gl.viewport(0, 0, glc.width, glc.height);
+          gl.useProgram(t.prog);
+          gl.uniform2f(t.u.uRes, glc.width, glc.height);
+          gl.uniform2f(t.u.uPtr, t.ptr[0], t.ptr[1]);
+          gl.uniform1f(t.u.uT, now / 1000);
+          gl.uniform1f(t.u.uM, t.m);
+          gl.uniform1f(t.u.uSince, t.since);
+          gl.uniform1f(t.u.uSpd, t.spd);
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TEX[t.from]); gl.uniform1i(t.u.uA, 0);
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, TEX[t.word]); gl.uniform1i(t.u.uB, 1);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          t.x.drawImage(glc, 0, 0);
+        }
+      }
+
+      // ═══ SÓLIDOS ═══════════════════════════════════════════════════════════════════
+      group("Sólidos");
+      tile("gelatina", "Gelatina", "Elástico: se deja estirar hacia el ratón y vuelve. Al pulsar, tiembla entera hasta calmarse.", `
+vec3 M(vec2 uv, vec2 P){ float w=exp(-uSince*1.3)*.028;
+  vec2 q=uv+U(vec2(sin(P.y*10.+uT*13.),cos(P.x*8.+uT*11.))*w)+U(dp*near*.55);
+  float d=D(q); return L(ink(d))+.11*smoothstep(.010,.018,d)*smoothstep(.034,.024,d); }`);
+      tile("vidrio", "Vidrio", "Frágil: no se deforma, se parte. Cerca del ratón se agrieta y las esquirlas se separan; al pulsar estalla y se recompone en la otra palabra.", `
+vec3 M(vec2 uv, vec2 P){ vec2 c; float e; voro(P*10.,c,e);
+  float amt=near*.05+tr*.32; vec2 off=(hash2(c)-.5)*amt; off+=normalize(c/10.-uPtr+1e-4)*near*.02;
+  float d=D(uv-U(off)); float crack=smoothstep(.0,.05,e);
+  return L(ink(d)*mix(1.,crack,clamp(near*2.5+tr*4.,0.,1.))); }`);
+      tile("cristal", "Cristal", "Crece por facetas, como la escarcha o un mineral. Cada cara refleja un gris distinto; el ratón las hace destellar.", `
+vec3 M(vec2 uv, vec2 P){ vec2 c; float e; voro(P*17.,c,e); float h=hash(c);
+  float d=D(toUV(c/17.)); float grow=step(h*.8, 1.-tr*1.0);
+  float in_=step(-.006,d)*grow*smoothstep(.0,.035,e);
+  float tone=.05+.32*h*h+near*.5*step(.6,fract(h*7.+uT*.6));
+  return mix(PAPER, vec3(tone), in_); }`);
+      tile("tela", "Tela", "Una lámina que ondea. Las letras son un paño recortado: se arruga con el viento y el ratón lo empuja.", `
+vec3 M(vec2 uv, vec2 P){ float ph=P.x*13.-uT*2.2+sin(P.y*5.+uT*.7)*1.4; float w=sin(ph);
+  vec2 q=uv+U(vec2(.004*cos(ph),.014*w))-U(dp*near*.3);
+  float i=ink(D(q)); return L(i)+i*.13*smoothstep(.2,1.,cos(ph+.6)); }`);
+      tile("arcilla", "Arcilla", "Plástico: el ratón hunde un hoyo de bordes blandos y la masa se aparta, espesa, sin romperse ni salpicar.", `
+vec3 M(vec2 uv, vec2 P){ float r=length(dp); vec2 q=uv+U(normalize(dp+1e-5)*.05*exp(-r*r/.012));
+  float d=smin(D(q), r-.035, .03)+.004*(noise(P*60.)-.5);
+  return L(ink(d))+.06*ink(d)*noise(P*vec2(9.,140.)); }`);
+
+      // ═══ LÍQUIDOS ══════════════════════════════════════════════════════════════════
+      group("Líquidos");
+      tile("nonewton", "No newtoniano", "Maicena con agua. Mueve el ratón despacio y se hunde como en un líquido; muévelo deprisa y la masa se pone dura y se agrieta.", `
+vec3 M(vec2 uv, vec2 P){ float soft=1.-smoothstep(.15,.6,uSpd), r=length(dp);
+  float d0=D(uv), d=mix(d0, smin(d0, r-.06, .07), soft);
+  vec2 c; float e; voro(P*13.,c,e);
+  float crack=1.-(1.-smoothstep(0.,.045,e))*(1.-soft)*exp(-r*r/.06);
+  return L(ink(d)*crack); }`);
+      tile("metal", "Metal líquido", "Mercurio o galio: la palabra con volumen y reflejo de cromo. El ratón mueve la luz y la superficie ondula.", `
+vec3 M(vec2 uv, vec2 P){ vec2 q=uv+U(vec2(sin(P.y*16.+uT*1.5),cos(P.x*14.-uT*1.2))*.0035);
+  float d=D(q), h=clamp(d/.035,0.,1.); vec2 n=-N(q)*(1.-h*h);
+  vec2 l=normalize(vec2(.35,.9)-dp*near*1.5); float s=dot(n,l)*.8+h*.25;
+  vec3 c=INK+vec3(.92)*smoothstep(.42,.52,s)*smoothstep(.86,.72,s)+vec3(.28)*smoothstep(-.25,-.6,s);
+  return mix(PAPER,c,ink(d)); }`);
+      tile("rocio", "Rocío", "Condensación: la palabra no es una mancha, son gotas sueltas que se han posado. El ratón las barre.", `
+vec3 M(vec2 uv, vec2 P){ vec3 col=PAPER;
+  for(int k=0;k<2;k++){ float s=k==0?19.:41.; vec2 c; float e; float f=voro(P*s+float(k)*7.,c,e)/s; c-=float(k)*7.;
+    float h=hash(c+3.), r=(.25+.22*h)/s*(1.-near*1.2)*(1.-tr*.8);
+    float in_=step(.004,D(toUV(c/s)));
+    float drop=in_*smoothstep(r,r-.0025,f);
+    vec3 dc=mix(vec3(.80),INK,smoothstep(r*.45,r,f));
+    dc+=.9*smoothstep(.006,.0,length((P*s-c)/s-vec2(-.3,.3)*r));
+    col=mix(col,dc,drop); }
+  return col; }`);
+      tile("espuma", "Espuma", "Pompas apretadas: solo existen las paredes. Las celdas se reacomodan despacio y el ratón las revienta.", `
+vec3 M(vec2 uv, vec2 P){ vec2 c; float e; voro(P*15.+vec2(sin(uT*.2),uT*.05)*.6,c,e);
+  float d=D(uv); float pop=step(near*1.4, hash(c)+.15);
+  float wall=smoothstep(.07,.03,e)*pop;
+  float i=ink(d)*max(wall, smoothstep(.006,.003,d));
+  return L(i); }`);
+      tile("lava", "Lava", "Costra negra con el interior al rojo: las grietas se abren y se cierran solas, y el ratón las calienta.", `
+vec3 M(vec2 uv, vec2 P){ vec2 q=uv+U(vec2(fbm(P*4.+uT*.1)-.5,fbm(P*4.-uT*.1+5.)-.5)*.02);
+  float d=D(q); float c=abs(fbm(P*7.+vec2(uT*.06,-uT*.04)+fbm(P*3.)*1.5)-.5);
+  float glow=smoothstep(.07-near*.05,.0,c-near*.05)*smoothstep(.0,.02,d);
+  vec3 col=mix(INK, mix(vec3(1.,.28,.03),vec3(1.,.85,.4),glow*glow), glow);
+  return mix(PAPER,col,ink(d)); }`);
+
+      // ═══ GASES ═════════════════════════════════════════════════════════════════════
+      group("Gases");
+      tile("humo", "Humo", "La palabra arde sin llama: suelta volutas que suben, se enroscan y se deshacen. El ratón las aparta.", `
+vec3 M(vec2 uv, vec2 P){ float dens=0.;
+  for(int k=1;k<=9;k++){ float h=(float(k)-hash(gl_FragCoord.xy+uT))/9.;
+    vec2 off=vec2((fbm(vec2(P.x*3.,P.y*3.-uT*.35)+h*1.7)-.5)*.42*h + sign(dp.x)*near*h*.12, h*.42);
+    dens+=smoothstep(-.03-h*.06,.01,D(uv-U(off)))*(1.-h)*(1.-h)*.42; }
+  return L(max(ink(D(uv)), min(dens,.8)*.75)); }`);
+      tile("vapor", "Vapor", "Sublimación: el borde se deshace en partículas que suben y desaparecen. Con el ratón cerca, se evapora más deprisa.", `
+vec3 M(vec2 uv, vec2 P){ float eat=.012+near*.05+tr*.05; float core=ink(D(uv)-eat);
+  vec2 g=floor(P*130.); float ph=fract(hash(g)+uT*.22);
+  float ds=D(uv-U(vec2((hash(g+2.)-.5)*.04*ph, ph*.16)));
+  float dot_=step(0.,ds)*step(ds,eat+.01)*step(.5,hash(g+5.))*(1.-ph);
+  return L(max(core,dot_)); }`);
+      tile("fuego", "Fuego", "La palabra al blanco vivo y las llamas subiendo de ella. Sobre negro.", `
+vec3 M(vec2 uv, vec2 P){ float f=-1.;
+  for(int k=0;k<8;k++){ float h=float(k)/7.;
+    vec2 off=vec2((noise(vec2(P.x*9.,P.y*7.-uT*3.)+h*3.)-.5)*.10*h, h*(.20+near*.12));
+    f=max(f, D(uv-U(off))-h*.045); }
+  float fl=smoothstep(-.03,.02,f), core=ink(D(uv));
+  vec3 col=INK+vec3(1.,.33,.04)*fl+vec3(.9,.6,.2)*fl*fl*.6;
+  return mix(col, vec3(1.,.97,.9), core); }`);
+      tile("niebla", "Niebla", "Sin borde: la palabra es solo un sitio donde la niebla es más densa. Respira, y el ratón la despeja.", `
+vec3 M(vec2 uv, vec2 P){ float n=fbm(P*3.+vec2(uT*.07,uT*.03)+fbm(P*2.-uT*.05)*1.2);
+  float d=D(uv+U(vec2(n-.5)*.05));
+  float dens=smoothstep(-.09,.04,d)*(.45+.75*n)*(1.-near*.9)*(.85+.15*sin(uT*.8));
+  return L(dens*.92); }`);
+
+      // ═══ ELÉCTRICOS Y MAGNÉTICOS ═══════════════════════════════════════════════════
+      group("Eléctricos y magnéticos");
+      tile("plasma", "Plasma", "Gas ionizado, como en una bola de plasma: la palabra brilla y lanza filamentos hacia el ratón.", `
+vec3 M(vec2 uv, vec2 P){ float d=D(uv), r=length(dp), a=atan(dp.y,dp.x);
+  float n=fbm(vec2(a*2.5+sin(uT*.7)*.6, r*5.-uT*2.)+fbm(P*4.+uT*.3)*1.2);
+  float fil=pow(1.-abs(n-.5)*2.,18.)*exp(-r*4.5)*step(d,.0)*exp(-max(-d,0.)*5.);
+  float idle=pow(1.-abs(fbm(P*6.+vec2(0.,uT*.5))-.5)*2.,22.)*exp(-abs(d)*38.);
+  float glow=exp(-abs(d)*55.)*(.75+.25*sin(uT*17.+P.x*20.));
+  vec3 v=vec3(.55,.3,1.);
+  return INK*.6+v*(glow*.9+fil*2.2+idle*1.4)+vec3(1.)*(fil*.9+smoothstep(.004,.0,abs(d))*.8)+v*.10*ink(d); }`);
+      tile("neon", "Neón", "Gas noble en un tubo: la palabra es solo su contorno encendido, con el halo y el parpadeo de un rótulo.", `
+vec3 M(vec2 uv, vec2 P){ float d=D(uv); float seg=floor(P.x*4.);
+  float fl=mix(1., step(.35,noise(vec2(uT*22.,seg))), clamp(near*1.6+tr,0.,1.))*(.93+.07*sin(uT*50.));
+  float tube=smoothstep(.007,.003,abs(d)); vec3 c=vec3(1.,.22,.12);
+  return INK+c*(tube*1.2+exp(-abs(d)*38.)*.55+exp(-abs(d)*9.)*.12)*fl+vec3(1.)*tube*.55*fl; }`);
+      tile("limaduras", "Limaduras de hierro", "Un imán bajo el papel: el polvo de hierro dibuja las líneas del campo alrededor de la palabra. El ratón es otro imán.", `
+vec3 M(vec2 uv, vec2 P){ float d=D(uv), f=smin(-d, length(dp)-.02, .06);
+  float lines=smoothstep(.55,.9,sin(f*210.));
+  float grain=step(.42,noise(P*vec2(170.,170.)+floor(f*33.)*5.));
+  float fade=exp(-max(f,0.)*7.5)*step(0.,f);
+  return L(max(ink(d), lines*grain*fade)); }`);
+      tile("iman", "Erizo magnético", "Ferrofluido visto de perfil: el contorno entero se eriza en púas que respiran y que crecen hacia el ratón.", `
+vec3 M(vec2 uv, vec2 P){ float d=D(uv); vec2 n=N(uv); vec2 C=P-n*d;
+  float s=pow(noise(C*95.),1.6), len=(.012+.018*(.5+.5*sin(uT*1.3+C.x*9.))+near*.07)*s;
+  float out_=max(-d,0.);
+  return L(max(ink(d), step(out_,len)*smoothstep(1.,.2,out_/max(len,1e-4)))); }`);
+
+      // ═══ ESPACIALES ════════════════════════════════════════════════════════════════
+      group("Espaciales");
+      tile("agujero", "Agujero negro", "La palabra no emite nada: se ve por el anillo de luz que la rodea y por cómo tuerce las estrellas. El ratón es otra masa que lo curva todo.", `
+vec3 M(vec2 uv, vec2 P){ float r=length(dp); vec2 pull=normalize(dp+1e-5)*.004/(r*r+.012);
+  vec2 q=uv-U(pull); float d=D(q); vec2 n=N(q);
+  vec2 S=(q-.5)*ASP+n*.03*exp(-abs(d)*22.); vec2 g=floor(S*70.);
+  float star=step(.972,hash(g))*smoothstep(.35,.0,length(fract(S*70.)-.5))*(.6+.4*sin(uT*2.+hash(g)*40.));
+  float ring=exp(-abs(d+.003)*190.)*(.55+.45*n.x)+exp(-abs(d+.012)*70.)*.18;
+  vec3 col=vec3(.02,.02,.035)+vec3(star)*(1.-ink(d+.004))+vec3(1.,.82,.58)*ring*1.5;
+  return col; }`);
+      tile("polvo", "Polvo estelar", "Una nebulosa: la palabra es donde hay más estrellas y más gas. No tiene borde; el ratón las dispersa.", `
+vec3 M(vec2 uv, vec2 P){ float d=D(uv+U(dp*near*.4)); float dens=smoothstep(-.07,.03,d)*(1.-near*.6);
+  vec3 col=vec3(.02,.02,.035);
+  for(int k=0;k<3;k++){ float s=60.+float(k)*70.; vec2 g=floor(P*s);
+    float st=step(1.-(.012+.42*dens), hash(g+float(k)*9.))*smoothstep(.45,.0,length(fract(P*s)-.5-(hash2(g)-.5)*.5));
+    col+=vec3(.9,.92,1.)*st*(.5+.5*sin(uT*(1.5+hash(g)*3.)+hash(g)*30.))*(k==0?1.:.6); }
+  float gas=fbm(P*4.+uT*.03)*dens;
+  return col+vec3(.25,.3,.9)*gas*.35+vec3(.9,.3,.5)*gas*gas*.25; }`);
+      tile("ingravido", "Gravedad cero", "Un líquido sin peso: no cae ni se posa. La palabra se bambolea, suelta esferas que flotan a la deriva y vuelve a tragárselas.", `
+vec3 M(vec2 uv, vec2 P){ vec2 q=uv+U(vec2(sin(uT*.7+P.y*4.),cos(uT*.6+P.x*3.))*.012);
+  float d=D(q)+.006*sin(uT*1.1+P.x*7.+P.y*5.);
+  for(int i=0;i<7;i++){ float k=float(i);
+    vec2 c=vec2(.62*sin(uT*.13*(1.+k*.21)+k*2.3), .36*cos(uT*.11*(1.+k*.17)+k*1.7));
+    float rr=.022+.02*hash(vec2(k,1.))+.006*sin(uT*2.+k);
+    d=-smin(-d, -(rr-length(P-c)), .035); }
+  d=smin(d, length(dp)-.045, .03);
+  float i=ink(d); return L(i)+i*.5*smoothstep(.012,.0,abs(d-.014))*.2; }`);
+      tile("corona", "Corona solar", "Un eclipse: la palabra tapa una estrella y lo único que se ve es la corona, en rayos que salen del borde.", `
+vec3 M(vec2 uv, vec2 P){ float d=D(uv); vec2 n=N(uv); vec2 C=P-n*d;
+  float rays=.55*noise(C*24.+uT*.12)+.45*noise(C*75.-uT*.2); float out_=max(-d,0.);
+  float cor=exp(-out_*(5.+16.*(1.-rays))-near*0.)*(1.+near*1.2)*step(d,0.);
+  float rim=exp(-abs(d)*260.);
+  return vec3(.015,.015,.02)+vec3(1.,.96,.88)*(cor*.95+rim)+vec3(1.,.45,.2)*cor*cor*.25; }`);
+
+      // ═══ VIVOS ═════════════════════════════════════════════════════════════════════
+      group("Vivos");
+      tile("pelo", "Pelo", "A la palabra le crece pelo. Se mece con el aire y se eriza cuando el ratón se acerca.", `
+vec3 M(vec2 uv, vec2 P){ float o0=max(-D(uv),0.);
+  vec2 q=uv-U(vec2(sin(uT*1.1+P.y*5.+P.x*2.)*.5, -.35)*o0*.9);
+  float d=D(q); vec2 n=N(q); vec2 C=(q-.5)*ASP-n*d; float out_=max(-d,0.);
+  float len=.035+.055*noise(C*30.)+near*.07;
+  float strand=noise(C*vec2(260.,260.));
+  float hair=step(out_,len)*step(out_/len, strand*1.25);
+  return L(max(ink(d), hair)); }`);
+      tile("coral", "Coral", "Un tejido que se organiza solo: canales que serpentean por dentro de la palabra y se desplazan despacio. El ratón los ensancha.", `
+vec3 M(vec2 uv, vec2 P){ float d=D(uv); float v=fbm(P*9.+vec2(uT*.04,-uT*.03)+fbm(P*5.+3.)*.9);
+  float ch=smoothstep(.016+near*.05,.030+near*.05,abs(fract(v*5.)-.5)*.2);
+  return L(ink(d)*ch); }`);
+      tile("celulas", "Células", "Un organismo: la palabra está hecha de células que laten, cada una con su núcleo, y se dividen al pulsar.", `
+vec3 M(vec2 uv, vec2 P){ float s=mix(13.,26.,tr); vec2 c; float e; float f=voro(P*s+vec2(sin(uT*.3),cos(uT*.25))*.3,c,e);
+  float d=D(uv); float beat=.5+.5*sin(uT*2.2+hash(c)*6.283);
+  float wall=smoothstep(.10+.05*beat,.04,e);
+  float nuc=smoothstep(.20+near*.2,.14+near*.2,f)*step(.25,hash(c+1.));
+  float body=.16+.10*beat;
+  return L(ink(d)*max(max(wall,nuc),body)); }`);
+
+      // ═══ CAMBIOS DE FASE ═══════════════════════════════════════════════════════════
+      group("Cambios de fase");
+      tile("cera", "Cera que se derrite", "De sólido a líquido: tras cada cambio la palabra aguanta un momento y empieza a chorrear. El ratón es la llama.", `
+vec3 M(vec2 uv, vec2 P){ float m=(.25+.75*noise(vec2(P.x*11.,3.)))*(.03+.17*smoothstep(.5,7.,uSince))+near*.10;
+  float d=-1.;
+  for(int k=0;k<10;k++){ float h=float(k)/9.; d=max(d, D(uv+U(vec2(0.,h*m)))-h*h*.05+.012*h*(1.-h)*4.); }
+  float i=ink(d); return L(i)+i*.09*smoothstep(.010,.016,d)*smoothstep(.03,.022,d); }`);
+      tile("hielo", "Hielo", "De líquido a sólido: la escarcha avanza en agujas desde el borde hacia fuera y se retira donde está el ratón, que da calor.", `
+vec3 M(vec2 uv, vec2 P){ float d=D(uv); vec2 n=N(uv); vec2 C=P-n*d; float out_=max(-d,0.);
+  float grow=(.02+.07*smoothstep(0.,6.,uSince))*(1.-near*1.3);
+  float needle=pow(noise(C*70.),2.2)+.35*pow(noise(C*190.),3.);
+  float frost=step(out_, grow*needle*1.6)*step(.0,grow);
+  float body=ink(d);
+  vec3 ice=mix(vec3(.80,.86,.92), vec3(.55,.66,.80), noise(P*40.));
+  return mix(mix(PAPER, ice, frost*(1.-body)), INK, body); }`);
+
+      const una = new URLSearchParams(location.search).get("solo");
+      if (una && document.getElementById(una)) { document.body.classList.add("una"); document.getElementById(una).classList.add("sola"); }
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>
