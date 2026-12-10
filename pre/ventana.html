@@ -29,10 +29,12 @@
   .bar b { font: 600 13px "Geist", sans-serif; background: var(--ink); color: #0a0c10; padding: 8px 9px; letter-spacing: 0.02em; }
   html:not([data-mode="noche"]) .bar b { color: #f1efe9; }
   .bar div { display: flex; gap: 8px; }
-  .bar button { font: 400 11px/1 "Geist Mono", ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); background: rgba(128, 128, 128, 0.14); border: 1px solid var(--line); padding: 9px 11px; }
+  .bar button { font: 400 10px/1 "Geist Mono", ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); background: rgba(128, 128, 128, 0.14); border: 1px solid var(--line); padding: 9px 9px; }
   .hero { position: relative; z-index: 2; height: 100svh; display: flex; flex-direction: column; padding: 96px var(--pad) calc(26px + env(safe-area-inset-bottom)); pointer-events: none; }
   .hero h1 { font: 400 clamp(4.6rem, 23.5vw, 8.4rem)/0.86 "Instrument Serif", Georgia, serif; letter-spacing: -0.035em; margin: 18px 0 0 -3px; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.35); }
   html:not([data-mode="noche"]) .hero h1 { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
+  /* Con el nombre escrito en el vaho, el de texto se queda solo para lectores de pantalla y para medir */
+  html[data-nombre="vaho"] .hero h1 { color: transparent; text-shadow: none; }
   .hero .lead { margin-top: 26px; font-size: 1.22rem; line-height: 1.35; max-width: 19em; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.4); }
   html:not([data-mode="noche"]) .hero .lead { text-shadow: none; }
   .index { margin-top: auto; list-style: none; padding: 0; pointer-events: auto; }
@@ -50,10 +52,10 @@
 <canvas id="menudas" aria-hidden="true"></canvas>
 <canvas id="agua" aria-hidden="true"></canvas>
 <div class="cristal" aria-hidden="true"></div>
-<div class="bar"><b>AC</b><div><button id="llover">Llover</button><button id="modo">Día / noche</button></div></div>
+<div class="bar"><b>AC</b><div><button id="escribir">Escribir</button><button id="llover">Llover</button><button id="modo">Día / noche</button></div></div>
 <main class="hero">
   <p class="mono">Desarrollador de producto — Madrid</p>
-  <h1>Alfonso<br />Caballero.</h1>
+  <h1><span>Alfonso</span><br /><span>Caballero.</span></h1>
   <p class="lead">Diseño y construyo productos digitales completos, de la idea al servidor.</p>
   <ul class="index">
     <li><a href="#"><b>01</b>Proyectos<span>↓</span></a></li>
@@ -80,7 +82,7 @@
   const fog = document.createElement("canvas"), gctx = fog.getContext("2d");
   const LO = 38, WET = 7000, BEAD = 11000, CLEAR = 16000, WIPE = 15000;
   let W = 0, H = 0, d = 1, PW = 0, PH = 0, FW = 0, FH = 0, scene = null, spr = null, raw = new Uint8Array(1);
-  let S = [], M = [], T = [], strokes = [], cur = null, prev = [], raf = 0, timer = 0, all = true, fogDirty = true, lastFog = 0, lastT = 0;
+  let NAME = null, wr = -1, dripped = false, S = [], M = [], T = [], strokes = [], cur = null, prev = [], raf = 0, timer = 0, all = true, fogDirty = true, lastFog = 0, lastT = 0;
   const night = () => root.dataset.mode === "noche";
   const kick = () => { clearTimeout(timer); timer = 0; raf ||= requestAnimationFrame(frame); };
 
@@ -156,9 +158,14 @@
     const dots = (FW * FH) / 9;
     gctx.fillStyle = n ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.2)"; for (let i = 0; i < dots; i++) gctx.fillRect(rand(i + 900) * FW, rand(i + 1900) * FH, 1, 1);
     gctx.fillStyle = n ? "rgba(0,0,0,0.12)" : "rgba(30,40,50,0.07)"; for (let i = 0; i < dots; i++) gctx.fillRect(rand(i + 3900) * FW, rand(i + 4900) * FH, 1, 1);
-    // Más cargado abajo, donde el cristal está más frío
-    const a = gctx.createLinearGradient(0, 0, 0, FH); a.addColorStop(0, "rgba(0,0,0,0.06)"); a.addColorStop(0.45, "rgba(0,0,0,0.2)"); a.addColorStop(0.8, "rgba(0,0,0,0.5)"); a.addColorStop(1, "rgba(0,0,0,0.72)");
-    gctx.globalCompositeOperation = "destination-in"; gctx.fillStyle = a; gctx.fillRect(0, 0, FW, FH); gctx.globalCompositeOperation = "source-over";
+    const bx = NAME ? NAME.cx : W * 0.45, by = NAME ? NAME.cy : H * 0.3, rx = NAME ? NAME.rx : W * 0.6, ry = NAME ? NAME.ry : H * 0.16;
+    const breath = (c, a0, a1, col) => { c.save(); c.translate(bx, by); c.scale(1, ry / rx); const g = c.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, col + a0 + ")"); g.addColorStop(0.62, col + a1 + ")"); g.addColorStop(1, col + "0)"); c.fillStyle = g; c.fillRect(-rx, -rx, rx * 2, rx * 2); c.restore(); };
+    breath(gctx, n ? 0.5 : 0.62, n ? 0.4 : 0.5, n ? "rgba(176,188,210," : "rgba(242,244,246,");
+    // Más cargado abajo, donde el cristal está más frío, y en el aliento
+    const mk = document.createElement("canvas"); mk.width = FW; mk.height = FH; const mx = mk.getContext("2d");
+    const a = mx.createLinearGradient(0, 0, 0, FH); a.addColorStop(0, "rgba(0,0,0,0.06)"); a.addColorStop(0.45, "rgba(0,0,0,0.2)"); a.addColorStop(0.8, "rgba(0,0,0,0.5)"); a.addColorStop(1, "rgba(0,0,0,0.72)");
+    mx.fillStyle = a; mx.fillRect(0, 0, FW, FH); mx.globalCompositeOperation = "lighter"; breath(mx, 0.9, 0.78, "rgba(0,0,0,");
+    gctx.globalCompositeOperation = "destination-in"; gctx.drawImage(mk, 0, 0); gctx.globalCompositeOperation = "source-over";
     fogDirty = true;
   }
 
@@ -177,8 +184,30 @@
     c.restore();
   }
 
+  // El nombre, escrito con el dedo en el vaho: se mide sobre el título real y se traza letra a letra
+  function measureName() {
+    const h1 = document.querySelector(".hero h1"), size = parseFloat(getComputedStyle(h1).fontSize), font = `400 ${size}px "Instrument Serif", Georgia, serif`;
+    vctx.font = font; const mt = vctx.measureText("Hg"), asc = mt.fontBoundingBoxAscent || size * 0.92, desc = mt.fontBoundingBoxDescent || size * 0.3;
+    const lines = [...h1.querySelectorAll("span")].map((s) => { const r = s.getBoundingClientRect(); return { t: s.textContent, x: r.left, y: r.top + (r.height - asc - desc) / 2 + asc, w: r.width }; });
+    const x0 = Math.min(...lines.map((l) => l.x)), x1 = Math.max(...lines.map((l) => l.x + l.w)), y0 = lines[0].y - size * 0.75, y1 = lines[lines.length - 1].y + size * 0.2;
+    NAME = { font, size, ls: -0.035 * size, lines, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, rx: (x1 - x0) * 0.78, ry: (y1 - y0) * 0.95 };
+    root.dataset.nombre = "vaho";
+  }
+  // p va de 0 a 1: la yema avanza por cada línea y deja la letra limpia a su paso
+  function drawName(c, p, fill) {
+    const N = NAME, n = N.lines.length;
+    c.font = N.font; c.textBaseline = "alphabetic"; c.lineJoin = "round";
+    N.lines.forEach((l, i) => {
+      const q = Math.min(1, p * n - i); if (q <= 0) return;
+      c.save();
+      if (q < 1) { const ex = l.x - 12 + (l.w + 24) * q; c.beginPath(); c.rect(l.x - 12, l.y - N.size, ex - l.x + 12, N.size * 1.4); c.arc(ex, l.y - N.size * 0.34 + Math.sin(q * 16) * N.size * 0.22, N.size * 0.2, 0, 6.2832); c.clip(); }
+      let x = l.x; for (const ch of l.t) { if (fill) c.fillText(ch, x, l.y); c.strokeText(ch, x, l.y); x += c.measureText(ch).width + N.ls; }
+      c.restore();
+    });
+  }
+
   function layout() {
-    W = innerWidth; H = innerHeight; d = Math.min(devicePixelRatio || 1, 1.5); PW = Math.round(W * d); PH = Math.round(H * d); FW = Math.ceil(W / 2); FH = Math.ceil(H / 2);
+    W = innerWidth; H = innerHeight; d = Math.min(devicePixelRatio || 1, 1.5); PW = Math.round(W * d); PH = Math.round(H * d); FW = W; FH = H;
     for (const c of [fuera, agua, off, menudas]) { c.width = PW; c.height = PH; }
     for (const c of [vaho, fog]) { c.width = FW; c.height = FH; }
     // Perfil de la gota: una parábola, para que la desviación crezca del centro al borde como en una lente
@@ -194,6 +223,7 @@
       return { x, y, hx: x, hy: y, r, r0: r, B, grow: 1, run: false, vx: 0, vy: 0, path: null };
     });
     T = []; strokes = []; cur = null; prev = []; all = true;
+    if (NAME) measureName();
     drawScene(); buildFog(); drawMicro(0, W); kick();
   }
 
@@ -224,7 +254,10 @@
   function frame() {
     raf = 0;
     const now = performance.now(), dt = Math.min(80, now - (lastT || now)), R = []; lastT = now;
-    let fast = !!cur, slow = false;
+    const writing = NAME && wr >= 0 && now - wr < 3000;
+    let fast = !!cur || writing, slow = false;
+    // Al acabar de escribir, de los trazos se descuelgan un par de gotas
+    if (NAME && wr >= 0 && !dripped && now - wr > 3000) { dripped = true; if (!reduce) NAME.lines.slice(-1).forEach((l) => [0.22, 0.71].forEach((u, i) => { const q = { x: l.x + l.w * u, y: l.y + 2, r: 4.4, r0: 4.4, B: [[0, 0, 1]], grow: 1, run: false, vx: 0, vy: 0, path: null }; q.hx = q.x; q.hy = q.y; S.push(q); setTimeout(() => { release(q); kick(); }, 300 + i * 900); })); }
     for (const q of S) {
       if (q.run) {
         // En carrera: coge velocidad, se frena a tirones y baja casi recta, dejando su reguero
@@ -281,7 +314,7 @@
     // El vaho: se pinta entero y se le quita lo que han limpiado los regueros y el dedo; con el tiempo vuelve
     strokes = strokes.filter((s) => s === cur || now - s.t < WIPE);
     const live = T.length || strokes.length;
-    if ((live || fogDirty) && (fast || fogDirty || now - lastFog > 90)) {
+    if ((live || fogDirty || writing) && (fast || fogDirty || now - lastFog > 90)) {
       const k = FW / W, v = vctx;
       v.setTransform(1, 0, 0, 1, 0, 0); v.globalAlpha = 1; v.globalCompositeOperation = "copy"; v.drawImage(fog, 0, 0);
       v.globalCompositeOperation = "destination-out"; v.setTransform(k, 0, 0, k, 0, 0); v.lineJoin = "round";
@@ -299,6 +332,12 @@
         const f = s === cur ? 1 : Math.min(1, (1 - (now - s.t) / WIPE) * 1.6), P = s.pts;
         v.beginPath(); v.moveTo(P[0].x, P[0].y); for (let i = 1; i < P.length; i++) v.lineTo(P[i].x, P[i].y); if (P.length === 1) v.lineTo(P[0].x + 0.1, P[0].y);
         for (let j = 0; j < 6; j++) { v.globalAlpha = f * 0.3; v.lineWidth = 70 - j * 7; v.stroke(); }
+      }
+      if (NAME && wr >= 0 && now >= wr) {
+        const p = reduce ? 1 : Math.min(1, (now - wr) / 2600);
+        v.globalAlpha = 0.95; v.fillStyle = v.strokeStyle = "#000"; v.lineWidth = NAME.size * 0.04; drawName(v, p, true);
+        // Por la letra limpia se ve la calle sin velo: más honda y más oscura que el vaho que la rodea
+        v.globalCompositeOperation = "destination-over"; v.globalAlpha = 1; v.fillStyle = v.strokeStyle = night() ? "rgba(3,5,9,0.62)" : "rgba(26,32,40,0.66)"; drawName(v, p, true);
       }
       v.globalCompositeOperation = "source-over"; v.globalAlpha = 1; lastFog = now; fogDirty = !!live;
     }
@@ -324,7 +363,10 @@
   });
   let rt = 0; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 150); });
   layout();
-  setTimeout(() => rain(2), 900); setTimeout(ambient, 7000);
+  const write = () => { wr = performance.now() + 500; dripped = false; fogDirty = true; setTimeout(kick, 500); kick(); };
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { measureName(); buildFog(); write(); });
+  $("escribir").addEventListener("click", write);
+  setTimeout(() => rain(2), 4200); setTimeout(ambient, 9000);
 </script>
 </body>
 </html>
