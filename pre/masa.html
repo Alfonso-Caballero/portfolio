@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>[pruebas] Masa</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      body { --bg: #f7f6f2; --fg: #0b0b0c; --mid: #6a6a70; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; padding: 32px clamp(16px, 4vw, 56px) 80px; transition: background 0.4s, color 0.4s; }
+      body.dark { --bg: #08080a; --fg: #f1f0ec; --mid: #8d8d94; }
+      header { display: flex; gap: 24px; align-items: baseline; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; }
+      h1 { font-size: 20px; font-weight: 600; }
+      header p { color: var(--mid); max-width: 60ch; }
+      button { font: inherit; color: var(--fg); background: none; border: 1px solid var(--fg); padding: 7px 14px; border-radius: 99px; cursor: pointer; }
+      main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 34px 26px; }
+      figure { min-width: 0; }
+      canvas { display: block; width: 100%; aspect-ratio: 16 / 10; touch-action: pan-y; cursor: pointer; }
+      figcaption { margin-top: 8px; display: grid; grid-template-columns: 2.2em 1fr; }
+      figcaption b { font-weight: 600; }
+      figcaption span, figcaption p { color: var(--mid); }
+      figcaption p { grid-column: 2; }
+      body.una { padding: 0; } body.una header, body.una figcaption { display: none; } body.una main { display: block; } body.una figure { display: none; }
+      body.una figure.sola { display: block; } body.una canvas { height: 100vh; aspect-ratio: auto; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Masa</h1>
+        <p>Cuatro candidatas a ser el elemento: una sola materia en el centro. Acerca el ratón y pulsa.</p>
+      </div>
+      <button id="fondo">Fondo negro</button>
+    </header>
+    <main id="m"></main>
+    <script>
+      const DPR = Math.min(devicePixelRatio || 1, 1.5);
+      const Q = new URLSearchParams(location.search);
+      const tiles = [];
+      let dark = Q.has("negro");
+      const setDark = () => { document.body.classList.toggle("dark", dark); document.getElementById("fondo").textContent = dark ? "Fondo blanco" : "Fondo negro"; };
+      document.getElementById("fondo").onclick = () => { dark = !dark; setDark(); };
+      setDark();
+
+      const QUAD = "#version 300 es\nin vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }";
+      function tile(id, name, how, setup) {
+        const fig = document.createElement("figure");
+        fig.id = id;
+        fig.innerHTML = `<canvas></canvas><figcaption><span>${String(tiles.length + 1).padStart(2, "0")}</span><b>${name}</b><p>${how}</p></figcaption>`;
+        document.getElementById("m").append(fig);
+        const cv = fig.firstChild;
+        const gl = cv.getContext("webgl2", { antialias: true, alpha: false });
+        const t = { id, cv, gl, on: false, raw: [0, 0], inside: false, ptr: [0, 0], pres: 0, pulse: 0, dk: dark ? 1 : 0 };
+        t.program = (vs, fs) => {
+          const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(id, gl.getShaderInfoLog(s)); return s; };
+          const p = gl.createProgram();
+          gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+          gl.bindAttribLocation(p, 0, "a");
+          gl.linkProgram(p);
+          const u = {};
+          return { p, u: (n) => (u[n] ??= gl.getUniformLocation(p, n)) };
+        };
+        t.quad = () => {
+          gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(0);
+          gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        };
+        const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - r.width / 2) / r.height, -(e.clientY - r.top - r.height / 2) / r.height]; };
+        cv.addEventListener("pointermove", (e) => { t.raw = at(e); t.inside = true; });
+        cv.addEventListener("pointerleave", () => (t.inside = false));
+        cv.addEventListener("click", (e) => { t.raw = at(e); t.pulse = 1; t.click?.(); });
+        new ResizeObserver(() => { cv.width = Math.round(cv.clientWidth * DPR); cv.height = Math.round(cv.clientHeight * DPR); }).observe(cv);
+        new IntersectionObserver(([x]) => (t.on = x.isIntersecting)).observe(cv);
+        t.draw = setup(t);
+        tiles.push(t);
+      }
+
+      // ── 01 · Masa viscosa: plana, un núcleo y sus gotas ───────────────────────────
+      tile("viscosa", "Masa viscosa", "Plana y sin brillo. Un núcleo con gotas que giran a su alrededor, se le pegan y se despegan estirando un cuello. Persigue al ratón con retraso; al pulsar se abre en gotas y se recoge.", (t) => {
+        const { gl } = t;
+        const pr = t.program(QUAD, `#version 300 es
+precision highp float; uniform vec2 uRes; uniform vec3 uB[14]; uniform float uDark; out vec4 o;
+void main(){ vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y; float f=0.;
+  for(int i=0;i<14;i++){ vec2 d=p-uB[i].xy; f+=uB[i].z*uB[i].z/(dot(d,d)+1e-5); }
+  float a=fwidth(f)*.8; float m=smoothstep(1.-a,1.+a,f);
+  vec3 bg=mix(vec3(.969,.965,.949),vec3(.031,.031,.039),uDark), fg=mix(vec3(.043,.043,.047),vec3(.945,.941,.925),uDark);
+  o=vec4(mix(bg,fg,m),1.); }`);
+        t.quad();
+        const N = 14;
+        const b = Array.from({ length: N }, (_, i) => ({ x: 0, y: 0, vx: 0, vy: 0, r: i === 0 ? 0.15 : i === 13 ? 0.045 : 0.022 + 0.04 * ((i * 0.618) % 1), o: 0.2 + 0.2 * ((i * 0.37) % 1), w: (i % 2 ? 1 : -1) * (0.25 + 0.3 * ((i * 0.71) % 1)), ph: i * 2.4 }));
+        const data = new Float32Array(N * 3);
+        t.click = () => { for (const p of b.slice(1, 13)) { const a = Math.atan2(p.y, p.x) + (Math.random() - 0.5); p.vx += Math.cos(a) * 1.2; p.vy += Math.sin(a) * 1.2; } };
+        return (time, dt) => {
+          b.forEach((p, i) => {
+            let hx = 0, hy = 0, k = 5;
+            if (i > 0 && i < 13) { hx = Math.cos(time * p.w + p.ph) * p.o * (1 + 0.25 * Math.sin(time * 0.5 + i)); hy = Math.sin(time * p.w * 1.13 + p.ph) * p.o * 0.85; }
+            if (i < 4) { hx += t.ptr[0] * t.pres * (i === 0 ? 0.25 : 0.75); hy += t.ptr[1] * t.pres * (i === 0 ? 0.25 : 0.75); }
+            if (i === 13) { hx = t.ptr[0] * t.pres; hy = t.ptr[1] * t.pres; k = 14; }
+            p.vx = (p.vx + (hx - p.x) * k * dt) * Math.exp(-2.4 * dt);
+            p.vy = (p.vy + (hy - p.y) * k * dt) * Math.exp(-2.4 * dt);
+            p.x += p.vx * dt; p.y += p.vy * dt;
+            data.set([p.x, p.y, p.r * (i === 0 ? 1 + 0.05 * Math.sin(time * 1.6) : i === 13 ? t.pres : 1)], i * 3);
+          });
+          gl.useProgram(pr.p);
+          gl.uniform2f(pr.u("uRes"), t.cv.width, t.cv.height);
+          gl.uniform3fv(pr.u("uB"), data);
+          gl.uniform1f(pr.u("uDark"), t.dk);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        };
+      });
+
+      // ── 02 y 03 · Con volumen: el simbionte y el ferrofluido ──────────────────────
+      const MARCH = (mode) => `#version 300 es
+precision highp float;
+uniform vec2 uRes, uPtr; uniform float uT, uPres, uPulse, uDark; out vec4 o;
+vec3 M3;
+float h1(float n){ return fract(sin(n*12.9898)*43758.5453); }
+float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
+float cap(vec3 p, vec3 a, vec3 b, float r1, float r2){ vec3 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-5),0.,1.); return length(pa-ba*h)-mix(r1,r2,h); }
+float map(vec3 p){
+${mode === 0 ? `
+  p*=1.25; float t=uT, d=length(p*vec3(1.,1.08,1.))-.52;
+  for(int i=0;i<6;i++){ float k=float(i), orb=.46+uPulse*1.15*(.4+.6*h1(k));
+    vec3 c=orb*vec3(sin(t*.52+k*2.1), cos(t*.43+k*1.7), .6*sin(t*.37+k*3.1));
+    d=smin(d, length(p-c)-(.24+.06*sin(t*.9+k*4.))*(1.-uPulse*.45), .36); }
+  vec3 tip=M3*1.25*uPres; float L=length(tip);
+  d=smin(d, cap(p, vec3(0.), tip, .19, .045), .2);
+  d=smin(d, length(p-tip)-.085*smoothstep(0.,.4,L), .1);
+  d+=.028*sin(p.x*7.+t*1.3)*sin(p.y*6.-t*1.1)*sin(p.z*5.+t*.9);
+  return d*.8/1.25;` : `
+  vec3 md=normalize(M3), dir=normalize(p); float al=dot(dir,md);
+  vec3 a=normalize(cross(md,vec3(.01,1.,.02))), b=cross(md,a);
+  vec2 s=vec2(dot(dir,a),dot(dir,b))/(1.+al+1e-3)*8.5;
+  vec2 r=vec2(1.,1.7320508), h=r*.5, ga=mod(s,r)-h, gb=mod(s-h,r)-h; vec2 g=dot(ga,ga)<dot(gb,gb)?ga:gb;
+  float cone=pow(max(0.,1.-length(g)*1.85),1.5);
+  float amp=smoothstep(.30,.95,al)*(.11+.13*uPres)*(1.+.8*uPulse)*(.9+.1*sin(uT*2.3));
+  float R=.56-.05*uPres+.02*sin(uT*1.3)+.05*smoothstep(.3,1.,al);
+  float body=length(p*vec3(1.,1.+.12*uPres,1.))-R;
+  return (body-amp*cone)*.3;`}
+}
+void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uRes.y;
+  vec3 mp=vec3(uPtr*1.75, ${mode === 0 ? ".25" : "1.1"});
+  ${mode === 0 ? "M3=mp*min(1.,1.55/max(length(mp),1e-3));" : "M3=mix(vec3(sin(uT*.37)*.9, .55+cos(uT*.29)*.5, 1.2), mp, uPres);"}
+  vec3 ro=vec3(0.,0.,3.4), rd=normalize(vec3(P,-1.9));
+  float tt=1.6, d=1.; bool hit=false;
+  for(int i=0;i<${mode === 0 ? 70 : 150};i++){ d=map(ro+rd*tt); if(d<.0015){ hit=true; break; } tt+=d; if(tt>5.5) break; }
+  vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark), col=bg;
+  if(hit){ vec3 p=ro+rd*tt; vec2 e=vec2(.002,0.);
+    vec3 n=normalize(vec3(map(p+e.xyy)-map(p-e.xyy), map(p+e.yxy)-map(p-e.yxy), map(p+e.yyx)-map(p-e.yyx)));
+    vec3 r=reflect(rd,n); float fres=pow(1.-max(dot(n,-rd),0.),4.);
+    float soft=smoothstep(.1,.8,r.y);
+    float box=smoothstep(.42,.5,r.y)*smoothstep(.92,.8,r.y)*smoothstep(-.75,-.6,r.x)*smoothstep(.55,.4,r.x);
+    float strip=smoothstep(.72,.8,r.x)*smoothstep(-.5,-.2,r.y)*smoothstep(.75,.5,r.y);
+    float spec=pow(max(dot(r,normalize(vec3(-.45,.8,.55))),0.),140.);
+    col=vec3(.012)+vec3(1.)*(soft*(.035+.55*fres)+box*.34+strip*.22+spec*1.6)+vec3(.9)*fres*.12*uDark; }
+  o=vec4(col,1.); }`;
+      const marcher = (mode) => (t) => {
+        const { gl } = t;
+        const pr = t.program(QUAD, MARCH(mode));
+        t.quad();
+        return (time) => {
+          gl.useProgram(pr.p);
+          gl.uniform2f(pr.u("uRes"), t.cv.width, t.cv.height);
+          gl.uniform2f(pr.u("uPtr"), t.ptr[0], t.ptr[1]);
+          gl.uniform1f(pr.u("uT"), time);
+          gl.uniform1f(pr.u("uPres"), t.pres);
+          gl.uniform1f(pr.u("uPulse"), t.pulse);
+          gl.uniform1f(pr.u("uDark"), t.dk);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        };
+      };
+      tile("simbionte", "Simbionte", "La masa viscosa con cuerpo: negra, brillante, con reflejos de estudio. Echa un brazo hacia el ratón y lo sigue; al pulsar lanza sus gotas hacia fuera y las recoge.", marcher(0));
+      tile("ferro", "Ferrofluido", "Una gota lisa que se eriza en púas hacia el imán. Sin ratón, el imán da vueltas solo; con el ratón, las púas lo siguen y crecen; al pulsar dan un tirón.", marcher(1));
+
+      // ── 04 · Puntos: la misma masa hecha de granos ────────────────────────────────
+      tile("puntos", "Puntos", "La misma criatura hecha de cuarenta mil granos. Respira y gira despacio; un enjambre se estira hacia el ratón; al pulsar se dispersa en nube y vuelve a juntarse.", (t) => {
+        const { gl } = t;
+        const N = 42000;
+        const pr = t.program(`#version 300 es
+uniform float uT, uPres, uPulse, uN, uAsp, uSize; uniform vec2 uPtr; out float vA;
+float h1(float n){ return fract(sin(n*12.9898)*43758.5453); }
+void main(){ float i=float(gl_VertexID), u=(i+.5)/uN, ph=i*2.399963, y=1.-2.*u, rr=sqrt(1.-y*y);
+  vec3 dir=vec3(cos(ph)*rr, y, sin(ph)*rr); float a=uT*.17; dir.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*dir.xz;
+  float t=uT, hs=h1(i);
+  float wob=.24*sin(dir.x*3.+t*.9)*sin(dir.y*3.4-t*.7)+.17*sin(dir.z*4.+t*1.1+dir.x*2.)+.07*sin(dir.y*9.+t*1.6+dir.z*5.);
+  vec3 p=dir*.47*(1.+wob*.8)*mix(.35,1.,pow(hs,.3));
+  vec3 m=vec3(uPtr*1.75,.2); float al=max(dot(dir,normalize(m+1e-4)),0.);
+  p+=m*pow(al,5.)*uPres*.85*h1(i+3.);
+  p*=1.+uPulse*uPulse*(.2+2.6*h1(i+7.));
+  p+=.012*vec3(sin(t*3.+i),cos(t*2.7+i*1.3),sin(t*3.3+i*.7));
+  float z=3.4-p.z; gl_Position=vec4(p.x*1.9/z*2./uAsp, p.y*1.9/z*2., 0., 1.);
+  gl_PointSize=uSize*(.9+.9*h1(i+11.))*(3.4/z)*(3.4/z);
+  vA=mix(.28,1.,smoothstep(-.7,.6,p.z)); }`, `#version 300 es
+precision highp float; in float vA; uniform float uDark; out vec4 o;
+void main(){ vec2 c=gl_PointCoord-.5; float a=smoothstep(.5,.3,length(c))*vA;
+  o=vec4(mix(vec3(.043,.043,.047),vec3(.945,.941,.925),uDark), a); }`);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        return (time) => {
+          const k = t.dk;
+          gl.clearColor(0.969 + (0.031 - 0.969) * k, 0.965 + (0.031 - 0.965) * k, 0.949 + (0.039 - 0.949) * k, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.useProgram(pr.p);
+          gl.uniform1f(pr.u("uT"), time);
+          gl.uniform1f(pr.u("uPres"), t.pres);
+          gl.uniform1f(pr.u("uPulse"), t.pulse);
+          gl.uniform1f(pr.u("uN"), N);
+          gl.uniform1f(pr.u("uAsp"), t.cv.width / t.cv.height);
+          gl.uniform1f(pr.u("uSize"), (t.cv.height / 700) * 2.6);
+          gl.uniform2f(pr.u("uPtr"), t.ptr[0], t.ptr[1]);
+          gl.uniform1f(pr.u("uDark"), k);
+          gl.drawArrays(gl.POINTS, 0, N);
+        };
+      });
+
+      const una = Q.get("solo");
+      if (una && document.getElementById(una)) { document.body.classList.add("una"); document.getElementById(una).classList.add("sola"); }
+      let last = performance.now();
+      (function loop(now) {
+        requestAnimationFrame(loop);
+        const dt = Math.min(0.04, (now - last) / 1000);
+        last = now;
+        for (const t of tiles) {
+          if (!t.on || !t.cv.width) continue;
+          // El ratón llega con retraso (la masa es espesa) y la atención sube y baja despacio
+          const k = 1 - Math.exp(-5 * dt);
+          t.ptr[0] += (t.raw[0] - t.ptr[0]) * k; t.ptr[1] += (t.raw[1] - t.ptr[1]) * k;
+          t.pres += ((t.inside ? 1 : 0) - t.pres) * (1 - Math.exp(-3 * dt));
+          t.pulse *= Math.exp(-1.9 * dt);
+          t.dk += ((dark ? 1 : 0) - t.dk) * (1 - Math.exp(-6 * dt));
+          t.gl.viewport(0, 0, t.cv.width, t.cv.height);
+          t.draw(now / 1000, dt);
+        }
+      })(last);
+    </script>
+  </body>
+</html>
