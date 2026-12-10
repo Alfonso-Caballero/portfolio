@@ -2773,6 +2773,8 @@ html[data-mode="noche"] .glint {
 
 /* ── Variante: el edificio sale por arriba y vuelve a entrar por la izquierda ── */
 .salida { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.salida-giro { position: absolute; inset: 0; transform-origin: var(--xc) 0; transform: translate(calc(var(--xc) * -1), var(--yc)) rotate(90deg); }
+.franja { position: absolute; top: 0; overflow: hidden; transform-origin: 0 0; }
+.salida-giro { position: absolute; top: 0; }
+.gemela-capa { position: absolute; left: 0; top: 0; width: 100%; will-change: transform; }
 .salida #tower { pointer-events: none; }
 .salida #tower > * { pointer-events: auto; }

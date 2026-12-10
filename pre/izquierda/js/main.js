@@ -195,39 +195,51 @@
   }
 
   // ── Variante: el edificio sale por arriba y vuelve a entrar por la izquierda ──
-  // Una copia del dibujo, girada un cuarto de vuelta: el punto del eje que toca el borde de arriba
-  // cae en el borde izquierdo. Lo que cambia en el edificio (luces, resaltes) se copia al gemelo, y
-  // lo que se hace sobre el gemelo (pasar, pulsar) se le pasa al edificio
+  // Lo que ha salido por arriba se enseña tumbado, y es tinta espesa: junto al borde sale nítido y,
+  // cuanto más lejos, más se vence y más panza hace por debajo. Para deformar el dibujo sin
+  // emborronarlo, el tramo tumbado se corta en franjas verticales; cada franja es una copia del
+  // edificio (girada un cuarto de vuelta) vista por una rendija y estirada a un trapecio que casa
+  // con el de al lado. Lo que cambia en el edificio se copia a las copias, y lo que se hace sobre
+  // ellas (pasar, pulsar) se le pasa al edificio
+  const N_FRANJAS = +new URLSearchParams(location.search).get("n") || 8;
   const salida = document.createElement("div");
   salida.className = "salida";
   salida.setAttribute("aria-hidden", "true");
-  salida.innerHTML = '<div class="salida-giro"><div class="layer tower-layer"></div></div>';
   towerLayer.after(salida);
-  const twinLayer = salida.querySelector(".tower-layer");
-  const twin = tower.cloneNode(true);
-  twinLayer.append(twin);
+  const franjas = Array.from({ length: N_FRANJAS }, () => {
+    const el = document.createElement("div");
+    el.className = "franja";
+    el.innerHTML = '<div class="salida-giro"><div class="gemela-capa"></div></div>';
+    const capa = el.querySelector(".gemela-capa");
+    const twin = tower.cloneNode(true);
+    capa.append(twin);
+    salida.append(el);
+    return { el, giro: el.firstChild, capa, twin };
+  });
   let rev = new WeakMap();
   let fwd = new WeakMap();
   const pairUp = () => {
     rev = new WeakMap();
     fwd = new WeakMap();
     const a = [tower, ...tower.querySelectorAll("*")];
-    const b = [twin, ...twin.querySelectorAll("*")];
-    a.forEach((el, i) => b[i] && (fwd.set(el, b[i]), rev.set(b[i], el)));
+    a.forEach((el) => fwd.set(el, []));
+    for (const f of franjas) [f.twin, ...f.twin.querySelectorAll("*")].forEach((el, i) => a[i] && (fwd.get(a[i]).push(el), rev.set(el, a[i])));
   };
   pairUp();
   new MutationObserver((ms) => {
     if (ms.some((x) => x.type === "childList")) {
-      twin.innerHTML = tower.innerHTML;
-      twin.setAttribute("class", tower.getAttribute("class") || "");
+      for (const f of franjas) {
+        f.twin.innerHTML = tower.innerHTML;
+        f.twin.setAttribute("class", tower.getAttribute("class") || "");
+      }
       return pairUp();
     }
     for (const x of ms) {
-      const t = fwd.get(x.target);
-      if (!t) continue;
       const v = x.target.getAttribute(x.attributeName);
-      if (v == null) t.removeAttribute(x.attributeName);
-      else t.setAttribute(x.attributeName, v);
+      for (const t of fwd.get(x.target) || []) {
+        if (v == null) t.removeAttribute(x.attributeName);
+        else t.setAttribute(x.attributeName, v);
+      }
     }
   }).observe(tower, { subtree: true, attributes: true, childList: true });
   {
@@ -239,7 +251,7 @@
     };
     const fire = (el, type, e, bubbles) =>
       el.dispatchEvent(new PointerEvent(type, { bubbles, cancelable: true, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType || "mouse", pointerId: 1, isPrimary: true }));
-    twin.addEventListener("pointerover", (e) => {
+    salida.addEventListener("pointerover", (e) => {
       const o = rev.get(e.target);
       if (!o) return;
       const next = up(o);
@@ -247,12 +259,65 @@
       next.filter((x) => !chain.includes(x)).reverse().forEach((x) => fire(x, "pointerenter", e, false));
       chain = next;
     });
-    twin.addEventListener("pointerleave", (e) => {
+    salida.addEventListener("pointerout", (e) => {
+      if (rev.get(e.relatedTarget)) return;
       chain.forEach((x) => fire(x, "pointerleave", e, false));
       chain = [];
     });
-    twin.addEventListener("pointermove", (e) => rev.get(e.target) && fire(rev.get(e.target), "pointermove", e, true));
-    twin.addEventListener("click", (e) => rev.get(e.target)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY })));
+    salida.addEventListener("pointermove", (e) => rev.get(e.target) && fire(rev.get(e.target), "pointermove", e, true));
+    salida.addEventListener("click", (e) => rev.get(e.target)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY })));
+  }
+  // La transformación que lleva un rectángulo a un cuadrilátero cualquiera (cuatro pares de puntos)
+  const aCuadrilatero = (src, dst) => {
+    const A = [];
+    const b = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i];
+      const [u, v] = dst[i];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]);
+      b.push(u, v);
+    }
+    for (let i = 0; i < 8; i++) {
+      let p = i;
+      for (let r = i + 1; r < 8; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+      [A[i], A[p]] = [A[p], A[i]];
+      [b[i], b[p]] = [b[p], b[i]];
+      for (let r = i + 1; r < 8; r++) {
+        const f = A[r][i] / A[i][i];
+        for (let c = i; c < 8; c++) A[r][c] -= f * A[i][c];
+        b[r] -= f * b[i];
+      }
+    }
+    const h = new Array(8);
+    for (let i = 7; i >= 0; i--) {
+      let s = b[i];
+      for (let c = i + 1; c < 8; c++) s -= A[i][c] * h[c];
+      h[i] = s / A[i][i];
+    }
+    return `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,1)`;
+  };
+  // Cuánto cede la tinta a cada distancia del borde izquierdo: cuánto baja todo el tramo (se vence)
+  // y cuánto cuelga de más el canto de abajo (la panza, con sus bultos). En el borde, nada
+  function colocarFranjas(Wv, Hv, s, xc, yc) {
+    const suave = (x) => {
+      const t = clamp((x - Wv * 0.05) / (Wv * 0.8), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const vence = (x) => Hv * 0.14 * suave(x) ** 1.5;
+    const panza = (x) => suave(x) * s * (26 + 46 * (0.5 + 0.5 * Math.sin((x / Wv) * 9.5 + 0.9)) ** 1.6);
+    const y0 = yc - 205 * s; // el canto de arriba del tramo: se queda tenso
+    const alto = 430 * s;
+    const f = (x, y) => y0 + vence(x) + (y - y0) * (1 + panza(x) / alto);
+    const w = Wv / N_FRANJAS;
+    franjas.forEach((fr, i) => {
+      const x0 = i * w;
+      const x1 = x0 + w + 1; // un píxel de solape, para que no se vea la junta
+      fr.el.style.cssText = `left:${x0}px;width:${w + 1}px;height:${Hv}px;transform:${aCuadrilatero(
+        [[0, 0], [w + 1, 0], [0, Hv], [w + 1, Hv]],
+        [[0, f(x0, 0)], [w + 1, f(x1, 0)], [0, f(x0, Hv)], [w + 1, f(x1, Hv)]]
+      )}`;
+      fr.giro.style.cssText = `left:${-x0}px;width:${Wv}px;height:${Hv}px;transform-origin:${xc}px 0;transform:translate(${-xc}px,${yc}px) rotate(90deg)`;
+    });
   }
 
   // ── Cámara: el scroll baja por el edificio ────────────────
@@ -298,10 +363,11 @@
     tower.style.left = `${left}px`;
     tower.style.top = `${topPad}px`;
     tower.style.width = `${600 * s}px`;
-    twinLayer.style.height = `${sceneH}px`;
-    for (const k of ["left", "top", "width"]) twin.style[k] = tower.style[k];
-    salida.style.setProperty("--xc", `${left + 300 * s}px`);
-    salida.style.setProperty("--yc", `${Hv * 0.3}px`);
+    for (const fr of franjas) {
+      fr.capa.style.height = `${sceneH}px`;
+      for (const k of ["left", "top", "width"]) fr.twin.style[k] = tower.style[k];
+    }
+    colocarFranjas(Wv, Hv, s, left + 300 * s, Hv * 0.3);
 
     const horizonY = topPad + Building.HORIZON * s;
     const groundH = sceneH - horizonY;
@@ -600,7 +666,8 @@
   }
   function render() {
     const y = clamp(scrollY, 0, G.D);
-    towerLayer.style.transform = twinLayer.style.transform = `translate3d(0, ${-y}px, 0)`;
+    towerLayer.style.transform = `translate3d(0, ${-y}px, 0)`;
+    for (const fr of franjas) fr.capa.style.transform = `translate3d(0, ${-y}px, 0)`;
 
     const fade = Math.max(0, 1 - y / (G.Hv * 0.3));
     intro.style.opacity = fade;
