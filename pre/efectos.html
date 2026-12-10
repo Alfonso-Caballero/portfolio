@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Efectos · pruebas · Alfonso Caballero</title>
+<style>
+  @font-face { font-family: "Geist"; font-weight: 300 600; font-display: swap; src: url(../assets/fonts/geist.woff2) format("woff2"); }
+  @font-face { font-family: "Geist Mono"; font-weight: 400 500; font-display: swap; src: url(../assets/fonts/geist-mono.woff2) format("woff2"); }
+  @font-face { font-family: "Instrument Serif"; font-display: swap; src: url(../assets/fonts/instrument-serif.woff2) format("woff2"); }
+  :root { --bg: #f7f6f3; --card: #ffffff; --ink: #121212; --grey: #6a6964; --line: #dcdad4; --soft: #eceae5; --pad: 22px; --spring: cubic-bezier(0.3, 1.32, 0.5, 1); --out: cubic-bezier(0.2, 0.85, 0.2, 1); }
+  html[data-mode="noche"] { --bg: #0e0f11; --card: #17181b; --ink: #f1efe9; --grey: #9a9b9f; --line: #2a2c30; --soft: #1d1f23; }
+  * { box-sizing: border-box; margin: 0; }
+  html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; background: var(--bg); transition: background 0.4s; }
+  body { font: 400 16px/1.5 "Geist", system-ui, sans-serif; color: var(--ink); background: var(--bg); transition: background 0.4s, color 0.4s; overflow-x: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .mono { font: 400 11px/1.5 "Geist Mono", ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey); }
+  main { max-width: 520px; margin: 0 auto; padding: 34px var(--pad) 120px; transition: transform 0.52s var(--out), filter 0.52s; transform-origin: 50% 30vh; }
+  body.lifted main { transform: scale(0.955); filter: brightness(0.92); }
+  header h1 { font: 400 3.4rem/0.95 "Instrument Serif", Georgia, serif; letter-spacing: -0.03em; margin: 10px 0 12px; }
+  header p { color: var(--grey); max-width: 30em; }
+  section { margin-top: 64px; }
+  section > h2 { font: 400 1.9rem/1.05 "Instrument Serif", Georgia, serif; letter-spacing: -0.02em; margin: 6px 0 6px; }
+  section > p { color: var(--grey); font-size: 0.95rem; margin-bottom: 20px; }
+  .stage { position: relative; border: 1px solid var(--line); border-radius: 18px; background: var(--card); overflow: hidden; transition: background 0.4s, border-color 0.4s; }
+
+  /* 01 · La tarjeta que se abre */
+  .cards { display: grid; gap: 12px; }
+  .card, #sheet { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; text-align: left; display: block; width: 100%; }
+  .card { transition: transform 0.25s var(--out), background 0.4s, border-color 0.4s; }
+  .card:active { transform: scale(0.975); }
+  .card h3, #sheet h3 { font: 400 2rem/1 "Instrument Serif", Georgia, serif; letter-spacing: -0.02em; margin: 26px 0 6px; transition: font-size 0.52s var(--out), margin 0.52s var(--out); }
+  .card p, #sheet .sub { color: var(--grey); font-size: 0.95rem; }
+  .card .row, #sheet .row { display: flex; justify-content: space-between; align-items: center; }
+  .card .row b { font: 400 1rem "Geist Mono", monospace; color: var(--grey); }
+  #sheet { position: fixed; z-index: 20; margin: 0; overflow: hidden; transition: padding 0.52s var(--out); will-change: top, left, width, height; }
+  #sheet[hidden] { display: none; }
+  #sheet.on { padding: calc(22px + env(safe-area-inset-top)) var(--pad) 22px; overflow-y: auto; }
+  #sheet.on h3 { font-size: 3.2rem; margin: 48px 0 10px; }
+  #sheet .x { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; font: 400 1.1rem "Geist Mono", monospace; opacity: 0; transform: scale(0.6); transition: opacity 0.3s, transform 0.45s var(--spring); }
+  #sheet.on .x { opacity: 1; transform: none; }
+  #sheet .more > * { opacity: 0; transform: translateY(14px); transition: opacity 0.4s, transform 0.55s var(--out); }
+  #sheet.on .more > * { opacity: 1; transform: none; }
+  #sheet.on .more > :nth-child(1) { transition-delay: 0.16s; } #sheet.on .more > :nth-child(2) { transition-delay: 0.22s; } #sheet.on .more > :nth-child(3) { transition-delay: 0.28s; } #sheet.on .more > :nth-child(4) { transition-delay: 0.34s; }
+  #sheet .more p { margin-top: 22px; font-size: 1.08rem; line-height: 1.5; }
+  #sheet .more dl { margin-top: 26px; border-top: 1px solid var(--line); }
+  #sheet .more dl div { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  #sheet .more dt { color: var(--grey); }
+
+  /* 02 · La píldora que se abre */
+  #isla-stage { height: 380px; padding: 24px 20px; }
+  #isla-stage .where { font: 400 2.6rem/1 "Instrument Serif", Georgia, serif; letter-spacing: -0.02em; margin-top: 8px; transition: opacity 0.25s, transform 0.4s var(--out); }
+  #isla-stage .where.swap { opacity: 0; transform: translateY(8px); }
+  .lines i { display: block; height: 9px; border-radius: 5px; background: var(--soft); margin-top: 12px; transition: background 0.4s; }
+  #isla { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: 148px; height: 46px; border-radius: 23px; background: var(--ink); color: var(--bg); overflow: hidden; transition: width 0.52s var(--spring), height 0.52s var(--spring), border-radius 0.52s var(--out), background 0.4s, color 0.4s; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); }
+  #isla.open { width: calc(100% - 28px); height: 262px; border-radius: 24px; }
+  #isla .closed { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.95rem; transition: opacity 0.2s; width: 100%; }
+  #isla .closed::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  #isla.open .closed { opacity: 0; pointer-events: none; }
+  #isla ul { list-style: none; padding: 12px 8px; position: absolute; inset: 0; pointer-events: none; }
+  #isla.open ul { pointer-events: auto; }
+  #isla li button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 11px 14px; border-radius: 14px; font-size: 1.05rem; opacity: 0; transform: translateY(10px) scale(0.98); transition: opacity 0.15s, transform 0.2s, background 0.2s; }
+  #isla li button span { font: 400 11px "Geist Mono", monospace; opacity: 0.55; }
+  #isla li button:active { background: rgba(128, 128, 128, 0.28); }
+  #isla.open li button { opacity: 1; transform: none; transition: opacity 0.3s, transform 0.5s var(--spring), background 0.2s; }
+  #isla.open li:nth-child(1) button { transition-delay: 0.1s; } #isla.open li:nth-child(2) button { transition-delay: 0.14s; } #isla.open li:nth-child(3) button { transition-delay: 0.18s; } #isla.open li:nth-child(4) button { transition-delay: 0.22s; } #isla.open li:nth-child(5) button { transition-delay: 0.26s; }
+
+  /* 03 · Desenfoque progresivo */
+  #blur-stage .scroll { height: 360px; overflow-y: auto; padding: 70px 20px 70px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  #blur-stage .scroll::-webkit-scrollbar { display: none; }
+  #blur-stage .scroll div { display: flex; gap: 16px; align-items: baseline; padding: 13px 0; border-bottom: 1px solid var(--line); }
+  #blur-stage .scroll b { font: 400 11px "Geist Mono", monospace; letter-spacing: 0.1em; color: var(--grey); width: 44px; flex: none; }
+  #blur-stage .scroll span { font: 400 1.5rem/1.1 "Instrument Serif", Georgia, serif; }
+  .pb { position: absolute; left: 0; right: 0; height: 84px; pointer-events: none; z-index: 2; }
+  .pb.top { top: 0; } .pb.bot { bottom: 0; transform: scaleY(-1); }
+  .pb i { position: absolute; inset: 0; }
+  .pb i:nth-child(1) { -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px); -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
+  .pb i:nth-child(2) { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); -webkit-mask: linear-gradient(#000 45%, transparent 80%); mask: linear-gradient(#000 45%, transparent 80%); }
+  .pb i:nth-child(3) { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); -webkit-mask: linear-gradient(#000 28%, transparent 60%); mask: linear-gradient(#000 28%, transparent 60%); }
+  .pb i:nth-child(4) { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); -webkit-mask: linear-gradient(#000 10%, transparent 40%); mask: linear-gradient(#000 10%, transparent 40%); }
+  .pb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--card), transparent 70%); opacity: 0.7; }
+  #blur-stage .cap { position: absolute; z-index: 3; top: 16px; left: 20px; }
+
+  /* 04 · El selector elástico */
+  .seg { position: relative; display: inline-flex; padding: 4px; border-radius: 999px; background: var(--soft); touch-action: none; transition: background 0.4s; }
+  .seg i { position: absolute; top: 4px; bottom: 4px; left: 4px; width: 0; border-radius: 999px; background: var(--ink); transition: background 0.4s; }
+  .seg button { position: relative; padding: 10px 18px; font-size: 0.95rem; border-radius: 999px; transition: color 0.25s; }
+  .seg button[aria-pressed="true"] { color: var(--bg); }
+  #seg-out { margin-top: 22px; min-height: 5.2em; }
+  #seg-out p { font: 400 1.7rem/1.15 "Instrument Serif", Georgia, serif; letter-spacing: -0.01em; transition: opacity 0.2s, transform 0.4s var(--out), filter 0.3s; }
+  #seg-out p.swap { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+  .segs { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+
+  /* 05 · El panel de letras */
+  #flap { display: flex; gap: 3px; perspective: 400px; touch-action: manipulation; }
+  #flap span { flex: 1; aspect-ratio: 0.68; max-width: 26px; display: grid; place-items: center; border-radius: 4px; background: var(--ink); color: var(--bg); font: 500 15px "Geist Mono", monospace; position: relative; transform-origin: 50% 50%; transition: background 0.4s, color 0.4s; }
+  #flap span::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--bg); opacity: 0.35; }
+  #flap-wrap { padding: 26px 16px; }
+  #flap-wrap .mono { margin-bottom: 12px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01s !important; animation-duration: 0.01s !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="mono">Pruebas — efectos de interfaz</p>
+    <h1>Cinco gestos.</h1>
+    <p>Fondo quieto, tipografía nítida, y lo que se pule es cómo responde cada cosa al dedo. Toca cada una.</p>
+  </header>
+
+  <section>
+    <p class="mono">01</p>
+    <h2>La tarjeta que se abre</h2>
+    <p>Toca un proyecto: la propia tarjeta crece hasta ser la pantalla.</p>
+    <div class="cards">
+      <button class="card" data-tag="Producto propio · 2026" data-sub="Comprobar afirmaciones con datos oficiales de España." data-body="Una herramienta que contrasta lo que se dice con las cifras del INE, Eurostat, la Seguridad Social y el SEPE, y responde primero con un veredicto y después con el detalle." data-rol="Diseño y desarrollo" data-pila="Next.js · TypeScript" data-estado="En construcción">
+        <div class="row"><span class="mono">Producto propio · 2026</span><b>↗</b></div><h3>Lookesp</h3><p>Comprobar afirmaciones con datos oficiales de España.</p>
+      </button>
+      <button class="card" data-tag="Diseño · 2026" data-sub="Una torre de noche, bajo la lluvia, con una sala por sección." data-body="El sitio que estás viendo: en el ordenador, una torre a la que se entra pulsando ventanas; en el móvil, una página editorial. Sin dependencias, hecho a mano." data-rol="Diseño y desarrollo" data-pila="HTML · CSS · JavaScript" data-estado="Publicado">
+        <div class="row"><span class="mono">Diseño · 2026</span><b>↗</b></div><h3>Portfolio</h3><p>Una torre de noche, bajo la lluvia, con una sala por sección.</p>
+      </button>
+    </div>
+  </section>
+
+  <section>
+    <p class="mono">02</p>
+    <h2>La píldora que se abre</h2>
+    <p>Un botón pequeño que se estira y se convierte en el índice.</p>
+    <div class="stage" id="isla-stage">
+      <p class="mono">Estás en</p>
+      <p class="where" id="where">Proyectos</p>
+      <div class="lines"><i style="width:92%"></i><i style="width:78%"></i><i style="width:86%"></i><i style="width:40%"></i></div>
+      <div id="isla">
+        <button class="closed" aria-expanded="false">Índice</button>
+        <ul>
+          <li><button><b style="font-weight:400">Proyectos</b><span>01</span></button></li>
+          <li><button><b style="font-weight:400">Sobre mí</b><span>02</span></button></li>
+          <li><button><b style="font-weight:400">Habilidades</b><span>03</span></button></li>
+          <li><button><b style="font-weight:400">Trayectoria</b><span>04</span></button></li>
+          <li><button><b style="font-weight:400">Contacto</b><span>05</span></button></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <p class="mono">03</p>
+    <h2>Desenfoque en los bordes</h2>
+    <p>Desliza la lista: el texto no se corta al llegar arriba y abajo, se va de foco.</p>
+    <div class="stage" id="blur-stage">
+      <p class="mono cap">Trayectoria</p>
+      <div class="pb top"><i></i><i></i><i></i><i></i></div>
+      <div class="scroll" id="years"></div>
+      <div class="pb bot"><i></i><i></i><i></i><i></i></div>
+    </div>
+  </section>
+
+  <section>
+    <p class="mono">04</p>
+    <h2>El selector elástico</h2>
+    <p>La píldora se estira al cambiar. También se puede arrastrar.</p>
+    <div class="segs">
+      <div class="seg" id="seg-a"><i></i><button>Todo</button><button>Producto</button><button>Diseño</button></div>
+      <div class="seg" id="seg-b"><i></i><button>Día</button><button>Noche</button></div>
+    </div>
+    <div id="seg-out"><p></p></div>
+  </section>
+
+  <section>
+    <p class="mono">05</p>
+    <h2>El panel de letras</h2>
+    <p>Toca el panel: las letras pasan hasta formar la siguiente palabra.</p>
+    <div class="stage" id="flap-wrap"><p class="mono">Ahora mismo</p><div id="flap" role="button" tabindex="0" aria-label="Cambiar palabra"></div></div>
+  </section>
+</main>
+
+<div id="sheet" hidden>
+  <div class="row"><span class="mono tag"></span><button class="x" aria-label="Cerrar">×</button></div>
+  <h3></h3><p class="sub"></p>
+  <div class="more"><p class="body"></p><dl><div><dt>Papel</dt><dd class="rol"></dd></div><div><dt>Hecho con</dt><dd class="pila"></dd></div><div><dt>Estado</dt><dd class="estado"></dd></div></dl></div>
+</div>
+
+<script>
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // 01 · La tarjeta crece desde su sitio hasta ocupar la pantalla, y vuelve a él al cerrar
+  const sheet = $("#sheet"); let from = null, busy = false;
+  const box = (r) => ({ top: r.top + "px", left: r.left + "px", width: r.width + "px", height: r.height + "px", borderRadius: "18px" });
+  const full = () => ({ top: "0px", left: "0px", width: innerWidth + "px", height: innerHeight + "px", borderRadius: "0px" });
+  function openCard(c) {
+    if (busy) return; busy = true; from = c;
+    const d = c.dataset; $(".tag", sheet).textContent = d.tag; $("h3", sheet).textContent = $("h3", c).textContent; $(".sub", sheet).textContent = d.sub; $(".body", sheet).textContent = d.body; $(".rol", sheet).textContent = d.rol; $(".pila", sheet).textContent = d.pila; $(".estado", sheet).textContent = d.estado;
+    const a = box(c.getBoundingClientRect()), b = full();
+    sheet.hidden = false; Object.assign(sheet.style, a); c.style.visibility = "hidden"; document.body.classList.add("lifted");
+    requestAnimationFrame(() => sheet.classList.add("on"));
+    sheet.animate([a, b], { duration: reduce ? 1 : 520, easing: "cubic-bezier(0.2, 0.85, 0.2, 1)" }).onfinish = () => { Object.assign(sheet.style, { top: 0, left: 0, width: "100%", height: "100%", borderRadius: 0 }); busy = false; };
+  }
+  function closeCard() {
+    if (busy || !from) return; busy = true;
+    sheet.scrollTop = 0; sheet.classList.remove("on"); document.body.classList.remove("lifted");
+    const b = box(from.getBoundingClientRect());
+    sheet.animate([full(), b], { duration: reduce ? 1 : 460, easing: "cubic-bezier(0.3, 0.8, 0.2, 1)" }).onfinish = () => { sheet.hidden = true; from.style.visibility = ""; from = null; busy = false; };
+  }
+  $$(".card").forEach((c) => c.addEventListener("click", () => openCard(c)));
+  $(".x", sheet).addEventListener("click", closeCard);
+  addEventListener("keydown", (e) => { if (e.key === "Escape") closeCard(); });
+
+  // 02 · La píldora
+  const isla = $("#isla"), where = $("#where"), closed = $(".closed", isla);
+  const toggle = (v) => { isla.classList.toggle("open", v); closed.setAttribute("aria-expanded", v); };
+  closed.addEventListener("click", (e) => { e.stopPropagation(); toggle(true); });
+  $$("li button", isla).forEach((b) => b.addEventListener("click", (e) => {
+    e.stopPropagation(); const name = $("b", b).textContent; toggle(false);
+    where.classList.add("swap"); setTimeout(() => { where.textContent = name; where.classList.remove("swap"); }, 220);
+  }));
+  $("#isla-stage").addEventListener("click", () => toggle(false));
+
+  // 03 · La lista de la trayectoria
+  $("#years").innerHTML = [["2026", "Lookesp"], ["2026", "Portfolio"], ["2025", "Producto propio"], ["2024", "Diseño de interfaz"], ["2023", "Desarrollo web"], ["2022", "Automatización"], ["2021", "Seguridad"], ["2020", "Primeros proyectos"], ["2019", "Formación"], ["2018", "El principio"]].map(([y, t]) => `<div><b>${y}</b><span>${t}</span></div>`).join("");
+
+  // 04 · El selector: la píldora se estira hasta abarcar origen y destino y luego se recoge en el destino
+  function seg(el, onChange) {
+    const pill = $("i", el), bs = $$("button", el); let cur = -1;
+    const at = (i) => ({ l: bs[i].offsetLeft, w: bs[i].offsetWidth });
+    const set = (i, anim) => {
+      if (i === cur) return; const b = at(i), a = cur < 0 ? b : at(cur); cur = i;
+      bs.forEach((x, j) => x.setAttribute("aria-pressed", j === i));
+      pill.style.left = b.l + "px"; pill.style.width = b.w + "px";
+      if (anim && !reduce) { const l = Math.min(a.l, b.l), w = Math.max(a.l + a.w, b.l + b.w) - l; pill.animate([{ left: a.l + "px", width: a.w + "px" }, { left: l + "px", width: w + "px", offset: 0.38 }, { left: b.l + "px", width: b.w + "px" }], { duration: 440, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" }); }
+      if (onChange) onChange(i);
+    };
+    const pick = (e) => { const r = el.getBoundingClientRect(), x = e.clientX - r.left; let best = 0; bs.forEach((b, i) => { if (Math.abs(b.offsetLeft + b.offsetWidth / 2 - x) < Math.abs(bs[best].offsetLeft + bs[best].offsetWidth / 2 - x)) best = i; }); set(best, true); };
+    let down = false;
+    el.addEventListener("pointerdown", (e) => { down = true; el.setPointerCapture(e.pointerId); pick(e); });
+    el.addEventListener("pointermove", (e) => { if (down) pick(e); });
+    for (const ev of ["pointerup", "pointercancel"]) el.addEventListener(ev, () => { down = false; });
+    bs.forEach((b, i) => b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") set(i, true); }));
+    const init = () => { cur = -1; set(0, false); };
+    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(init); init();
+  }
+  const out = $("#seg-out p"), TXT = ["Todo lo que he construido, de la idea al servidor.", "Productos completos: de la primera pantalla a la base de datos.", "Interfaces cuidadas, tipografía y movimiento."];
+  seg($("#seg-a"), (i) => { out.classList.add("swap"); setTimeout(() => { out.textContent = TXT[i]; out.classList.remove("swap"); }, out.textContent ? 200 : 0); });
+  seg($("#seg-b"), (i) => { if (i) document.documentElement.dataset.mode = "noche"; else delete document.documentElement.dataset.mode; });
+
+  // 05 · El panel: cada casilla pasa unas cuantas letras, con medio giro en cada una, hasta llegar a la suya
+  const flap = $("#flap"), WORDS = ["DESARROLLADOR", "DE PRODUCTO", "DISEÑADOR", "MADRID", "DISPONIBLE"], ABC = " ABCDEFGHIJKLMNÑOPQRSTUVWXYZ", N = 13;
+  flap.innerHTML = "<span> </span>".repeat(N); const cells = $$("span", flap); let wi = -1, turning = 0;
+  function spin(cell, target, delay) {
+    let c = cell.textContent || " "; if (c === target) return;
+    let i = ABC.indexOf(c), t = ABC.indexOf(target), steps = (t - i + ABC.length) % ABC.length; const jump = steps > 7 ? steps - 7 : 0; i = (i + jump) % ABC.length; steps -= jump; turning++;
+    const step = () => {
+      if (reduce) { cell.textContent = target; turning--; return; }
+      cell.animate([{ transform: "rotateX(0)" }, { transform: "rotateX(-90deg)" }], { duration: 42, easing: "ease-in" }).onfinish = () => {
+        i = (i + 1) % ABC.length; steps--; cell.textContent = ABC[i];
+        cell.animate([{ transform: "rotateX(90deg)" }, { transform: "rotateX(0)" }], { duration: 42, easing: "ease-out" }).onfinish = () => { if (steps > 0) step(); else turning--; };
+      };
+    };
+    setTimeout(step, delay);
+  }
+  function next() { if (turning) return; wi = (wi + 1) % WORDS.length; const w = WORDS[wi].padEnd(N, " "); cells.forEach((c, k) => spin(c, w[k], k * 38)); }
+  flap.addEventListener("click", next); flap.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); next(); } });
+  next();
+</script>
+</body>
+</html>
