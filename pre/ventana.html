@@ -130,7 +130,7 @@
     gctx.fillStyle = n ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.2)"; for (let i = 0; i < dots; i++) gctx.fillRect(rand(i + 900) * FW, rand(i + 1900) * FH, 1, 1);
     gctx.fillStyle = n ? "rgba(0,0,0,0.12)" : "rgba(30,40,50,0.07)"; for (let i = 0; i < dots; i++) gctx.fillRect(rand(i + 3900) * FW, rand(i + 4900) * FH, 1, 1);
     // Más cargado abajo, donde el cristal está más frío
-    const a = gctx.createLinearGradient(0, 0, 0, FH); a.addColorStop(0, "rgba(0,0,0,0.5)"); a.addColorStop(1, "rgba(0,0,0,0.9)");
+    const a = gctx.createLinearGradient(0, 0, 0, FH); a.addColorStop(0, "rgba(0,0,0,0.06)"); a.addColorStop(0.45, "rgba(0,0,0,0.2)"); a.addColorStop(0.8, "rgba(0,0,0,0.5)"); a.addColorStop(1, "rgba(0,0,0,0.72)");
     gctx.globalCompositeOperation = "destination-in"; gctx.fillStyle = a; gctx.fillRect(0, 0, FW, FH); gctx.globalCompositeOperation = "source-over";
     fogDirty = true;
   }
@@ -141,7 +141,7 @@
     c.setTransform(d, 0, 0, d, 0, 0); c.globalCompositeOperation = "source-over"; c.clearRect(x0, 0, x1 - x0, H);
     c.save(); c.beginPath(); c.rect(x0, 0, x1 - x0, H); c.clip();
     c.beginPath(); for (const m of M) if (m.x > x0 - 3 && m.x < x1 + 3) { c.moveTo(m.x + m.r, m.y); c.arc(m.x, m.y, m.r, 0, 6.2832); }
-    c.fillStyle = n ? "rgba(196,210,232,0.3)" : "rgba(255,255,255,0.42)"; c.fill();
+    c.fillStyle = n ? "rgba(196,210,232,0.34)" : "rgba(255,255,255,0.3)"; c.fill();
     c.beginPath(); for (const m of M) if (m.r > 0.8 && m.x > x0 - 3 && m.x < x1 + 3) { c.moveTo(m.x - m.r * 0.9, m.y - m.r * 0.35); c.arc(m.x, m.y, m.r, 3.5, 5.9); }
     c.strokeStyle = n ? "rgba(0,0,0,0.6)" : "rgba(52,62,72,0.55)"; c.lineWidth = 0.7; c.stroke();
     c.restore();
@@ -175,7 +175,7 @@
     const im = octx.getImageData(ax, ay, w, h), a = im.data, N = w * h, n = night();
     if (raw.length < N) raw = new Uint8Array(N);
     for (let i = 0, j = 3; i < N; i++, j += 4) raw[i] = a[j];
-    const K = 1.25 * d, BR = n ? 1.9 : 1.05, AD = n ? 16 : 5, RA = n ? 0.3 : 0.2, RB = n ? 0.4 : 0.55, LB = n ? 20 : 30;
+    const K = 1.25 * d, BR = n ? 1.9 : 1.05, AD = n ? 16 : 5, RA = n ? 0.3 : 0.2, RB = n ? 0.4 : 0.55, LB = n ? 36 : 30;
     for (let y = m; y < h - m; y++) for (let x = m, p = y * w + m; x < w - m; x++, p++) {
       const v = raw[p], i = p * 4;
       if (v < LO) { a[i + 3] = 0; continue; }
@@ -268,7 +268,7 @@
       for (const s of strokes) {
         const f = s === cur ? 1 : Math.min(1, (1 - (now - s.t) / WIPE) * 1.6), P = s.pts;
         v.beginPath(); v.moveTo(P[0].x, P[0].y); for (let i = 1; i < P.length; i++) v.lineTo(P[i].x, P[i].y); if (P.length === 1) v.lineTo(P[0].x + 0.1, P[0].y);
-        v.globalAlpha = f * 0.22; v.lineWidth = 68; v.stroke(); v.globalAlpha = f * 0.4; v.lineWidth = 54; v.stroke(); v.globalAlpha = f * 0.8; v.lineWidth = 38; v.stroke();
+        for (let j = 0; j < 6; j++) { v.globalAlpha = f * 0.3; v.lineWidth = 70 - j * 7; v.stroke(); }
       }
       v.globalCompositeOperation = "source-over"; v.globalAlpha = 1; lastFog = now; fogDirty = !!live;
     }
