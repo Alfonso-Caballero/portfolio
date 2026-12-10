@@ -51,6 +51,8 @@
 
 <section style="--c:#ff2e97"><p class="mono"><i></i>08 — Obra</p><h2>Obra</h2><p class="how">Cada cuadrado es un cambio real de este sitio; cada torre, un día de trabajo. Pasa el dedo para recorrer la obra.</p><div class="piece" id="obra"><canvas></canvas></div><p class="cap" id="obra-cap"></p></section>
 
+<section style="--c:#111"><p class="mono"><i></i>09 — Tinta</p><h2>Tinta</h2><p class="how">Toca la palabra: la tinta se suelta, corre y cuaja en la siguiente.</p><div class="piece" id="tinta"><canvas></canvas></div></section>
+
 <script>
   const OBRA = [["10-23","Portfolio: diseño minimal (torre negra) y diseño cyberpunk"],["10-23","CI: la prueba de humo comprueba el edificio de ambos disenos"],["10-23","Ventanas con profundidad y luz de neón; corona sin iniciales"],["10-23","Rasgadura de papel con el código fuente de la web"],["10-23","Rasgadura más ancha y asimétrica, código con más sintaxis y colores"],["10-23","Fondo roto estilo pladur a la derecha del nombre"],["10-23","Vuelve a la rasgadura de papel asimétrica"],["10-24","Encendido de neones en la entrada, fondo papel y rasgadura aparcada"],["10-24","Luces que se encienden al aparecer y tipografía editorial"],["10-24","Efecto al pasar por encima de una luz y contorno de la corona"],["10-24","Puertas del vestíbulo, nubes al bajar y viento en las alturas"],["10-24","Sonido de gota en el cristal al pasar por las luces"],["10-24","Ascensor lateral y paso de página con separadores de color"],["10-24","Modo noche con la torre a tinta blanca y la luna, iconos y fichas"],["10-24","Portada con solo el nombre, cable de la entrada y lluvia que lava la tinta"],["10-25","Edificio por cajas, ascensor con botones y entrada que baja hasta la calle"],["10-25","Limpieza: fuera las pruebas que ya no se usan"],["10-25","Presentación en la calle y \"Para los que no tienen tiempo\" con los planos del edificio"],["10-26","Correo profesional: alfonso@caballeroalvarez.com"],["10-27","Luces por sección, indicador de aguja y Radiografía Española"],["10-28","Proyecto Aletheia (antes Radiografía Española), con datos de Eurostat"],["12-07","Lookesp como caso de estudio y sala de Proyectos con tarjetas"],["12-07","Perfil de producto, habilidades respaldadas, experiencia y datos reales"],["12-07","CV nuevo con el estilo del portfolio, certificaciones y fechas al día"],["12-07","Rótulo de cada parada del ascensor, sin atajos a las salas"],["12-07","Vista previa al compartir, buscadores, versión sin JavaScript e icono con las iniciales"],["12-07","Rendimiento: lo que no se ve no se anima, lluvia por grupos y tipografías propias"],["12-07","Luces atenuadas con su color, lluvia más sutil en el nombre y fuera lo que sobraba"],["12-07","El cursor ilumina los cristales y alguien cruza tras las ventanas encendidas"],["12-07","La luz de la luna decae hacia la calle y la llamada de las luces acaba sin saltos"],["12-07","Modo noche: la lluvia cruza la luna, los neones tiñen su planta y los charcos reflejan"],["12-08","Versión móvil: página limpia, prueba sobre cristal con menú de secciones y capturas ligeras"],["12-08","Móvil: la página es una ventana de cristal, con marco, menú de secciones y capturas en vertical"],["12-09","Móvil: respuesta al toque, portada en pantallas bajas, silueta más difusa y luces de noche atenuadas"],["12-09","Título «Desarrollador de producto» y disponibilidad en el contacto, en ordenador y móvil"],["12-09","La página móvil sale de pruebas: título, descripción y canónica, y entra en la imagen y en la prueba del despliegue"],["12-09","README al día: las dos versiones, la estructura real y cómo se ejecuta"],["12-09","Primer despliegue en GitHub Pages"],["12-09","La torre solo con sitio (1200 px); el cristal a pantalla completa, con estriado ancho y sin marco"],["12-09","Móvil: en Contacto, tras el cristal, alguien trabaja ante el ordenador; la silueta que cruza, algo más lejos"],["12-09","Móvil: en Contacto queda el puesto sin nadie; relevo ordenado con la silueta, modo en fundido, fondo fijo y barra superior fluida"],["12-09","Móvil: la luz del fondo vuelve a cubrir toda la pantalla y el puesto de Contacto se mantiene con el teléfono tumbado"],["12-09","Torre: al volver de una sala solo queda encendida su planta, y la rueda ya no se bloquea al girarla deprisa"],["12-09","Torre: fuera las sombras que cruzaban por detrás de las ventanas encendidas"],["12-09","Carpeta de pruebas /pre/: copia de la torre para revisar cambios antes de publicarlos, fuera de buscadores"],["12-09","Pruebas /pre/: versión móvil con el campo de cuadrados en Habilidades"],["12-09","Pruebas /pre/: página de experimentos con siete piezas"]];
   const AREAS = ["#ff2e97", "#00c8ff", "#a8ff00"];
@@ -315,6 +317,83 @@
         return more;
       },
     };
+  });
+
+  // 09 — Tinta: la palabra es líquida; al tocarla se suelta y cuaja en la siguiente
+  piece("tinta", (p) => {
+    const WORDS = ["Diseño", "Desarrollo", "Datos"], G = 2.5, R = 4.6;
+    const off = document.createElement("canvas"), octx = off.getContext("2d", { willReadFrequently: true });
+    let w = 0, sets = [], P = [], spr = null, d = 1;
+    function sample() {
+      const c = document.createElement("canvas"); c.width = Math.round(p.W); c.height = Math.round(p.H);
+      const x = c.getContext("2d", { willReadFrequently: true });
+      const font = (s) => `400 ${s}px "Instrument Serif", Georgia, serif`;
+      let size = p.H * 0.62; x.font = font(size);
+      size *= Math.min(1, (p.W * 0.95) / Math.max(...WORDS.map((s) => x.measureText(s).width)));
+      sets = WORDS.map((s) => {
+        x.clearRect(0, 0, c.width, c.height); x.font = font(size); x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(s, c.width / 2, c.height / 2);
+        const im = x.getImageData(0, 0, c.width, c.height).data, pts = [];
+        for (let yy = G / 2; yy < c.height; yy += G) for (let xx = G / 2; xx < c.width; xx += G) if (im[(Math.floor(yy) * c.width + Math.floor(xx)) * 4 + 3] > 96) pts.push({ x: xx, y: yy });
+        return pts.sort((a, b) => a.x - b.x || a.y - b.y);
+      });
+    }
+    function assign(first, tx, ty) {
+      const T = sets[w], N = Math.max(...sets.map((s) => s.length));
+      if (!T || !T.length) return;
+      for (let i = 0; i < N; i++) {
+        const t = T[Math.floor((i * T.length) / N)];
+        const q = (P[i] ||= { x: t.x, y: t.y, vx: 0, vy: 0, wait: 0 });
+        q.tx = t.x; q.ty = t.y;
+        if (first || reduce) { q.x = t.x; q.y = t.y; q.vx = q.vy = 0; q.wait = 0; continue; }
+        const dx = q.x - tx, dy = q.y - ty, dist = Math.hypot(dx, dy) + 8;
+        // El toque salpica; cada gota espera según lo lejos que esté del dedo
+        q.vx += (dx / dist) * 60 / (dist * 0.12 + 4); q.vy += (dy / dist) * 60 / (dist * 0.12 + 4);
+        q.wait = 6 + dist * 0.09 + rand(i) * 8;
+      }
+      P.length = N;
+    }
+    const api = {
+      layout() {
+        d = Math.min(devicePixelRatio || 1, 2);
+        off.width = Math.max(1, Math.round(p.W * d)); off.height = Math.max(1, Math.round(p.H * d));
+        spr = document.createElement("canvas"); spr.width = spr.height = 64;
+        const s = spr.getContext("2d"), g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(0.35, "rgba(0,0,0,0.75)"); g.addColorStop(1, "rgba(0,0,0,0)");
+        s.fillStyle = g; s.fillRect(0, 0, 64, 64);
+        sample(); P = []; assign(true);
+      },
+      tap() { w = (w + 1) % WORDS.length; assign(false, p.ptr.x, p.ptr.y); },
+      draw(ctx) {
+        if (!spr || !P.length) return false;
+        let more = false;
+        octx.setTransform(d, 0, 0, d, 0, 0); octx.clearRect(0, 0, p.W, p.H);
+        for (const q of P) {
+          const dx = q.tx - q.x, dy = q.ty - q.y, dist = Math.hypot(dx, dy);
+          if (q.wait > 0) { q.wait--; q.vx *= 0.9; q.vy = q.vy * 0.9 + 0.07; more = true; }
+          else if (dist > 0.3 || Math.abs(q.vx) + Math.abs(q.vy) > 0.05) {
+            // Muelle hacia su sitio, con un giro mientras está lejos: la tinta llega en curva
+            const sw = Math.min(1, dist / 60) * 0.02;
+            q.vx = (q.vx + dx * 0.045 - dy * sw) * 0.84; q.vy = (q.vy + dy * 0.045 + dx * sw) * 0.84; more = true;
+          } else { q.x = q.tx; q.y = q.ty; q.vx = q.vy = 0; }
+          q.x += q.vx; q.y += q.vy;
+          const r = R * (1 + Math.min(0.9, Math.hypot(q.vx, q.vy) * 0.1));
+          octx.drawImage(spr, q.x - r, q.y - r, r * 2, r * 2);
+        }
+        // Umbral: lo que suma bastante tinta es tinta; así las gotas vecinas se funden
+        const im = octx.getImageData(0, 0, off.width, off.height), a = im.data, ink = (p.ink.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
+        for (let i = 0; i < a.length; i += 4) {
+          const v = a[i + 3];
+          if (!v) continue;
+          a[i] = ink[0]; a[i + 1] = ink[1]; a[i + 2] = ink[2];
+          a[i + 3] = v < 150 ? 0 : v > 190 ? 255 : (v - 150) * 6.375;
+        }
+        octx.putImageData(im, 0, 0);
+        ctx.drawImage(off, 0, 0, p.W, p.H);
+        return more;
+      },
+    };
+    document.fonts?.load('400 40px "Instrument Serif"').then(() => { if (p.W) { api.layout(); p.kick(); } });
+    return api;
   });
 
   document.getElementById("modo").addEventListener("click", () => {
