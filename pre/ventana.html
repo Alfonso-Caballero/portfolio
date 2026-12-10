@@ -159,12 +159,12 @@
     gctx.fillStyle = n ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.2)"; for (let i = 0; i < dots; i++) gctx.fillRect(rand(i + 900) * FW, rand(i + 1900) * FH, 1, 1);
     gctx.fillStyle = n ? "rgba(0,0,0,0.12)" : "rgba(30,40,50,0.07)"; for (let i = 0; i < dots; i++) gctx.fillRect(rand(i + 3900) * FW, rand(i + 4900) * FH, 1, 1);
     const bx = NAME ? NAME.cx : W * 0.45, by = NAME ? NAME.cy : H * 0.3, rx = NAME ? NAME.rx : W * 0.6, ry = NAME ? NAME.ry : H * 0.16;
-    const breath = (c, a0, a1, col) => { c.save(); c.translate(bx, by); c.scale(1, ry / rx); const g = c.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, col + a0 + ")"); g.addColorStop(0.62, col + a1 + ")"); g.addColorStop(1, col + "0)"); c.fillStyle = g; c.fillRect(-rx, -rx, rx * 2, rx * 2); c.restore(); };
-    breath(gctx, n ? 0.5 : 0.62, n ? 0.4 : 0.5, n ? "rgba(176,188,210," : "rgba(242,244,246,");
+    const breath = (c, a0, a1, col) => { for (let i = 0; i < 6; i++) { const r = rx * (0.5 + rand(i + 221) * 0.42); c.save(); c.translate(bx + (rand(i + 201) - 0.5) * rx * 0.8, by + (rand(i + 211) - 0.5) * ry * 0.7); c.scale(1, ry / rx); const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, col + a0 + ")"); g.addColorStop(0.55, col + a1 + ")"); g.addColorStop(1, col + "0)"); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); c.restore(); } };
+    breath(gctx, n ? 0.17 : 0.22, n ? 0.12 : 0.16, n ? "rgba(176,188,210," : "rgba(242,244,246,");
     // Más cargado abajo, donde el cristal está más frío, y en el aliento
     const mk = document.createElement("canvas"); mk.width = FW; mk.height = FH; const mx = mk.getContext("2d");
     const a = mx.createLinearGradient(0, 0, 0, FH); a.addColorStop(0, "rgba(0,0,0,0.06)"); a.addColorStop(0.45, "rgba(0,0,0,0.2)"); a.addColorStop(0.8, "rgba(0,0,0,0.5)"); a.addColorStop(1, "rgba(0,0,0,0.72)");
-    mx.fillStyle = a; mx.fillRect(0, 0, FW, FH); mx.globalCompositeOperation = "lighter"; breath(mx, 0.9, 0.78, "rgba(0,0,0,");
+    mx.fillStyle = a; mx.fillRect(0, 0, FW, FH); mx.globalCompositeOperation = "lighter"; breath(mx, 0.42, 0.3, "rgba(0,0,0,");
     gctx.globalCompositeOperation = "destination-in"; gctx.drawImage(mk, 0, 0); gctx.globalCompositeOperation = "source-over";
     fogDirty = true;
   }
@@ -184,26 +184,61 @@
     c.restore();
   }
 
-  // El nombre, escrito con el dedo en el vaho: se mide sobre el título real y se traza letra a letra
+  // El nombre, escrito con el dedo en el vaho. Cada letra tiene su recorrido, en el orden en que la trazaría
+  // una mano (x a lo ancho de la letra; y de 0, lo más alto, a 1, la línea base). La yema lo sigue a paso
+  // constante y deja limpio lo que toca: la letra de la tipografía aparece por donde pasa el dedo
+  const TRAZOS = {
+    A: [[0.1, 1, 0.5, 0.02, 0.9, 1], [0.25, 0.66, 0.75, 0.66]],
+    l: [[0.5, 0, 0.5, 1]],
+    f: [[0.9, 0.1, 0.6, 0.02, 0.42, 0.25, 0.42, 1], [0.08, 0.42, 0.85, 0.42]],
+    o: [[0.5, 0.38, 0.14, 0.55, 0.14, 0.84, 0.5, 1, 0.86, 0.84, 0.86, 0.55, 0.5, 0.38]],
+    n: [[0.2, 0.4, 0.2, 1], [0.2, 0.58, 0.55, 0.38, 0.8, 0.56, 0.8, 1]],
+    s: [[0.8, 0.5, 0.5, 0.38, 0.22, 0.53, 0.5, 0.69, 0.8, 0.85, 0.5, 1, 0.16, 0.9]],
+    C: [[0.9, 0.22, 0.56, 0.02, 0.16, 0.26, 0.1, 0.56, 0.2, 0.84, 0.56, 1, 0.92, 0.8]],
+    a: [[0.2, 0.52, 0.5, 0.38, 0.74, 0.52, 0.74, 1], [0.74, 0.68, 0.4, 0.72, 0.2, 0.86, 0.4, 1, 0.74, 0.9]],
+    b: [[0.2, 0, 0.2, 1], [0.2, 0.56, 0.55, 0.38, 0.86, 0.6, 0.86, 0.8, 0.55, 1, 0.2, 0.9]],
+    e: [[0.18, 0.68, 0.84, 0.66, 0.72, 0.45, 0.5, 0.38, 0.25, 0.5, 0.15, 0.7, 0.3, 0.93, 0.55, 1, 0.86, 0.87]],
+    r: [[0.28, 0.4, 0.28, 1], [0.28, 0.6, 0.56, 0.4, 0.88, 0.46]],
+    ".": [[0.5, 0.93, 0.5, 0.94]],
+  };
+  const DUR = 3800, nm = document.createElement("canvas"), nx = nm.getContext("2d"), sm = document.createElement("canvas"), sx = sm.getContext("2d");
+  let nameDone = false;
   function measureName() {
     const h1 = document.querySelector(".hero h1"), size = parseFloat(getComputedStyle(h1).fontSize), font = `400 ${size}px "Instrument Serif", Georgia, serif`;
-    vctx.font = font; const mt = vctx.measureText("Hg"), asc = mt.fontBoundingBoxAscent || size * 0.92, desc = mt.fontBoundingBoxDescent || size * 0.3;
+    vctx.font = font; const mt = vctx.measureText("Hg"), asc = mt.fontBoundingBoxAscent || size * 0.92, desc = mt.fontBoundingBoxDescent || size * 0.3, ls = -0.035 * size, up = size * 0.7;
     const lines = [...h1.querySelectorAll("span")].map((s) => { const r = s.getBoundingClientRect(); return { t: s.textContent, x: r.left, y: r.top + (r.height - asc - desc) / 2 + asc, w: r.width }; });
+    const glyphs = []; let total = 0;
+    for (const l of lines) { let x = l.x; for (const ch of l.t) {
+      const aw = vctx.measureText(ch).width, strokes = (TRAZOS[ch] || [[0.5, 0.3, 0.5, 1]]).map((f) => {
+        let P = []; for (let i = 0; i < f.length; i += 2) P.push([x + f[i] * aw, l.y - up + f[i + 1] * up]);
+        // Dos pasadas de suavizado: el dedo no hace esquinas
+        for (let it = 0; it < 2 && P.length > 2; it++) { const Q = [P[0]]; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; Q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } Q.push(P[P.length - 1]); P = Q; }
+        let len = 0; for (let i = 1; i < P.length; i++) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+        total += len + size * 0.12; return { P, len };
+      });
+      glyphs.push({ ch, x, y: l.y, strokes }); x += aw + ls;
+    } }
     const x0 = Math.min(...lines.map((l) => l.x)), x1 = Math.max(...lines.map((l) => l.x + l.w)), y0 = lines[0].y - size * 0.75, y1 = lines[lines.length - 1].y + size * 0.2;
-    NAME = { font, size, ls: -0.035 * size, lines, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, rx: (x1 - x0) * 0.78, ry: (y1 - y0) * 0.95 };
+    NAME = { font, size, lines, glyphs, total, lift: size * 0.12, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, rx: (x1 - x0) * 0.78, ry: (y1 - y0) * 0.95, drips: NAME ? NAME.drips : null };
+    nm.width = sm.width = W; nm.height = sm.height = H; nameDone = false;
     root.dataset.nombre = "vaho";
   }
-  // p va de 0 a 1: la yema avanza por cada línea y deja la letra limpia a su paso
-  function drawName(c, p, fill) {
-    const N = NAME, n = N.lines.length;
-    c.font = N.font; c.textBaseline = "alphabetic"; c.lineJoin = "round";
-    N.lines.forEach((l, i) => {
-      const q = Math.min(1, p * n - i); if (q <= 0) return;
-      c.save();
-      if (q < 1) { const ex = l.x - 12 + (l.w + 24) * q; c.beginPath(); c.rect(l.x - 12, l.y - N.size, ex - l.x + 12, N.size * 1.4); c.arc(ex, l.y - N.size * 0.34 + Math.sin(q * 16) * N.size * 0.22, N.size * 0.2, 0, 6.2832); c.clip(); }
-      let x = l.x; for (const ch of l.t) { if (fill) c.fillText(ch, x, l.y); c.strokeText(ch, x, l.y); x += c.measureText(ch).width + N.ls; }
-      c.restore();
-    });
+  // p va de 0 a 1. En «nm» queda la letra por donde ya pasó la yema; en «sm», la pasada del dedo, más ancha
+  function renderName(p) {
+    const N = NAME, L = p * N.total, path = new Path2D(); let acc = 0;
+    walk: for (const g of N.glyphs) for (const s of g.strokes) {
+      if (acc >= L) break walk;
+      let rem = L - acc; const P = s.P; path.moveTo(P[0][0], P[0][1]);
+      for (let i = 1; i < P.length && rem > 0; i++) { const d2 = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]), u = d2 > rem ? rem / d2 : 1; path.lineTo(P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u); rem -= d2; }
+      acc += s.len + N.lift;
+    }
+    for (const [c, w] of [[nx, 0.3], [sx, 0.4]]) { c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, W, H); c.lineCap = c.lineJoin = "round"; c.lineWidth = N.size * w; c.strokeStyle = "#000"; c.stroke(path); }
+    if (p >= 1) nx.clearRect(0, 0, W, H); else nx.globalCompositeOperation = "source-in";
+    // Por la letra limpia se ve la calle sin velo: más honda y más oscura que el vaho que la rodea
+    nx.font = N.font; nx.textBaseline = "alphabetic"; nx.lineWidth = N.size * 0.04; nx.fillStyle = nx.strokeStyle = night() ? "rgb(3,5,9)" : "rgb(26,32,40)";
+    if (p >= 1) { for (const g of N.glyphs) { nx.fillText(g.ch, g.x, g.y); nx.strokeText(g.ch, g.x, g.y); } }
+    else { const t = document.createElement("canvas"); t.width = W; t.height = H; const tc = t.getContext("2d"); tc.font = N.font; tc.lineJoin = "round"; tc.lineWidth = nx.lineWidth; tc.fillStyle = tc.strokeStyle = nx.fillStyle; for (const g of N.glyphs) { tc.fillText(g.ch, g.x, g.y); tc.strokeText(g.ch, g.x, g.y); } nx.drawImage(t, 0, 0); }
+    nx.globalCompositeOperation = "source-over";
   }
 
   function layout() {
@@ -254,10 +289,14 @@
   function frame() {
     raf = 0;
     const now = performance.now(), dt = Math.min(80, now - (lastT || now)), R = []; lastT = now;
-    const writing = NAME && wr >= 0 && now - wr < 3000;
+    const writing = NAME && wr >= 0 && now - wr < DUR + 300, cyc = NAME && wr >= 0 && !reduce;
     let fast = !!cur || writing, slow = false;
     // Al acabar de escribir, de los trazos se descuelgan un par de gotas
-    if (NAME && wr >= 0 && !dripped && now - wr > 3000) { dripped = true; if (!reduce) NAME.lines.slice(-1).forEach((l) => [0.22, 0.71].forEach((u, i) => { const q = { x: l.x + l.w * u, y: l.y + 2, r: 4.4, r0: 4.4, B: [[0, 0, 1]], grow: 1, run: false, vx: 0, vy: 0, path: null }; q.hx = q.x; q.hy = q.y; S.push(q); setTimeout(() => { release(q); kick(); }, 300 + i * 900); })); }
+    if (NAME && wr >= 0 && !dripped && now - wr > DUR + 200) {
+      dripped = true;
+      if (!NAME.drips) { const l = NAME.lines[NAME.lines.length - 1]; NAME.drips = [0.22, 0.71].map((u) => { const q = { x: l.x + l.w * u, y: l.y + 2, r: 4.4, r0: 4.4, B: [[0, 0, 1]], grow: 1, run: false, vx: 0, vy: 0, path: null }; q.hx = q.x; q.hy = q.y; return q; }); }
+      if (!reduce) NAME.drips.forEach((q, i) => { if (!S.includes(q)) S.push(q); setTimeout(() => { if (!q.run && q.grow >= 1) { release(q); kick(); } }, 300 + i * 900); });
+    }
     for (const q of S) {
       if (q.run) {
         // En carrera: coge velocidad, se frena a tirones y baja casi recta, dejando su reguero
@@ -314,7 +353,7 @@
     // El vaho: se pinta entero y se le quita lo que han limpiado los regueros y el dedo; con el tiempo vuelve
     strokes = strokes.filter((s) => s === cur || now - s.t < WIPE);
     const live = T.length || strokes.length;
-    if ((live || fogDirty || writing) && (fast || fogDirty || now - lastFog > 90)) {
+    if ((live || fogDirty || writing || cyc) && (fast || fogDirty || now - lastFog > (live ? 90 : 350))) {
       const k = FW / W, v = vctx;
       v.setTransform(1, 0, 0, 1, 0, 0); v.globalAlpha = 1; v.globalCompositeOperation = "copy"; v.drawImage(fog, 0, 0);
       v.globalCompositeOperation = "destination-out"; v.setTransform(k, 0, 0, k, 0, 0); v.lineJoin = "round";
@@ -334,14 +373,17 @@
         for (let j = 0; j < 6; j++) { v.globalAlpha = f * 0.3; v.lineWidth = 70 - j * 7; v.stroke(); }
       }
       if (NAME && wr >= 0 && now >= wr) {
-        const p = reduce ? 1 : Math.min(1, (now - wr) / 2600);
-        v.globalAlpha = 0.95; v.fillStyle = v.strokeStyle = "#000"; v.lineWidth = NAME.size * 0.04; drawName(v, p, true);
-        // Por la letra limpia se ve la calle sin velo: más honda y más oscura que el vaho que la rodea
-        v.globalCompositeOperation = "destination-over"; v.globalAlpha = 1; v.fillStyle = v.strokeStyle = night() ? "rgba(3,5,9,0.62)" : "rgba(26,32,40,0.66)"; drawName(v, p, true);
+        const t = now - wr, p = reduce ? 1 : Math.min(1, t / DUR);
+        if (!nameDone) { renderName(p); nameDone = p >= 1; }
+        // Aguanta nítido un rato, se va empañando hasta la mitad y, antes de perderse, se borra y se vuelve a escribir
+        let keep = t < 14000 ? 1 : Math.max(0.5, 1 - ((t - 14000) / 30000) * 0.5);
+        if (!reduce && t > 46000) { keep *= Math.max(0, 1 - (t - 46000) / 1400); if (t > 47600) write(); }
+        v.setTransform(1, 0, 0, 1, 0, 0); v.globalAlpha = 0.11 * keep; v.drawImage(sm, 0, 0); v.globalAlpha = 0.95 * keep; v.drawImage(nm, 0, 0);
+        v.globalCompositeOperation = "destination-over"; v.globalAlpha = 0.64 * keep; v.drawImage(nm, 0, 0);
       }
       v.globalCompositeOperation = "source-over"; v.globalAlpha = 1; lastFog = now; fogDirty = !!live;
     }
-    if (fast) kick(); else if (slow || live || fogDirty) timer = setTimeout(kick, 60);
+    if (fast) kick(); else if (slow || live || fogDirty) timer = setTimeout(kick, 60); else if (cyc) timer = setTimeout(kick, 200);
   }
 
   function release(q) { const now = performance.now(); q.run = true; q.vy = 0.3; q.vx = 0; q.path = { pts: [{ x: q.x, y: q.y, t: now }], head: q, w: Math.max(1.6, q.r * 0.3), cw: Math.max(4.5, q.r * 1.35), k: Math.random() * 99, minX: q.x - q.r, maxX: q.x + q.r, y0: q.y, last: now, beads: [], next: q.y + 50 + Math.random() * 90 }; T.push(q.path); }
@@ -359,11 +401,11 @@
   $("modo").addEventListener("click", () => {
     root.dataset.mode = night() ? "dia" : "noche";
     try { localStorage.setItem("modo-ventana", root.dataset.mode); } catch {}
-    drawScene(); buildFog(); drawMicro(0, W); all = true; kick();
+    drawScene(); buildFog(); drawMicro(0, W); all = true; nameDone = false; kick();
   });
   let rt = 0; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 150); });
   layout();
-  const write = () => { wr = performance.now() + 500; dripped = false; fogDirty = true; setTimeout(kick, 500); kick(); };
+  function write() { wr = performance.now() + 500; dripped = false; nameDone = false; fogDirty = true; setTimeout(kick, 520); }
   (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { measureName(); buildFog(); write(); });
   $("escribir").addEventListener("click", write);
   setTimeout(() => rain(2), 4200); setTimeout(ambient, 9000);
