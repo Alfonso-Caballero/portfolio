@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es" data-mode="noche">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Ventana · prueba de material · Alfonso Caballero</title>
+<script>try { const m = localStorage.getItem("modo-ventana"); if (m) document.documentElement.dataset.mode = m; } catch {}</script>
+<style>
+  @font-face { font-family: "Geist"; font-weight: 300 600; font-display: swap; src: url(../assets/fonts/geist.woff2) format("woff2"); }
+  @font-face { font-family: "Geist Mono"; font-weight: 400 500; font-display: swap; src: url(../assets/fonts/geist-mono.woff2) format("woff2"); }
+  @font-face { font-family: "Instrument Serif"; font-display: swap; src: url(../assets/fonts/instrument-serif.woff2) format("woff2"); }
+  :root { --ink: #14161a; --grey: #4c5158; --line: rgba(20, 22, 26, 0.22); --pad: 22px; }
+  html[data-mode="noche"] { --ink: #f1efe9; --grey: #b9bcc2; --line: rgba(255, 255, 255, 0.22); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; touch-action: none; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  body { font: 400 17px/1.5 "Geist", system-ui, sans-serif; color: var(--ink); background: #0a0c10; -webkit-user-select: none; user-select: none; }
+  html:not([data-mode="noche"]) body { background: #cfd4d8; }
+  a { color: inherit; text-decoration: none; }
+  .mono { font: 400 11px/1.5 "Geist Mono", ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey); }
+  /* Lo de fuera: la ciudad, desenfocada porque el ojo enfoca el cristal */
+  #fuera { position: fixed; inset: 0; width: 100%; height: 100%; filter: blur(9px) saturate(1.5) brightness(1.15); transform: scale(1.07); }
+  /* El cristal: un velo muy leve y la sombra del marco en los bordes */
+  .cristal { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.42)), linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)); }
+  html:not([data-mode="noche"]) .cristal { background: radial-gradient(120% 90% at 50% 40%, transparent 60%, rgba(40, 46, 54, 0.22)), linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.12)); }
+  #agua { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .bar { position: fixed; z-index: 3; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: calc(18px + env(safe-area-inset-top)) var(--pad) 0; }
+  .bar b { font: 600 13px "Geist", sans-serif; background: var(--ink); color: #0a0c10; padding: 8px 9px; letter-spacing: 0.02em; }
+  html:not([data-mode="noche"]) .bar b { color: #f1efe9; }
+  .bar div { display: flex; gap: 8px; }
+  .bar button { font: 400 11px/1 "Geist Mono", ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); background: rgba(128, 128, 128, 0.14); border: 1px solid var(--line); padding: 9px 11px; }
+  .hero { position: relative; z-index: 2; height: 100svh; display: flex; flex-direction: column; padding: 96px var(--pad) calc(26px + env(safe-area-inset-bottom)); pointer-events: none; }
+  .hero h1 { font: 400 clamp(4.6rem, 23.5vw, 8.4rem)/0.86 "Instrument Serif", Georgia, serif; letter-spacing: -0.035em; margin: 18px 0 0 -3px; text-shadow: 0 2px 26px rgba(0, 0, 0, 0.35); }
+  html:not([data-mode="noche"]) .hero h1 { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
+  .hero .lead { margin-top: 26px; font-size: 1.22rem; line-height: 1.35; max-width: 19em; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.4); }
+  html:not([data-mode="noche"]) .hero .lead { text-shadow: none; }
+  .index { margin-top: auto; list-style: none; padding: 0; pointer-events: auto; }
+  .index a { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); font-size: 1.08rem; }
+  .index li:last-child a { border-bottom: 1px solid var(--line); }
+  .index b { width: 34px; height: 34px; border: 1px solid var(--line); display: grid; place-items: center; font: 500 11px "Geist Mono", ui-monospace, monospace; color: var(--grey); background: rgba(128, 128, 128, 0.12); }
+  .index span { font: 400 1rem "Geist Mono", ui-monospace, monospace; color: var(--grey); }
+  @media (max-height: 740px) { .hero { padding-top: 78px; } .hero h1 { font-size: clamp(3.9rem, 21vw, 7rem); margin-top: 12px; } .hero .lead { margin-top: 18px; font-size: 1.1rem; } .index a { padding: 6px 0; } }
+  @media (min-width: 700px) { .hero { max-width: 1080px; margin: 0 auto; } }
+</style>
+</head>
+<body>
+<canvas id="fuera" aria-hidden="true"></canvas>
+<div class="cristal" aria-hidden="true"></div>
+<canvas id="agua" aria-hidden="true"></canvas>
+<div class="bar"><b>AC</b><div><button id="llover">Llover</button><button id="modo">Día / noche</button></div></div>
+<main class="hero">
+  <p class="mono">Desarrollador de producto — Madrid</p>
+  <h1>Alfonso<br />Caballero.</h1>
+  <p class="lead">Diseño y construyo productos digitales completos, de la idea al servidor.</p>
+  <ul class="index">
+    <li><a href="#"><b>01</b>Proyectos<span>↓</span></a></li>
+    <li><a href="#"><b>02</b>Sobre mí<span>↓</span></a></li>
+    <li><a href="#"><b>03</b>Habilidades<span>↓</span></a></li>
+    <li><a href="#"><b>04</b>Trayectoria<span>↓</span></a></li>
+    <li><a href="#"><b>05</b>Contacto<span>↓</span></a></li>
+  </ul>
+</main>
+
+<script>
+  // Prueba de material: estamos dentro del edificio, mirando hacia fuera. Fuera llueve y la ciudad queda
+  // desenfocada tras el cristal; las gotas, en la cara de fuera, son lentes: enseñan esa ciudad nítida y del revés.
+  // Nada se calcula mientras el agua está quieta.
+  const root = document.documentElement, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const rand = (k) => { const x = Math.sin(k * 127.1) * 43758.5453; return x - Math.floor(x); };
+  const fuera = document.getElementById("fuera"), fctx = fuera.getContext("2d", { willReadFrequently: true });
+  const agua = document.getElementById("agua"), ctx = agua.getContext("2d");
+  const off = document.createElement("canvas"), octx = off.getContext("2d", { willReadFrequently: true });
+  const LO = 70, K = 0.5;
+  let W = 0, H = 0, scene = null, spr = null, S = [], T = [], raf = 0, moving = true;
+  const ptr = { x: 0, y: 0, on: false };
+  const kick = () => (raf ||= requestAnimationFrame(frame));
+
+  // La ciudad de enfrente: torres con ventanas cuadradas encendidas, algún neón y el resplandor de la calle
+  function drawScene() {
+    const night = root.dataset.mode === "noche", c = fctx;
+    const sky = c.createLinearGradient(0, 0, 0, H);
+    if (night) { sky.addColorStop(0, "#0b1020"); sky.addColorStop(0.55, "#141a2c"); sky.addColorStop(1, "#231c2a"); }
+    else { sky.addColorStop(0, "#c3cad0"); sky.addColorStop(0.6, "#d9dde0"); sky.addColorStop(1, "#e6e6e3"); }
+    c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    const LIT = night ? ["#ffd9a0", "#ffe9c4", "#ffd9a0", "#fff4dc", "#ffb000", "#00c8ff", "#ff2e97"] : ["#fff3cf", "#ffffff", "#ffe6a8"];
+    let k = 1;
+    for (let layer = 0; layer < 3; layer++) {
+      let x = -20 - rand(layer + 50) * 40;
+      while (x < W) {
+        const bw = 46 + rand(k++) * 70, top = H * (0.2 + layer * 0.13 + rand(k++) * 0.22);
+        const shade = night ? 12 + layer * 6 : 150 - layer * 22;
+        c.fillStyle = night ? `rgb(${shade},${shade + 3},${shade + 10})` : `rgb(${shade},${shade + 5},${shade + 11})`;
+        c.fillRect(x, top, bw, H - top);
+        const cell = 9 + layer * 2, win = cell * 0.52, p = night ? 0.44 - layer * 0.05 : 0.07;
+        for (let yy = top + 8; yy < H - 6; yy += cell) for (let xx = x + 6; xx < x + bw - win - 3; xx += cell) {
+          const r = rand(k++);
+          if (r < p) { c.fillStyle = LIT[Math.floor(rand(k++) * LIT.length)]; c.globalAlpha = night ? 0.55 + rand(k++) * 0.45 : 0.7; c.fillRect(xx, yy, win, win); c.globalAlpha = 1; }
+          else if (!night && r < 0.5) { c.fillStyle = "rgba(40,48,58,0.3)"; c.fillRect(xx, yy, win, win); }
+        }
+        // Un neón de vez en cuando, con el color de una sección
+        if (night && rand(k++) < 0.3) { c.fillStyle = ["#ff2e97", "#00c8ff", "#a8ff00", "#ffb000", "#8a55ff"][Math.floor(rand(k++) * 5)]; c.fillRect(x + 8, top + 14 + rand(k++) * 60, bw - 16, 5); }
+        x += bw + 2 + rand(k++) * 14;
+      }
+    }
+    // Farolas, coches y rótulos: los puntos de luz que el desenfoque convierte en discos
+    if (night) for (let i = 0; i < 26; i++) { c.fillStyle = ["#ffd9a0", "#ffb000", "#ff5a3c", "#ff2e97", "#00c8ff", "#fff4dc", "#a8ff00"][Math.floor(rand(k++) * 7)]; c.globalAlpha = 0.75 + rand(k++) * 0.25; const r = 3 + rand(k++) * 6; c.beginPath(); c.arc(rand(k++) * W, H * (0.5 + rand(k++) * 0.48), r, 0, 6.2832); c.fill(); }
+    c.globalAlpha = 1;
+    const glow = c.createLinearGradient(0, H * 0.78, 0, H);
+    glow.addColorStop(0, "rgba(0,0,0,0)"); glow.addColorStop(1, night ? "rgba(255,150,70,0.4)" : "rgba(255,255,255,0.35)");
+    c.fillStyle = glow; c.fillRect(0, H * 0.78, W, H * 0.22);
+    scene = c.getImageData(0, 0, W, H).data;
+  }
+
+  function layout() {
+    W = innerWidth; H = innerHeight;
+    for (const c of [fuera, agua, off]) { c.width = W; c.height = H; }
+    spr = document.createElement("canvas"); spr.width = spr.height = 64;
+    const s = spr.getContext("2d"), g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
+    // Perfil de cúpula: la altura cae suave hasta el borde, para que toda la gota haga de lente
+    g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(0.5, "rgba(0,0,0,0.7)"); g.addColorStop(0.85, "rgba(0,0,0,0.25)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    s.fillStyle = g; s.fillRect(0, 0, 64, 64);
+    drawScene();
+    const n = Math.round((W * H) / 3300);
+    S = Array.from({ length: n }, (_, i) => { const x = rand(i + 11) * W, y = rand(i + 23) * H, r = 3 + rand(i + 40) ** 2.6 * 15; return { x, y, tx: x, ty: y, vx: 0, vy: 0, r, r0: r, grow: 1, run: false, hold: 0, last: 0 }; });
+    T = []; moving = true; kick();
+  }
+
+  // Cada píxel de agua mira a la ciudad nítida, desviado según la pendiente de la gota: por eso sale del revés
+  function shade() {
+    const im = octx.getImageData(0, 0, W, H), a = im.data, raw = new Uint8ClampedArray(a.length >> 2), W4 = W * 4;
+    for (let i = 0, j = 3; i < raw.length; i++, j += 4) raw[i] = a[j];
+    const night = root.dataset.mode === "noche";
+    for (let y = 2; y < H - 2; y++) for (let x = 2, n = y * W + 2; x < W - 2; x++, n++) {
+      const v = raw[n], i = n * 4;
+      if (v < LO) { a[i + 3] = 0; continue; }
+      const gx = raw[n + 2] - raw[n - 2], gy = raw[n + 2 * W] - raw[n - 2 * W], t = (v - LO) / (255 - LO);
+      let sx = Math.round(x + gx * K), sy = Math.round(y + gy * K);
+      sx = sx < 0 ? 0 : sx >= W ? W - 1 : sx; sy = sy < 0 ? 0 : sy >= H ? H - 1 : sy;
+      const s = (sy * W + sx) * 4, lit = (gx * 0.5 + gy * 0.87) / 70;
+      let r = scene[s] * 1.3 + 10, g = scene[s + 1] * 1.3 + 10, b = scene[s + 2] * 1.3 + 14;
+      // Canto: oscuro en todo el contorno y más del lado de la luz; media luna clara al otro lado
+      const rim = t < 0.3 ? 1 - t / 0.3 : 0, dark = Math.min(0.75, rim * (night ? 0.42 : 0.55) + (lit > 0 ? lit * 0.4 : 0)), bright = lit < 0 ? Math.min(0.42, -lit * 0.5) : 0;
+      r = r * (1 - dark) + 255 * bright; g = g * (1 - dark) + 255 * bright; b = b * (1 - dark) + 255 * bright;
+      if (lit > 0.45 && t > 0.34 && t < 0.5) { r = g = b = 255; }
+      a[i] = r; a[i + 1] = g; a[i + 2] = b; a[i + 3] = Math.min(255, (v - LO) * 40);
+    }
+    octx.putImageData(im, 0, 0);
+  }
+
+  function frame() {
+    raf = 0;
+    const now = performance.now(), pull = ptr.on && !reduce;
+    moving = false;
+    for (const q of S) {
+      if (q.run) {
+        // En carrera: coge velocidad, se frena a tirones, culebrea y deja reguero
+        q.vy = Math.min(11, q.vy + 0.2 + q.r * 0.012); if (Math.random() < 0.03) q.vy *= 0.3;
+        q.y += q.vy; q.vx = (q.vx + (Math.random() - 0.5) * 0.5) * 0.9; q.x += q.vx;
+        for (let yy = q.last + 4; yy <= q.y; yy += 4) { q.last = yy; const big = Math.random() < 0.13; T.push({ x: q.x + (Math.random() - 0.5) * q.r * 0.3, y: yy - q.r * 0.7, r: q.r * (big ? 0.42 + Math.random() * 0.2 : 0.32 + Math.random() * 0.12), t0: now, life: big ? 4200 + Math.random() * 2600 : 700 + Math.random() * 900 }); }
+        for (const z of S) if (z !== q && !z.run && z.r > 0.5 && Math.hypot(z.x - q.x, z.y - q.y) < q.r + z.r * 0.7) { q.r = Math.min(20, Math.sqrt(q.r * q.r + z.r * z.r * 0.6)); z.r = 0; z.grow = -0.8 - Math.random() * 0.8; }
+        if (q.y - q.r * 2 > H) { q.run = false; q.x = q.tx; q.y = q.ty; q.vx = q.vy = 0; q.r = 0; q.grow = -0.6 - Math.random(); }
+        moving = true; continue;
+      }
+      if (q.grow < 1) { q.grow = Math.min(1, q.grow + 1 / 240); q.r = q.r0 * Math.max(0, q.grow) ** 0.7; moving = true; }
+      let fx = 0, fy = 0, ad = 1e9;
+      if (pull) { const ax = ptr.x - q.x, ay = ptr.y - q.y; ad = Math.hypot(ax, ay) + 0.01; const k = (0.9 / (1 + (ad / 46) ** 2)) * Math.min(1, ad / 14); fx = (ax / ad) * k; fy = (ay / ad) * k; if (ad < 58) q.hold = 1; }
+      q.vx = (q.vx + (q.tx - q.x) * 0.035 + fx) * 0.86; q.vy = (q.vy + (q.ty - q.y) * 0.035 + fy) * 0.86; q.x += q.vx; q.y += q.vy;
+      if (q.hold && ad > 72) { q.hold = 0; if (q.grow >= 1 && q.r0 > 6 && Math.hypot(q.x - q.tx, q.y - q.ty) > 6) release(q); }
+      if (Math.abs(q.vx) + Math.abs(q.vy) > 0.03 || Math.abs(q.tx - q.x) + Math.abs(q.ty - q.y) > 0.3) moving = true;
+    }
+    T = T.filter((t) => now - t.t0 < t.life);
+    if (T.length) moving = true;
+    octx.clearRect(0, 0, W, H);
+    for (const t of T) { const r = t.r * (1 - (now - t.t0) / t.life) ** 0.45; octx.drawImage(spr, t.x - r, t.y - r * 1.25, r * 2, r * 2.5); }
+    for (const q of S) { if (q.r < 0.5) continue; const st = q.run ? 1.2 + Math.min(0.55, q.vy * 0.07) : 1.1 + Math.min(0.4, Math.hypot(q.vx, q.vy) * 0.1); octx.drawImage(spr, q.x - q.r, q.y - q.r * st, q.r * 2, q.r * 2 * st); }
+    shade();
+    ctx.clearRect(0, 0, W, H); ctx.drawImage(off, 0, 0);
+    if (moving || pull) kick();
+  }
+  const release = (q) => { q.run = true; q.vy = 0.4; q.vx = 0; q.last = q.y; };
+  // Llover: unas cuantas gotas gordas se sueltan a la vez
+  function rain(n) { if (reduce) return; S.filter((q) => !q.run && q.grow >= 1 && q.r0 > 6).sort(() => Math.random() - 0.5).slice(0, n).forEach((q, i) => setTimeout(() => { release(q); kick(); }, i * 260)); }
+
+  addEventListener("pointerdown", (e) => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true; kick(); });
+  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || ptr.on) { ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true; kick(); } });
+  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { ptr.x = ptr.y = -9999; kick(); setTimeout(() => { ptr.on = false; }, 60); });
+  document.getElementById("llover").addEventListener("click", () => rain(5));
+  document.getElementById("modo").addEventListener("click", () => {
+    root.dataset.mode = root.dataset.mode === "noche" ? "dia" : "noche";
+    try { localStorage.setItem("modo-ventana", root.dataset.mode); } catch {}
+    drawScene(); moving = true; kick();
+  });
+  let rt = 0; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 150); });
+  layout();
+  setTimeout(() => rain(3), 1200);
+</script>
+</body>
+</html>
