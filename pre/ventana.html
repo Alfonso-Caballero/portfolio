@@ -19,12 +19,12 @@
   a { color: inherit; text-decoration: none; }
   .mono { font: 400 11px/1.5 "Geist Mono", ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey); }
   /* Lo de fuera: la ciudad, desenfocada porque el ojo enfoca el cristal */
-  #fuera { position: fixed; inset: 0; width: 100%; height: 100%; filter: blur(10px) saturate(1.1); transform: scale(1.07); }
-  html[data-mode="noche"] #fuera { filter: blur(9px) saturate(1.15) brightness(1.7); }
+  #fuera { position: fixed; inset: 0; width: 100%; height: 100%; filter: blur(7px) saturate(1.1); transform: scale(1.05); }
+  html[data-mode="noche"] #fuera { filter: blur(7px) saturate(1.15) brightness(1.7); }
   /* El cristal: un velo muy leve y la sombra del marco en los bordes */
   .cristal { position: fixed; z-index: 1; inset: 0; pointer-events: none; background: linear-gradient(104deg, transparent 22%, rgba(255, 255, 255, 0.05) 31%, rgba(255, 255, 255, 0.015) 40%, transparent 52%), radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.45)), linear-gradient(180deg, rgba(180, 200, 230, 0.05), rgba(255, 255, 255, 0.01)); }
   html:not([data-mode="noche"]) .cristal { background: linear-gradient(104deg, transparent 22%, rgba(255, 255, 255, 0.22) 31%, rgba(255, 255, 255, 0.06) 40%, transparent 52%), radial-gradient(120% 90% at 50% 40%, transparent 60%, rgba(40, 46, 54, 0.22)), linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08)); }
-  #agua { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.92; }
+  #agua, #menudas, #vaho { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .bar { position: fixed; z-index: 3; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: calc(18px + env(safe-area-inset-top)) var(--pad) 0; }
   .bar b { font: 600 13px "Geist", sans-serif; background: var(--ink); color: #0a0c10; padding: 8px 9px; letter-spacing: 0.02em; }
   html:not([data-mode="noche"]) .bar b { color: #f1efe9; }
@@ -46,6 +46,8 @@
 </head>
 <body>
 <canvas id="fuera" aria-hidden="true"></canvas>
+<canvas id="vaho" aria-hidden="true"></canvas>
+<canvas id="menudas" aria-hidden="true"></canvas>
 <canvas id="agua" aria-hidden="true"></canvas>
 <div class="cristal" aria-hidden="true"></div>
 <div class="bar"><b>AC</b><div><button id="llover">Llover</button><button id="modo">Día / noche</button></div></div>
@@ -63,149 +65,236 @@
 </main>
 
 <script>
-  // Prueba de material: estamos dentro del edificio, mirando hacia fuera. Fuera llueve y la ciudad queda
-  // desenfocada tras el cristal. Las gotas están en la cara de fuera y a contraluz: son lentes que enseñan esa
-  // ciudad nítida y del revés, con el canto oscuro y sin brillos de frente. Nada se calcula con el agua quieta.
+  // Prueba de material: estamos dentro del edificio, mirando hacia fuera. Tres capas, de lejos a cerca:
+  // la ciudad desenfocada; el agua en la cara de fuera del cristal (gotas que hacen de lente y enseñan la
+  // ciudad nítida y del revés, y regueros finos); y el vaho en la cara de dentro, que las gotas al correr
+  // y el dedo limpian, y que vuelve a empañarse solo. Solo se recalcula el trozo de cristal que cambia.
   const root = document.documentElement, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const rand = (k) => { const x = Math.sin(k * 127.1) * 43758.5453; return x - Math.floor(x); };
-  const fuera = document.getElementById("fuera"), fctx = fuera.getContext("2d", { willReadFrequently: true });
-  const agua = document.getElementById("agua"), ctx = agua.getContext("2d");
+  const $ = (id) => document.getElementById(id);
+  const fuera = $("fuera"), fctx = fuera.getContext("2d", { willReadFrequently: true });
+  const menudas = $("menudas"), mctx = menudas.getContext("2d");
+  const agua = $("agua"), ctx = agua.getContext("2d");
+  const vaho = $("vaho"), vctx = vaho.getContext("2d");
   const off = document.createElement("canvas"), octx = off.getContext("2d", { willReadFrequently: true });
-  const LO = 70;
-  let W = 0, H = 0, d = 1, PW = 0, PH = 0, scene = null, spr = null, S = [], T = [], raf = 0, moving = true;
-  const ptr = { x: 0, y: 0, on: false };
-  const kick = () => (raf ||= requestAnimationFrame(frame));
+  const fog = document.createElement("canvas"), gctx = fog.getContext("2d");
+  const LO = 38, WET = 7000, BEAD = 11000, CLEAR = 16000, WIPE = 15000;
+  let W = 0, H = 0, d = 1, PW = 0, PH = 0, FW = 0, FH = 0, scene = null, spr = null, raw = new Uint8Array(1);
+  let S = [], M = [], T = [], strokes = [], cur = null, prev = [], raf = 0, timer = 0, all = true, fogDirty = true, lastFog = 0, lastT = 0;
+  const night = () => root.dataset.mode === "noche";
+  const kick = () => { clearTimeout(timer); timer = 0; raf ||= requestAnimationFrame(frame); };
 
   // La ciudad de enfrente: torres con ventanas cuadradas, casi todas en blanco cálido, y pocas luces en la calle
   function drawScene() {
-    const night = root.dataset.mode === "noche", c = fctx;
+    const n = night(), c = fctx;
     c.setTransform(d, 0, 0, d, 0, 0);
     const sky = c.createLinearGradient(0, 0, 0, H);
-    if (night) { sky.addColorStop(0, "#0a0d14"); sky.addColorStop(0.6, "#10141d"); sky.addColorStop(1, "#191a20"); }
-    else { sky.addColorStop(0, "#c6ccd1"); sky.addColorStop(0.6, "#d9dcde"); sky.addColorStop(1, "#e4e4e1"); }
+    if (n) { sky.addColorStop(0, "#0a0d14"); sky.addColorStop(0.6, "#10141d"); sky.addColorStop(1, "#191a20"); }
+    else { sky.addColorStop(0, "#cfd4d8"); sky.addColorStop(0.6, "#dcdfe1"); sky.addColorStop(1, "#e4e4e1"); }
     c.fillStyle = sky; c.fillRect(0, 0, W, H);
-    const LIT = night ? ["#ffdcae", "#ffe8c8", "#fff1dc", "#ffd49a"] : ["#fff3cf", "#ffffff", "#ffe6a8"];
+    const LIT = n ? ["#ffdcae", "#ffe8c8", "#fff1dc", "#ffd49a"] : ["#fff3cf", "#ffffff", "#ffe6a8"];
     let k = 1;
     for (let layer = 0; layer < 3; layer++) {
       let x = -20 - rand(layer + 50) * 40;
       while (x < W) {
         const bw = 46 + rand(k++) * 70, top = H * (0.22 + layer * 0.13 + rand(k++) * 0.22);
-        const shade = night ? 9 + layer * 5 : 152 - layer * 20;
-        c.fillStyle = night ? `rgb(${shade},${shade + 2},${shade + 7})` : `rgb(${shade},${shade + 5},${shade + 10})`;
+        const shade = n ? 9 + layer * 5 : 138 - layer * 24;
+        c.fillStyle = n ? `rgb(${shade},${shade + 2},${shade + 7})` : `rgb(${shade},${shade + 5},${shade + 10})`;
         c.fillRect(x, top, bw, H - top);
-        const cell = 9 + layer * 2, win = cell * 0.5, p = night ? 0.27 - layer * 0.04 : 0.06;
+        const cell = 9 + layer * 2, win = cell * 0.5, p = n ? 0.27 - layer * 0.04 : 0.06;
         for (let yy = top + 8; yy < H - 6; yy += cell) for (let xx = x + 6; xx < x + bw - win - 3; xx += cell) {
           const r = rand(k++);
-          if (r < p) { c.fillStyle = LIT[Math.floor(rand(k++) * LIT.length)]; c.globalAlpha = night ? 0.4 + rand(k++) * 0.5 : 0.7; c.fillRect(xx, yy, win, win); c.globalAlpha = 1; }
-          else if (!night && r < 0.5) { c.fillStyle = "rgba(40,48,58,0.28)"; c.fillRect(xx, yy, win, win); }
+          if (r < p) { c.fillStyle = LIT[Math.floor(rand(k++) * LIT.length)]; c.globalAlpha = n ? 0.4 + rand(k++) * 0.5 : 0.7; c.fillRect(xx, yy, win, win); c.globalAlpha = 1; }
+          else if (!n && r < 0.5) { c.fillStyle = "rgba(40,48,58,0.28)"; c.fillRect(xx, yy, win, win); }
         }
-        // Muy de vez en cuando, un neón: el único color de la escena
-        if (night && rand(k++) < 0.1) { c.fillStyle = rand(k++) < 0.5 ? "#ff2e97" : "#00c8ff"; c.globalAlpha = 0.85; c.fillRect(x + 10, top + 16 + rand(k++) * 50, bw - 20, 4); c.globalAlpha = 1; }
+        if (n && rand(k++) < 0.1) { c.fillStyle = rand(k++) < 0.5 ? "#ff2e97" : "#00c8ff"; c.globalAlpha = 0.85; c.fillRect(x + 10, top + 16 + rand(k++) * 50, bw - 20, 4); c.globalAlpha = 1; }
         x += bw + 2 + rand(k++) * 14;
       }
     }
-    if (night) for (let i = 0; i < 9; i++) { c.fillStyle = i < 7 ? "#ffd9a0" : "#ff5a3c"; c.globalAlpha = 0.6 + rand(k++) * 0.3; c.beginPath(); c.arc(rand(k++) * W, H * (0.68 + rand(k++) * 0.3), 3 + rand(k++) * 4, 0, 6.2832); c.fill(); }
+    if (n) for (let i = 0; i < 9; i++) { c.fillStyle = i < 7 ? "#ffd9a0" : "#ff5a3c"; c.globalAlpha = 0.6 + rand(k++) * 0.3; c.beginPath(); c.arc(rand(k++) * W, H * (0.68 + rand(k++) * 0.3), 3 + rand(k++) * 4, 0, 6.2832); c.fill(); }
     c.globalAlpha = 1;
     const glow = c.createLinearGradient(0, H * 0.8, 0, H);
-    glow.addColorStop(0, "rgba(0,0,0,0)"); glow.addColorStop(1, night ? "rgba(255,170,100,0.2)" : "rgba(255,255,255,0.3)");
+    glow.addColorStop(0, "rgba(0,0,0,0)"); glow.addColorStop(1, n ? "rgba(255,170,100,0.2)" : "rgba(255,255,255,0.3)");
     c.fillStyle = glow; c.fillRect(0, H * 0.8, W, H * 0.2);
     scene = c.getImageData(0, 0, PW, PH).data;
   }
 
-  function layout() {
-    W = innerWidth; H = innerHeight; d = Math.min(devicePixelRatio || 1, 1.5); PW = Math.round(W * d); PH = Math.round(H * d);
-    for (const c of [fuera, agua, off]) { c.width = PW; c.height = PH; }
-    spr = document.createElement("canvas"); spr.width = spr.height = 64;
-    const s = spr.getContext("2d"), g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
-    // Perfil de cúpula: la altura cae suave hasta el borde, para que toda la gota haga de lente
-    g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(0.5, "rgba(0,0,0,0.7)"); g.addColorStop(0.85, "rgba(0,0,0,0.25)"); g.addColorStop(1, "rgba(0,0,0,0)");
-    s.fillStyle = g; s.fillRect(0, 0, 64, 64);
-    drawScene();
-    // Pocas gotas, casi todas pequeñas; solo unas cuantas con peso para correr
-    const n = Math.round((W * H) / 7200);
-    S = Array.from({ length: n }, (_, i) => { const x = rand(i + 11) * W, y = rand(i + 23) * H, r = 2.2 + rand(i + 40) ** 3 * 11; return { x, y, tx: x, ty: y, vx: 0, vy: 0, r, r0: r, grow: 1, run: false, hold: 0, path: null }; });
-    T = []; moving = true; kick();
+  // El vaho: la misma ciudad deshecha del todo, lechosa y con el grano fino de la condensación
+  function buildFog() {
+    const n = night(), small = (w, h, src) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, w, h); return c; };
+    const b = small(Math.ceil(W / 7), Math.ceil(H / 7), small(Math.ceil(W / 28), Math.ceil(H / 28), fuera));
+    gctx.globalCompositeOperation = "source-over"; gctx.globalAlpha = 1; gctx.imageSmoothingQuality = "high";
+    gctx.clearRect(0, 0, FW, FH); gctx.drawImage(b, 0, 0, FW, FH);
+    gctx.fillStyle = n ? "rgba(96,108,132,0.26)" : "rgba(230,233,236,0.6)"; gctx.fillRect(0, 0, FW, FH);
+    const dots = (FW * FH) / 9;
+    gctx.fillStyle = n ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.2)"; for (let i = 0; i < dots; i++) gctx.fillRect(rand(i + 900) * FW, rand(i + 1900) * FH, 1, 1);
+    gctx.fillStyle = n ? "rgba(0,0,0,0.12)" : "rgba(30,40,50,0.07)"; for (let i = 0; i < dots; i++) gctx.fillRect(rand(i + 3900) * FW, rand(i + 4900) * FH, 1, 1);
+    // Más cargado abajo, donde el cristal está más frío
+    const a = gctx.createLinearGradient(0, 0, 0, FH); a.addColorStop(0, "rgba(0,0,0,0.5)"); a.addColorStop(1, "rgba(0,0,0,0.9)");
+    gctx.globalCompositeOperation = "destination-in"; gctx.fillStyle = a; gctx.fillRect(0, 0, FW, FH); gctx.globalCompositeOperation = "source-over";
+    fogDirty = true;
   }
 
-  // Cada píxel de agua mira a la ciudad nítida, desviado según la pendiente de la gota: por eso sale del revés
-  function shade() {
-    const im = octx.getImageData(0, 0, PW, PH), a = im.data, raw = new Uint8ClampedArray(a.length >> 2);
-    for (let i = 0, j = 3; i < raw.length; i++, j += 4) raw[i] = a[j];
-    const night = root.dataset.mode === "noche", o = Math.max(2, Math.round(2 * d)), K = 0.5 * d * d, m = o + 1;
-    for (let y = m; y < PH - m; y++) for (let x = m, n = y * PW + m; x < PW - m; x++, n++) {
-      const v = raw[n], i = n * 4;
-      if (v < LO) { a[i + 3] = 0; continue; }
-      const gx = raw[n + o] - raw[n - o], gy = raw[n + o * PW] - raw[n - o * PW], t = (v - LO) / (255 - LO);
-      let sx = Math.round(x + gx * K), sy = Math.round(y + gy * K);
-      sx = sx < 0 ? 0 : sx >= PW ? PW - 1 : sx; sy = sy < 0 ? 0 : sy >= PH ? PH - 1 : sy;
-      const s = (sy * PW + sx) * 4;
-      // A contraluz: dentro, la ciudad algo más clara; el canto, un hilo oscuro. Sin brillos de frente
-      const rim = t < 0.22 ? (1 - t / 0.22) * (night ? 0.5 : 0.34) : 0, lit = night && gy < 0 && t < 0.5 ? Math.min(46, -gy * 0.5) * (1 - t / 0.5) : 0, k = (night ? 2 : 1.05) * (1 - rim), add = (night ? 16 : 6) * (1 - rim) + lit;
-      a[i] = scene[s] * k + add; a[i + 1] = scene[s + 1] * k + add; a[i + 2] = scene[s + 2] * k + add; a[i + 3] = Math.min(255, (v - LO) * 30);
-    }
-    octx.putImageData(im, 0, 0);
+  // Las gotas menudas: cientos, quietas. Se dibujan una vez; solo se rehace la franja por la que pasó una gota
+  function drawMicro(x0, x1) {
+    const n = night(), c = mctx;
+    c.setTransform(d, 0, 0, d, 0, 0); c.globalCompositeOperation = "source-over"; c.clearRect(x0, 0, x1 - x0, H);
+    c.save(); c.beginPath(); c.rect(x0, 0, x1 - x0, H); c.clip();
+    c.beginPath(); for (const m of M) if (m.x > x0 - 3 && m.x < x1 + 3) { c.moveTo(m.x + m.r, m.y); c.arc(m.x, m.y, m.r, 0, 6.2832); }
+    c.fillStyle = n ? "rgba(196,210,232,0.3)" : "rgba(255,255,255,0.42)"; c.fill();
+    c.beginPath(); for (const m of M) if (m.r > 0.8 && m.x > x0 - 3 && m.x < x1 + 3) { c.moveTo(m.x - m.r * 0.9, m.y - m.r * 0.35); c.arc(m.x, m.y, m.r, 3.5, 5.9); }
+    c.strokeStyle = n ? "rgba(0,0,0,0.6)" : "rgba(52,62,72,0.55)"; c.lineWidth = 0.7; c.stroke();
+    c.restore();
   }
+
+  function layout() {
+    W = innerWidth; H = innerHeight; d = Math.min(devicePixelRatio || 1, 1.5); PW = Math.round(W * d); PH = Math.round(H * d); FW = Math.ceil(W / 2); FH = Math.ceil(H / 2);
+    for (const c of [fuera, agua, off, menudas]) { c.width = PW; c.height = PH; }
+    for (const c of [vaho, fog]) { c.width = FW; c.height = FH; }
+    // Perfil de la gota: una parábola, para que la desviación crezca del centro al borde como en una lente
+    spr = document.createElement("canvas"); spr.width = spr.height = 64;
+    const s = spr.getContext("2d"), g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(0,0,0,${0.5 * (1 - (i / 10) ** 2)})`);
+    s.fillStyle = g; s.fillRect(0, 0, 64, 64);
+    M = Array.from({ length: Math.round((W * H) / 620) }, (_, i) => ({ x: rand(i + 311) * W, y: rand(i + 523) * H, r: 0.45 + rand(i + 740) ** 3 * 1.5 }));
+    // Pocas gotas con cuerpo, ninguna redonda: cada una es un lóbulo principal y uno o dos pegados
+    S = Array.from({ length: Math.round((W * H) / 8500) }, (_, i) => {
+      const x = rand(i + 11) * W, y = rand(i + 23) * H, r = 2.4 + rand(i + 40) ** 2.4 * 7.5, B = [[0, 0, 1]];
+      if (r > 3.2) { const a = rand(i + 70) * 6.2832, k = 0.55 + rand(i + 80) * 0.3; B.push([Math.cos(a) * r * 0.55, Math.abs(Math.sin(a)) * r * 0.7 + r * 0.15, k]); if (rand(i + 90) < 0.45) B.push([(rand(i + 91) - 0.5) * r * 1.1, (rand(i + 92) - 0.3) * r * 0.9, 0.5]); }
+      return { x, y, hx: x, hy: y, r, r0: r, B, grow: 1, run: false, vx: 0, vy: 0, path: null };
+    });
+    T = []; strokes = []; cur = null; prev = []; all = true;
+    drawScene(); buildFog(); drawMicro(0, W); kick();
+  }
+
+  // Cada píxel de agua mira a la ciudad nítida, desviado según la pendiente de la gota: arriba enseña la calle
+  // y abajo el cielo, del revés. El canto, oscuro sobre todo por arriba; por abajo, una luz leve
+  function shade(x0, y0, x1, y1) {
+    const o = Math.max(2, Math.round(2 * d)), m = o + 1, ax = Math.max(0, x0 - m), ay = Math.max(0, y0 - m), w = Math.min(PW, x1 + m) - ax, h = Math.min(PH, y1 + m) - ay;
+    if (w <= 2 * m || h <= 2 * m) return;
+    const im = octx.getImageData(ax, ay, w, h), a = im.data, N = w * h, n = night();
+    if (raw.length < N) raw = new Uint8Array(N);
+    for (let i = 0, j = 3; i < N; i++, j += 4) raw[i] = a[j];
+    const K = 1.25 * d, BR = n ? 1.9 : 1.05, AD = n ? 16 : 5, RA = n ? 0.3 : 0.2, RB = n ? 0.4 : 0.55, LB = n ? 20 : 30;
+    for (let y = m; y < h - m; y++) for (let x = m, p = y * w + m; x < w - m; x++, p++) {
+      const v = raw[p], i = p * 4;
+      if (v < LO) { a[i + 3] = 0; continue; }
+      const gx = raw[p + o] - raw[p - o], gy = raw[p + o * w] - raw[p - o * w], t = (v - LO) / 90;
+      let sx = (ax + x + gx * K) | 0, sy = (ay + y + gy * K) | 0;
+      sx = sx < 0 ? 0 : sx >= PW ? PW - 1 : sx; sy = sy < 0 ? 0 : sy >= PH ? PH - 1 : sy;
+      const s = (sy * PW + sx) * 4, rim = t < 0.32 ? 1 - t / 0.32 : 0;
+      const dk = BR * (1 - rim * (RA + RB * (gy > 0 ? (gy > 80 ? 1 : gy / 80) : 0))), li = AD + (gy < 0 && t < 0.6 ? (gy < -80 ? 1 : -gy / 80) * LB : 0);
+      a[i] = scene[s] * dk + li; a[i + 1] = scene[s + 1] * dk + li; a[i + 2] = scene[s + 2] * dk + li; a[i + 3] = Math.min(255, (v - LO) * 10);
+    }
+    ctx.putImageData(im, ax, ay, m, m, w - 2 * m, h - 2 * m);
+  }
+  const box = (q) => [q.hx - q.r0 * 2.3 - 3, q.hy - q.r0 * 2.7 - 3, q.hx + q.r0 * 2.3 + 3, q.hy + q.r0 * 2.9 + 3];
+  const tbox = (tr) => [tr.minX - 16, tr.y0 - 30, tr.maxX + 16, tr.head ? tr.head.y + tr.head.r * 3 + 8 : H];
 
   function frame() {
     raf = 0;
-    const now = performance.now(), pull = ptr.on && !reduce;
-    moving = false;
+    const now = performance.now(), dt = Math.min(80, now - (lastT || now)), R = []; lastT = now;
+    let fast = !!cur, slow = false;
     for (const q of S) {
       if (q.run) {
-        // En carrera: coge velocidad, se frena a tirones, culebrea un poco y va dejando su rastro
-        q.vy = Math.min(10, q.vy + 0.16 + q.r * 0.012); if (Math.random() < 0.03) q.vy *= 0.3;
-        q.y += q.vy; q.vx = (q.vx + (Math.random() - 0.5) * 0.35) * 0.9; q.x += q.vx;
-        const P = q.path.pts, last = P[P.length - 1];
-        if (q.y - last.y > 5) P.push({ x: q.x, y: q.y, t: now });
-        for (const z of S) if (z !== q && !z.run && z.r > 0.5 && Math.hypot(z.x - q.x, z.y - q.y) < q.r + z.r * 0.7) { q.r = Math.min(15, Math.sqrt(q.r * q.r + z.r * z.r * 0.6)); z.r = 0; z.grow = -0.8 - Math.random() * 0.8; }
-        if (q.y - q.r * 2 > H) { q.run = false; q.path.head = null; q.path = null; q.x = q.tx; q.y = q.ty; q.vx = q.vy = 0; q.r = 0; q.grow = -0.6 - Math.random(); }
-        moving = true; continue;
+        // En carrera: coge velocidad, se frena a tirones y baja casi recta, dejando su reguero
+        const tr = q.path, P = tr.pts, py = q.y, px = q.x;
+        q.vy = Math.min(9, q.vy + 0.14 + q.r * 0.01); if (Math.random() < 0.035) q.vy *= 0.25;
+        q.vx = (q.vx + (Math.random() - 0.5) * 0.28) * 0.88; q.x += q.vx; q.y += q.vy;
+        if (q.y - P[P.length - 1].y > 6) P.push({ x: q.x, y: q.y, t: now });
+        tr.last = now; tr.minX = Math.min(tr.minX, q.x - q.r); tr.maxX = Math.max(tr.maxX, q.x + q.r);
+        // De tarde en tarde suelta una cuenta de agua que se queda en el camino
+        if (q.y > tr.next) { tr.beads.push({ x: q.x + (Math.random() - 0.5) * 1.5, y: q.y - q.r, r: 1.2 + Math.random() * 1.4, t: now }); tr.next = q.y + 70 + Math.random() * 120; }
+        // A su paso se lleva las gotas menudas
+        mctx.setTransform(d, 0, 0, d, 0, 0); mctx.globalCompositeOperation = "destination-out"; mctx.lineCap = "round"; mctx.lineWidth = q.r * 1.9;
+        mctx.beginPath(); mctx.moveTo(px, py); mctx.lineTo(q.x, q.y); mctx.stroke(); mctx.globalCompositeOperation = "source-over";
+        for (const z of S) if (z !== q && !z.run && z.r > 0.5 && Math.hypot(z.x - q.x, z.y - q.y) < q.r + z.r * 0.8) { q.r = Math.min(11, Math.sqrt(q.r * q.r + z.r * z.r * 0.6)); z.r = 0; z.grow = -1.5 - Math.random() * 2; R.push(box(z)); }
+        if (q.y - q.r * 3 > H) { q.run = false; tr.head = null; q.path = null; q.x = q.hx; q.y = q.hy; q.vx = q.vy = 0; q.r = 0; q.grow = -1 - Math.random() * 2; }
+        fast = true; continue;
       }
-      if (q.grow < 1) { q.grow = Math.min(1, q.grow + 1 / 260); q.r = q.r0 * Math.max(0, q.grow) ** 0.7; moving = true; }
-      let fx = 0, fy = 0, ad = 1e9;
-      if (pull) { const ax = ptr.x - q.x, ay = ptr.y - q.y; ad = Math.hypot(ax, ay) + 0.01; const k = (0.8 / (1 + (ad / 46) ** 2)) * Math.min(1, ad / 14); fx = (ax / ad) * k; fy = (ay / ad) * k; if (ad < 58) q.hold = 1; }
-      q.vx = (q.vx + (q.tx - q.x) * 0.035 + fx) * 0.86; q.vy = (q.vy + (q.ty - q.y) * 0.035 + fy) * 0.86; q.x += q.vx; q.y += q.vy;
-      if (q.hold && ad > 72) { q.hold = 0; if (q.grow >= 1 && q.r0 > 4.6 && Math.hypot(q.x - q.tx, q.y - q.ty) > 6) release(q); }
-      if (Math.abs(q.vx) + Math.abs(q.vy) > 0.03 || Math.abs(q.tx - q.x) + Math.abs(q.ty - q.y) > 0.3) moving = true;
+      // Las que se fueron vuelven a formarse despacio en su sitio
+      if (q.grow < 1) { q.grow = Math.min(1, q.grow + dt / 6000); const r = q.r0 * Math.max(0, q.grow) ** 0.6; if (r !== q.r) { q.r = r; R.push(box(q)); } slow = true; }
     }
-    octx.setTransform(d, 0, 0, d, 0, 0); octx.clearRect(0, 0, W, H);
-    // El rastro: una lámina continua que se estrecha y se seca de arriba abajo
-    octx.lineCap = "round"; octx.strokeStyle = "#000";
     T = T.filter((tr) => {
-      const P = tr.pts, DRY = 3400;
-      let alive = !!tr.head;
-      for (let i = 1; i < P.length; i++) {
-        const f = 1 - (now - P[i].t) / DRY; if (f <= 0) continue;
-        alive = true;
-        octx.globalAlpha = 0.5 + 0.3 * f; octx.lineWidth = Math.max(0.8, tr.w * f ** 0.6 * (0.85 + 0.3 * rand(i + tr.k)));
-        octx.beginPath(); octx.moveTo(P[i - 1].x, P[i - 1].y); octx.lineTo(P[i].x, P[i].y); octx.stroke();
-      }
-      if (tr.head) { const q = tr.head, e = P[P.length - 1]; octx.globalAlpha = 0.8; octx.lineWidth = tr.w; octx.beginPath(); octx.moveTo(e.x, e.y); octx.lineTo(q.x, q.y); octx.stroke(); }
-      return alive;
+      const age = now - tr.last;
+      if (age > CLEAR) { R.push(tbox(tr)); drawMicro(tr.minX - 3, tr.maxX + 3); return false; }
+      if (tr.head || age < BEAD + 200) R.push(tbox(tr));
+      return true;
     });
-    octx.globalAlpha = 1;
-    if (T.length) moving = true;
-    for (const q of S) { if (q.r < 0.5) continue; const st = q.run ? 1.2 + Math.min(0.5, q.vy * 0.06) : 1.1 + Math.min(0.4, Math.hypot(q.vx, q.vy) * 0.1); octx.drawImage(spr, q.x - q.r, q.y - q.r * st, q.r * 2, q.r * 2 * st); }
-    shade();
-    ctx.clearRect(0, 0, PW, PH); ctx.drawImage(off, 0, 0);
-    if (moving || pull) kick();
-  }
-  function release(q) { q.run = true; q.vy = 0.4; q.vx = 0; q.path = { pts: [{ x: q.x, y: q.y, t: performance.now() }], head: q, w: Math.max(2.2, q.r * 0.5), k: Math.random() * 99 }; T.push(q.path); }
-  // Llover: unas cuantas gotas con peso se sueltan, de una en una
-  function rain(n) { if (reduce) return; S.filter((q) => !q.run && q.grow >= 1 && q.r0 > 4.6).sort(() => Math.random() - 0.5).slice(0, n).forEach((q, i) => setTimeout(() => { if (!q.run && q.grow >= 1) { release(q); kick(); } }, i * 420)); }
+    if (T.length) slow = true;
 
-  addEventListener("pointerdown", (e) => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true; kick(); });
-  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || ptr.on) { ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true; kick(); } });
-  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { ptr.x = ptr.y = -9999; kick(); setTimeout(() => { ptr.on = false; }, 60); });
-  document.getElementById("llover").addEventListener("click", () => rain(3));
-  document.getElementById("modo").addEventListener("click", () => {
-    root.dataset.mode = root.dataset.mode === "noche" ? "dia" : "noche";
+    if (all || R.length) {
+      octx.setTransform(d, 0, 0, d, 0, 0); octx.clearRect(0, 0, W, H); octx.strokeStyle = "#000"; octx.lineCap = "round";
+      // El reguero: un hilo de agua continuo y fino, que se seca de arriba abajo y al estrecharse se rompe solo
+      for (const tr of T) {
+        const P = tr.pts;
+        for (let i = 1; i < P.length; i++) {
+          const f = 1 - (now - P[i].t) / WET; if (f <= 0) continue;
+          octx.globalAlpha = 0.44; octx.lineWidth = tr.w * f ** 0.5 * (0.55 + 0.9 * rand(i * 1.7 + tr.k));
+          octx.beginPath(); octx.moveTo(P[i - 1].x, P[i - 1].y); octx.lineTo(P[i].x, P[i].y); octx.stroke();
+        }
+        if (tr.head) { const e = P[P.length - 1]; octx.globalAlpha = 0.44; octx.lineWidth = tr.w; octx.beginPath(); octx.moveTo(e.x, e.y); octx.lineTo(tr.head.x, tr.head.y); octx.stroke(); }
+        octx.globalAlpha = 1;
+        for (const b of tr.beads) { const f = 1 - (now - b.t) / BEAD; if (f > 0) { const r = b.r * f ** 0.4 * 1.2; octx.drawImage(spr, b.x - r, b.y - r * 1.15, r * 2, r * 2.3); } }
+      }
+      octx.globalAlpha = 1;
+      for (const q of S) {
+        if (q.r < 0.5) continue;
+        if (q.run) { const st = 1.25 + Math.min(0.6, q.vy * 0.08), r = q.r; octx.drawImage(spr, q.x - r, q.y - r * st * 1.1, r * 2, r * 2 * st); octx.drawImage(spr, q.x - r * 0.6, q.y - r * st * 1.9, r * 1.2, r * st * 1.7); continue; }
+        const g = q.r / q.r0; for (const b of q.B) { const rr = q.r * b[2]; octx.drawImage(spr, q.x + b[0] * g - rr, q.y + b[1] * g - rr * 1.1, rr * 2, rr * 2.2); }
+      }
+      if (all) { shade(0, 0, PW, PH); all = false; }
+      else for (const b of prev.concat(R)) shade(Math.floor(b[0] * d), Math.floor(b[1] * d), Math.ceil(b[2] * d), Math.ceil(b[3] * d));
+      prev = R;
+    }
+
+    // El vaho: se pinta entero y se le quita lo que han limpiado los regueros y el dedo; con el tiempo vuelve
+    strokes = strokes.filter((s) => s === cur || now - s.t < WIPE);
+    const live = T.length || strokes.length;
+    if ((live || fogDirty) && (fast || fogDirty || now - lastFog > 90)) {
+      const k = FW / W, v = vctx;
+      v.setTransform(1, 0, 0, 1, 0, 0); v.globalAlpha = 1; v.globalCompositeOperation = "copy"; v.drawImage(fog, 0, 0);
+      v.globalCompositeOperation = "destination-out"; v.setTransform(k, 0, 0, k, 0, 0); v.lineJoin = "round";
+      v.lineCap = "round";
+      for (const tr of T) {
+        const P = tr.pts, f = Math.min(1, (1 - (now - tr.last) / CLEAR) * 2.2);
+        for (let pass = 0; pass < 2; pass++) {
+          v.beginPath(); v.moveTo(P[0].x, P[0].y);
+          for (let i = 1; i < P.length; i++) v.lineTo(P[i].x + (pass ? (rand(Math.floor(i / 4) + tr.k) - 0.5) * tr.cw * 0.55 : 0), P[i].y);
+          if (tr.head) v.lineTo(tr.head.x, tr.head.y);
+          v.globalAlpha = pass ? f * 0.55 : f * 0.8; v.lineWidth = tr.cw * (pass ? 0.6 : 0.72); v.stroke();
+        }
+      }
+      for (const s of strokes) {
+        const f = s === cur ? 1 : Math.min(1, (1 - (now - s.t) / WIPE) * 1.6), P = s.pts;
+        v.beginPath(); v.moveTo(P[0].x, P[0].y); for (let i = 1; i < P.length; i++) v.lineTo(P[i].x, P[i].y); if (P.length === 1) v.lineTo(P[0].x + 0.1, P[0].y);
+        v.globalAlpha = f * 0.22; v.lineWidth = 68; v.stroke(); v.globalAlpha = f * 0.4; v.lineWidth = 54; v.stroke(); v.globalAlpha = f * 0.8; v.lineWidth = 38; v.stroke();
+      }
+      v.globalCompositeOperation = "source-over"; v.globalAlpha = 1; lastFog = now; fogDirty = !!live;
+    }
+    if (fast) kick(); else if (slow || live || fogDirty) timer = setTimeout(kick, 60);
+  }
+
+  function release(q) { const now = performance.now(); q.run = true; q.vy = 0.3; q.vx = 0; q.path = { pts: [{ x: q.x, y: q.y, t: now }], head: q, w: Math.max(1.6, q.r * 0.3), cw: Math.max(4.5, q.r * 1.35), k: Math.random() * 99, minX: q.x - q.r, maxX: q.x + q.r, y0: q.y, last: now, beads: [], next: q.y + 50 + Math.random() * 90 }; T.push(q.path); }
+  // Llover: unas cuantas gotas con peso se sueltan, de una en una
+  function rain(n) { if (reduce) return; S.filter((q) => !q.run && q.grow >= 1 && q.r0 > 4.6 && q.hy < H * 0.7).sort(() => Math.random() - 0.5).slice(0, n).forEach((q, i) => setTimeout(() => { if (!q.run && q.grow >= 1) { release(q); kick(); } }, i * 520)); }
+  // Sigue lloviendo: de vez en cuando se suelta una, sola
+  function ambient() { if (!document.hidden) rain(1); setTimeout(ambient, 6000 + Math.random() * 5000); }
+
+  // El dedo, desde dentro, no toca el agua de fuera: limpia el vaho
+  const add = (e) => { if (cur.pts.length < 500) cur.pts.push({ x: e.clientX, y: e.clientY }); cur.t = performance.now(); kick(); };
+  addEventListener("pointerdown", (e) => { if (e.target.closest && e.target.closest("button")) return; cur = { pts: [], t: 0 }; strokes.push(cur); if (strokes.length > 14) strokes.shift(); add(e); });
+  addEventListener("pointermove", (e) => { if (cur) add(e); });
+  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { if (cur) { cur.t = performance.now(); cur = null; kick(); } });
+  $("llover").addEventListener("click", () => rain(3));
+  $("modo").addEventListener("click", () => {
+    root.dataset.mode = night() ? "dia" : "noche";
     try { localStorage.setItem("modo-ventana", root.dataset.mode); } catch {}
-    drawScene(); moving = true; kick();
+    drawScene(); buildFog(); drawMicro(0, W); all = true; kick();
   });
   let rt = 0; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 150); });
   layout();
-  setTimeout(() => rain(2), 1200);
+  setTimeout(() => rain(2), 900); setTimeout(ambient, 7000);
 </script>
 </body>
 </html>
