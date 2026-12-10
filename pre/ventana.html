@@ -84,38 +84,65 @@
   const night = () => root.dataset.mode === "noche";
   const kick = () => { clearTimeout(timer); timer = 0; raf ||= requestAnimationFrame(frame); };
 
-  // La ciudad de enfrente: torres con ventanas cuadradas, casi todas en blanco cálido, y pocas luces en la calle
+  // Lo de fuera: la calle vista desde la ventana, en fuga. Fachadas a los lados con sus ventanas cuadradas,
+  // farolas, algún coche, el paso de cebra y el asfalto mojado devolviendo las luces
   function drawScene() {
-    const n = night(), c = fctx;
-    c.setTransform(d, 0, 0, d, 0, 0);
-    const sky = c.createLinearGradient(0, 0, 0, H);
-    if (n) { sky.addColorStop(0, "#0a0d14"); sky.addColorStop(0.6, "#10141d"); sky.addColorStop(1, "#191a20"); }
-    else { sky.addColorStop(0, "#cfd4d8"); sky.addColorStop(0.6, "#dcdfe1"); sky.addColorStop(1, "#e4e4e1"); }
+    const n = night(), c = fctx, vx = W * 0.54, vy = H * 0.47, G0 = H * 1.05;
+    const X = (x0, z) => vx + (x0 - vx) / z, Y = (y0, z) => vy + (y0 - vy) / z;
+    const quad = (x1, y1, x2, y2, x3, y3, x4, y4) => { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineTo(x3, y3); c.lineTo(x4, y4); c.fill(); };
+    const halo = (x, y, r, col) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+    c.setTransform(d, 0, 0, d, 0, 0); c.globalAlpha = 1;
+    const sky = c.createLinearGradient(0, 0, 0, vy);
+    if (n) { sky.addColorStop(0, "#090c13"); sky.addColorStop(1, "#171b27"); } else { sky.addColorStop(0, "#cdd2d6"); sky.addColorStop(1, "#e7e8e6"); }
     c.fillStyle = sky; c.fillRect(0, 0, W, H);
-    const LIT = n ? ["#ffdcae", "#ffe8c8", "#fff1dc", "#ffd49a"] : ["#fff3cf", "#ffffff", "#ffe6a8"];
+    halo(vx, vy, H * 0.34, n ? "rgba(255,186,128,0.26)" : "rgba(255,255,255,0.6)");
     let k = 1;
-    for (let layer = 0; layer < 3; layer++) {
-      let x = -20 - rand(layer + 50) * 40;
-      while (x < W) {
-        const bw = 46 + rand(k++) * 70, top = H * (0.22 + layer * 0.13 + rand(k++) * 0.22);
-        const shade = n ? 9 + layer * 5 : 138 - layer * 24;
-        c.fillStyle = n ? `rgb(${shade},${shade + 2},${shade + 7})` : `rgb(${shade},${shade + 5},${shade + 10})`;
-        c.fillRect(x, top, bw, H - top);
-        const cell = 9 + layer * 2, win = cell * 0.5, p = n ? 0.27 - layer * 0.04 : 0.06;
-        for (let yy = top + 8; yy < H - 6; yy += cell) for (let xx = x + 6; xx < x + bw - win - 3; xx += cell) {
-          const r = rand(k++);
-          if (r < p) { c.fillStyle = LIT[Math.floor(rand(k++) * LIT.length)]; c.globalAlpha = n ? 0.4 + rand(k++) * 0.5 : 0.7; c.fillRect(xx, yy, win, win); c.globalAlpha = 1; }
-          else if (!n && r < 0.5) { c.fillStyle = "rgba(40,48,58,0.28)"; c.fillRect(xx, yy, win, win); }
+    // El fondo de la calle: unos bloques lejanos
+    for (let i = 0; i < 7; i++) { const s = n ? 15 + rand(k++) * 6 : 176 + rand(k++) * 12, hh = 16 + rand(k++) * 64; c.fillStyle = `rgb(${s},${s + 3},${s + 9})`; c.fillRect(vx - 96 + i * 28 + rand(k++) * 8, vy - hh, 24 + rand(k++) * 12, hh + 2); }
+    // La calzada mojada
+    const road = c.createLinearGradient(0, vy, 0, H);
+    if (n) { road.addColorStop(0, "#1a1a20"); road.addColorStop(1, "#0b0d12"); } else { road.addColorStop(0, "#c3c7ca"); road.addColorStop(1, "#8f959b"); }
+    c.fillStyle = road; quad(X(-W * 0.3, 1), Y(G0, 1), vx - 2, vy, vx + 2, vy, X(W * 1.4, 1), Y(G0, 1));
+    // Paso de cebra, cerca
+    c.fillStyle = n ? "rgba(196,202,214,0.42)" : "rgba(244,244,242,0.8)";
+    for (let i = -4; i <= 4; i++) { const x0 = vx + i * W * 0.17; quad(X(x0, 1.18), Y(G0, 1.18), X(x0 + W * 0.09, 1.18), Y(G0, 1.18), X(x0 + W * 0.09, 1.5), Y(G0, 1.5), X(x0, 1.5), Y(G0, 1.5)); }
+    // Las dos fachadas, bloque a bloque
+    const LIT = n ? ["#ffdcae", "#ffe8c8", "#fff1dc", "#ffd49a"] : ["#fff3cf", "#ffffff"];
+    for (const s of [-1, 1]) {
+      const x0 = vx + s * W * 0.72;
+      let z = 1, b = 0;
+      while (z < 11) {
+        const z1 = z + (0.45 + rand(k++) * 0.9) * (1 + z * 0.16), top = -H * (0.25 + rand(k++) * 1.0), sh = n ? 10 + rand(k++) * 9 : 150 + rand(k++) * 30;
+        c.fillStyle = n ? `rgb(${sh},${sh + 2},${sh + 8})` : `rgb(${sh},${sh + 4},${sh + 9})`;
+        quad(X(x0, z), Y(top, z), X(x0, z1), Y(top, z1), X(x0, z1), Y(G0, z1), X(x0, z), Y(G0, z));
+        const p = n ? 0.16 + rand(k++) * 0.16 : 0.05;
+        for (let w = z + 0.05; w < z1 - 0.09; w += 0.115) for (let y0 = G0 - 78; y0 > top + 26; y0 -= 37) {
+          const r = rand(k++), shop = n && y0 > G0 - 120;
+          if (r < (shop ? 0.6 : p)) { c.fillStyle = LIT[Math.floor(rand(k++) * LIT.length)]; c.globalAlpha = n ? 0.45 + rand(k++) * 0.5 : 0.7; }
+          else if (!n && r < 0.62) { c.fillStyle = "rgb(40,48,58)"; c.globalAlpha = 0.3; }
+          else continue;
+          quad(X(x0, w), Y(y0, w), X(x0, w + 0.07), Y(y0, w + 0.07), X(x0, w + 0.07), Y(y0 - 21, w + 0.07), X(x0, w), Y(y0 - 21, w));
+          c.globalAlpha = 1;
         }
-        if (n && rand(k++) < 0.1) { c.fillStyle = rand(k++) < 0.5 ? "#ff2e97" : "#00c8ff"; c.globalAlpha = 0.85; c.fillRect(x + 10, top + 16 + rand(k++) * 50, bw - 20, 4); c.globalAlpha = 1; }
-        x += bw + 2 + rand(k++) * 14;
+        // Un rótulo de neón por acera: el único color de la calle
+        if (n && b === 2) { c.fillStyle = s < 0 ? "#ff2e97" : "#00c8ff"; c.globalAlpha = 0.9; const a = z + 0.1, e = Math.min(z1 - 0.1, z + 0.5); quad(X(x0, a), Y(G0 - 150, a), X(x0, e), Y(G0 - 150, e), X(x0, e), Y(G0 - 172, e), X(x0, a), Y(G0 - 172, a)); c.globalAlpha = 1; }
+        z = z1 + 0.03; b++;
       }
     }
-    if (n) for (let i = 0; i < 9; i++) { c.fillStyle = i < 7 ? "#ffd9a0" : "#ff5a3c"; c.globalAlpha = 0.6 + rand(k++) * 0.3; c.beginPath(); c.arc(rand(k++) * W, H * (0.68 + rand(k++) * 0.3), 3 + rand(k++) * 4, 0, 6.2832); c.fill(); }
-    c.globalAlpha = 1;
-    const glow = c.createLinearGradient(0, H * 0.8, 0, H);
-    glow.addColorStop(0, "rgba(0,0,0,0)"); glow.addColorStop(1, n ? "rgba(255,170,100,0.2)" : "rgba(255,255,255,0.3)");
-    c.fillStyle = glow; c.fillRect(0, H * 0.8, W, H * 0.2);
+    // Farolas a los dos lados, con su reflejo en el asfalto
+    for (const z of [1.7, 2.5, 3.6, 5.2, 7.5]) for (const s of [-1, 1]) {
+      const x = X(vx + s * W * 0.56, z), yg = Y(G0, z), yt = Y(H * 0.16, z);
+      c.strokeStyle = n ? "#07080c" : "#5d646c"; c.lineWidth = Math.max(0.6, 3 / z); c.beginPath(); c.moveTo(x, yg); c.lineTo(x, yt); c.stroke();
+      if (n) { halo(x, yt, 46 / z + 6, "rgba(255,214,160,0.55)"); c.fillStyle = "#fff0d2"; c.beginPath(); c.arc(x, yt, 5 / z + 1.2, 0, 6.2832); c.fill(); const g = c.createLinearGradient(0, yg, 0, yg + 150 / z); g.addColorStop(0, "rgba(255,210,150,0.4)"); g.addColorStop(1, "rgba(255,210,150,0)"); c.fillStyle = g; c.fillRect(x - 7 / z - 1, yg, 14 / z + 2, 150 / z); }
+      else { c.fillStyle = "#eef0ee"; c.beginPath(); c.arc(x, yt, 4 / z + 1, 0, 6.2832); c.fill(); }
+    }
+    // Coches: dos de frente con los faros, uno que se aleja con los pilotos
+    for (const [z, lane, red] of [[4.2, -0.16, 0], [8, -0.12, 0], [2.9, 0.2, 1]]) {
+      const x = X(vx + lane * W, z), y = Y(G0 - 46, z), gap = 34 / z, col = red ? "#ff4a36" : "#fff6e4";
+      c.fillStyle = n ? "#06070a" : "#4a5058"; c.fillRect(x - gap * 0.9, Y(G0 - 110, z), gap * 1.8, 110 / z);
+      for (const sx of [-1, 1]) { halo(x + sx * gap * 0.6, y, (red ? 16 : 26) / z + 3, red ? "rgba(255,70,50,0.6)" : n ? "rgba(255,244,220,0.7)" : "rgba(255,255,255,0.8)"); c.fillStyle = col; c.beginPath(); c.arc(x + sx * gap * 0.6, y, 4.5 / z + 0.8, 0, 6.2832); c.fill(); }
+      const g = c.createLinearGradient(0, Y(G0, z), 0, Y(G0, z) + 170 / z); g.addColorStop(0, red ? "rgba(255,70,50,0.4)" : n ? "rgba(255,244,220,0.4)" : "rgba(255,255,255,0.5)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x - gap * 0.8, Y(G0, z), gap * 1.6, 170 / z);
+    }
     scene = c.getImageData(0, 0, PW, PH).data;
   }
 
@@ -135,15 +162,18 @@
     fogDirty = true;
   }
 
-  // Las gotas menudas: cientos, quietas. Se dibujan una vez; solo se rehace la franja por la que pasó una gota
+  // Las gotas menudas: cientos, quietas, cada una con su sombra arriba y su luz abajo, como las grandes.
+  // Se dibujan una vez; solo se rehace la franja por la que pasó una gota
   function drawMicro(x0, x1) {
-    const n = night(), c = mctx;
+    const n = night(), c = mctx, inb = (m) => m.x > x0 - 4 && m.x < x1 + 4;
     c.setTransform(d, 0, 0, d, 0, 0); c.globalCompositeOperation = "source-over"; c.clearRect(x0, 0, x1 - x0, H);
     c.save(); c.beginPath(); c.rect(x0, 0, x1 - x0, H); c.clip();
-    c.beginPath(); for (const m of M) if (m.x > x0 - 3 && m.x < x1 + 3) { c.moveTo(m.x + m.r, m.y); c.arc(m.x, m.y, m.r, 0, 6.2832); }
-    c.fillStyle = n ? "rgba(196,210,232,0.34)" : "rgba(255,255,255,0.3)"; c.fill();
-    c.beginPath(); for (const m of M) if (m.r > 0.8 && m.x > x0 - 3 && m.x < x1 + 3) { c.moveTo(m.x - m.r * 0.9, m.y - m.r * 0.35); c.arc(m.x, m.y, m.r, 3.5, 5.9); }
-    c.strokeStyle = n ? "rgba(0,0,0,0.6)" : "rgba(52,62,72,0.55)"; c.lineWidth = 0.7; c.stroke();
+    c.beginPath(); for (const m of M) if (inb(m)) { c.moveTo(m.x + m.r, m.y); c.ellipse(m.x, m.y, m.r, m.r * m.e, 0, 0, 6.2832); }
+    c.fillStyle = n ? "rgba(150,165,190,0.16)" : "rgba(255,255,255,0.22)"; c.fill();
+    c.beginPath(); for (const m of M) if (inb(m)) { c.moveTo(m.x + m.r, m.y); c.ellipse(m.x, m.y, m.r, m.r * m.e, 0, 0, 3.1416, true); c.closePath(); }
+    c.fillStyle = n ? "rgba(0,0,0,0.5)" : "rgba(46,56,66,0.42)"; c.fill();
+    c.beginPath(); for (const m of M) if (inb(m)) { const r = m.r * 0.62; c.moveTo(m.x + r, m.y + m.r * 0.2); c.ellipse(m.x, m.y + m.r * m.e * 0.2, r, r * m.e * 0.7, 0, 0, 3.1416); c.closePath(); }
+    c.fillStyle = n ? "rgba(226,234,246,0.5)" : "rgba(255,255,255,0.75)"; c.fill();
     c.restore();
   }
 
@@ -156,7 +186,7 @@
     const s = spr.getContext("2d"), g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
     for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(0,0,0,${0.5 * (1 - (i / 10) ** 2)})`);
     s.fillStyle = g; s.fillRect(0, 0, 64, 64);
-    M = Array.from({ length: Math.round((W * H) / 620) }, (_, i) => ({ x: rand(i + 311) * W, y: rand(i + 523) * H, r: 0.45 + rand(i + 740) ** 3 * 1.5 }));
+    M = []; for (let i = 0; M.length < (W * H) / 1100 && i < 6000; i++) { const x = rand(i + 311) * W, y = rand(i + 523) * H; if (rand(i + 99) < 0.18 + 0.82 * (0.5 + 0.5 * Math.sin(x * 0.021 + 3 * Math.sin(y * 0.013))) ** 2) M.push({ x, y, r: 0.6 + rand(i + 740) ** 3.2 * 2.1, e: 1 + rand(i + 61) * 0.35 }); }
     // Pocas gotas con cuerpo, ninguna redonda: cada una es un lóbulo principal y uno o dos pegados
     S = Array.from({ length: Math.round((W * H) / 8500) }, (_, i) => {
       const x = rand(i + 11) * W, y = rand(i + 23) * H, r = 2.4 + rand(i + 40) ** 2.4 * 7.5, B = [[0, 0, 1]];
@@ -175,7 +205,7 @@
     const im = octx.getImageData(ax, ay, w, h), a = im.data, N = w * h, n = night();
     if (raw.length < N) raw = new Uint8Array(N);
     for (let i = 0, j = 3; i < N; i++, j += 4) raw[i] = a[j];
-    const K = 1.25 * d, BR = n ? 1.9 : 1.05, AD = n ? 16 : 5, RA = n ? 0.3 : 0.2, RB = n ? 0.4 : 0.55, LB = n ? 36 : 30;
+    const K = 1.25 * d, BR = n ? 2.3 : 1.05, AD = n ? 18 : 5, RA = n ? 0.3 : 0.2, RB = n ? 0.4 : 0.55, LB = n ? 54 : 30;
     for (let y = m; y < h - m; y++) for (let x = m, p = y * w + m; x < w - m; x++, p++) {
       const v = raw[p], i = p * 4;
       if (v < LO) { a[i + 3] = 0; continue; }
