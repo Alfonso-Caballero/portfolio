@@ -76,14 +76,6 @@
   @keyframes rise { to { translate: 0 0; } }
   .hero .lead { margin-top: 26px; font-size: 1.22rem; line-height: 1.35; max-width: 19em; opacity: 0; animation: fade 0.9s 0.5s forwards; }
   @keyframes fade { to { opacity: 1; } }
-  /* El verbo de la frase, en tinta: se toca y cuaja en el siguiente */
-  .ink { --ink-h: 4.5rem; display: flex; align-items: flex-end; gap: 10px; margin: 18px 0 0 -16px; color: var(--ink); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-  .ink canvas { display: block; flex: 1; min-width: 0; height: calc(var(--ink-h) * 1.6); margin-block: calc(var(--ink-h) * -0.3); }
-  .ink p { display: flex; gap: 4px; padding-bottom: calc(var(--ink-h) * 0.3); opacity: 0; animation: fade 0.9s 1.6s forwards; }
-  .ink p i { width: 6px; height: 6px; border: 1px solid var(--grey); transition: background 0.3s, border-color 0.3s; }
-  .ink p i.on { background: var(--ink); border-color: var(--ink); }
-  .hero .ink + .lead { margin-top: 0; }
-  .lead .pre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .index { margin-top: auto; padding-top: 36px; list-style: none; padding-left: 0; }
   /* Las filas entran de una en una y, al acabar, sus ventanas se encienden en fila un instante */
   .index li { opacity: 0; translate: 0 12px; animation: row 0.8s var(--ease) calc(0.7s + var(--i) * 0.07s) forwards; }
@@ -372,7 +364,6 @@
     .hero { padding-top: 78px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
     .hero h1 { font-size: clamp(3.9rem, 21vw, 7rem); margin-top: 12px; }
     .hero .lead { margin-top: 18px; font-size: 1.1rem; }
-    .ink { --ink-h: 3.5rem; margin-top: 10px; }
     .index { padding-top: 22px; }
     .index a { padding: 6px 0; }
   }
@@ -380,7 +371,6 @@
     .hero { padding-top: 68px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
     .hero h1 { font-size: clamp(3.2rem, 17.5vw, 5rem); margin-top: 8px; }
     .hero .lead { margin-top: 12px; font-size: 1rem; }
-    .ink { --ink-h: 2.8rem; margin-top: 6px; }
     .index { padding-top: 14px; }
     .index a { padding: 4px 0; font-size: 1rem; grid-template-columns: 42px 1fr auto; }
     .fl { width: 29px; height: 29px; font-size: 10px; }
@@ -412,7 +402,6 @@
     .hero { padding-top: 104px; padding-bottom: 34px; }
     .hero h1 { font-size: clamp(5rem, min(15.5vw, 25svh), 13rem); margin-top: 20px; }
     .hero .lead { margin-top: 30px; font-size: 1.5rem; max-width: 21em; }
-    .ink { --ink-h: 5.4rem; margin-top: 26px; }
     .index { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-top: 40px; }
     .index a { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; padding: 16px 14px 16px 0; font-size: 1rem; white-space: nowrap; border-bottom: 1px solid var(--line); }
     .index li + li a { padding-left: 14px; border-left: 1px solid var(--line); }
@@ -469,9 +458,6 @@
     .hero { padding-top: 62px; padding-bottom: 14px; }
     .hero h1 { display: flex; gap: 0.2em; font-size: min(10.4vw, 27svh); margin-top: 6px; }
     .hero .lead { margin-top: 10px; font-size: 1.1rem; max-width: none; }
-    .ink { display: none; }
-    .hero .lead .pre { position: static; width: auto; height: auto; clip-path: none; }
-    .hero .lead > span:last-child::first-letter { text-transform: none; }
     .index { padding-top: 12px; }
     .index a { padding-block: 8px; }
     section { padding-top: 84px; }
@@ -547,7 +533,7 @@
 <header class="bar"><a class="mark" href="#top" id="mark"></a><div><a class="mono" id="cv" download>CV ↓</a><button class="mode" id="mode" aria-label="Modo noche"></button></div></header>
 <nav class="dock" id="dock" aria-label="Secciones"></nav>
 <main id="top"></main>
-<script src="js/data.js?v=12100130"></script>
+<script src="js/data.js?v=12100148"></script>
 <script>
   const P = PORTFOLIO;
   const C = { proyectos: "#4d6dff", sobre: "#8a55ff", habilidades: "#ffb000", trayectoria: "#ff6a00", contacto: "#ff3344" };
@@ -570,15 +556,11 @@
 
   document.getElementById("mark").textContent = P.initials;
   document.getElementById("cv").href = P.links.cv;
-  // La frase de la portada se parte: el verbo va en tinta y cambia al tocarlo; el resto se queda
-  const VERBS = ["Diseño", "Construyo", "Despliego"];
-  const LEAD = (() => { const m = P.headline.match(/^(.*?construyo)\s+(.*)$/i); return m ? [m[1], m[2]] : ["", P.headline]; })();
   document.getElementById("top").innerHTML = `
     <div class="hero">
       <p class="mono">${esc(P.role)} — ${esc(P.location)}</p>
       <h1><span><i>${esc(first)}</i></span><span><i>${esc(rest.join(" "))}</i></span></h1>
-      <div class="ink" aria-hidden="true"><canvas></canvas><p>${VERBS.map((_, i) => `<i${i ? "" : ' class="on"'}></i>`).join("")}</p></div>
-      <p class="lead"><span class="pre">${esc(LEAD[0])} </span><span>${esc(LEAD[1])}</span></p>
+      <p class="lead">${esc(P.headline)}</p>
       <ul class="index">${NAV.map(([id, l], i) => `<li style="--i:${i}"><a href="#${id}" style="--c:${C[id]}"><b class="fl">0${i + 1}</b>${l}<span>↓</span></a></li>`).join("")}</ul>
     </div>
 
@@ -647,97 +629,6 @@
   );
   document.querySelectorAll(".rise, .wake").forEach((el) => io.observe(el));
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  // Portada: el verbo es tinta. Unas gotas que se funden al juntarse dibujan la palabra; al tocar, salpican desde
-  // el dedo, caen un poco y cuajan en la siguiente. Solo dibuja mientras algo se mueve
-  (function inkWord() {
-    const box = document.querySelector(".hero .ink");
-    if (!box) return;
-    const cv = box.querySelector("canvas"), ctx = cv.getContext("2d"), marks = [...box.querySelectorAll("p i")];
-    const off = document.createElement("canvas"), octx = off.getContext("2d", { willReadFrequently: true });
-    const rand = (k) => { const x = Math.sin(k * 127.1) * 43758.5453; return x - Math.floor(x); };
-    let W = 0, H = 0, h0 = 0, d = 1, G = 2, R = 3.6, w = 0, sets = [], P2 = [], spr = null, raf = 0, born = false;
-    const kick = () => (raf ||= requestAnimationFrame(frame));
-    function sample() {
-      const k = 2, c = document.createElement("canvas"); c.width = Math.round(W * k); c.height = Math.round(H * k);
-      const x = c.getContext("2d", { willReadFrequently: true });
-      sets = VERBS.map((s) => {
-        x.clearRect(0, 0, c.width, c.height); x.font = `400 ${h0 * 0.8 * k}px "Instrument Serif", Georgia, serif`; x.textBaseline = "alphabetic"; x.fillText(s, 16 * k, h0 * 1.04 * k);
-        const im = x.getImageData(0, 0, c.width, c.height).data, pts = [];
-        for (let yy = G / 2; yy < H; yy += G) for (let xx = G / 2; xx < W; xx += G) if (im[(Math.floor(yy * k) * c.width + Math.floor(xx * k)) * 4 + 3] > 70) pts.push({ x: xx, y: yy });
-        return pts.sort((a, b) => a.x - b.x || a.y - b.y);
-      });
-    }
-    function assign(how, tx, ty) {
-      const T = sets[w], N = Math.max(...sets.map((s) => s.length));
-      if (!T || !T.length) return;
-      for (let i = 0; i < N; i++) {
-        const t = T[Math.floor((i * T.length) / N)];
-        const q = (P2[i] ||= { x: t.x, y: t.y, vx: 0, vy: 0, wait: 0 });
-        q.tx = t.x; q.ty = t.y;
-        if (how === "still" || reduce) { q.x = t.x; q.y = t.y; q.vx = q.vy = 0; q.wait = 0; }
-        else if (how === "born") { q.x = t.x + (rand(i) - 0.5) * 26; q.y = h0 * 1.06 + rand(i + 9) * 3; q.vx = q.vy = 0; q.wait = 4 + t.x * 0.16 + rand(i + 3) * 10; }
-        else {
-          const dx = q.x - tx, dy = q.y - ty, dist = Math.hypot(dx, dy) + 8, f = 46 / (dist * 0.12 + 4);
-          q.vx += (dx / dist) * f; q.vy += (dy / dist) * f;
-          q.wait = 6 + dist * 0.09 + rand(i) * 8;
-        }
-      }
-      P2.length = N;
-    }
-    function layout(how) {
-      W = cv.clientWidth; H = cv.clientHeight;
-      if (!W || !H) return;
-      d = Math.min(devicePixelRatio || 1, 2);
-      h0 = H / 1.6; G = Math.max(1.25, h0 / 46); R = G * 1.5;
-      cv.width = off.width = Math.round(W * d); cv.height = off.height = Math.round(H * d);
-      spr = document.createElement("canvas"); spr.width = spr.height = 64;
-      const s = spr.getContext("2d"), g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
-      g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(0.35, "rgba(0,0,0,0.75)"); g.addColorStop(1, "rgba(0,0,0,0)");
-      s.fillStyle = g; s.fillRect(0, 0, 64, 64);
-      sample(); P2 = []; assign(how); kick();
-    }
-    function frame() {
-      raf = 0;
-      if (!spr || !P2.length) return;
-      let more = false;
-      octx.setTransform(d, 0, 0, d, 0, 0); octx.clearRect(0, 0, W, H);
-      for (const q of P2) {
-        const dx = q.tx - q.x, dy = q.ty - q.y, dist = Math.hypot(dx, dy);
-        if (q.wait > 0) { q.wait--; q.vx *= 0.9; q.vy = q.vy * 0.9 + (born ? 0.06 : 0); more = true; }
-        else if (dist > 0.3 || Math.abs(q.vx) + Math.abs(q.vy) > 0.05) {
-          const sw = Math.min(1, dist / 60) * 0.02;
-          q.vx = (q.vx + dx * 0.045 - dy * sw) * 0.84; q.vy = (q.vy + dy * 0.045 + dx * sw) * 0.84; more = true;
-        } else { q.x = q.tx; q.y = q.ty; q.vx = q.vy = 0; }
-        q.x += q.vx; q.y += q.vy;
-        const r = R * (1 + Math.min(0.9, Math.hypot(q.vx, q.vy) * 0.1));
-        octx.drawImage(spr, q.x - r, q.y - r, r * 2, r * 2);
-      }
-      // Umbral: donde se junta bastante tinta, es tinta; así las gotas vecinas se funden en una mancha
-      const im = octx.getImageData(0, 0, off.width, off.height), a = im.data, ink = (getComputedStyle(box).color.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
-      for (let i = 0; i < a.length; i += 4) {
-        const v = a[i + 3];
-        if (!v) continue;
-        a[i] = ink[0]; a[i + 1] = ink[1]; a[i + 2] = ink[2];
-        a[i + 3] = v < 172 ? 0 : v > 212 ? 255 : (v - 172) * 6.375;
-      }
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      ctx.putImageData(im, 0, 0);
-      if (more) kick(); else born = true;
-    }
-    box.addEventListener("click", (e) => {
-      if (!born) return;
-      const r = cv.getBoundingClientRect();
-      w = (w + 1) % VERBS.length;
-      marks.forEach((m, i) => m.classList.toggle("on", i === w));
-      assign("go", e.clientX - r.left, e.clientY - r.top); kick();
-    });
-    let first = true, lastW = 0;
-    const start = () => new ResizeObserver(() => { if (cv.clientWidth === lastW && !first) return; lastW = cv.clientWidth; layout(first ? "born" : "still"); first = false; }).observe(cv);
-    const ready = document.fonts?.load ? document.fonts.load('400 40px "Instrument Serif"') : Promise.resolve();
-    ready.then(() => setTimeout(start, reduce ? 0 : 550), start);
-    new MutationObserver(kick).observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
-  })();
 
   // Habilidades: un campo de cuadrados, el mismo punto de las etiquetas repetido. Cada área tiñe su tercio y donde
   // se tocan se mezclan. Una ola lo recorre según se hace scroll; el dedo que lo cruza lo enciende, y tocar una
