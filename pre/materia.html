@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>[pruebas] Materia</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      body { background: #f7f6f2; color: #0b0b0c; font: 15px/1.45 system-ui, "Segoe UI", sans-serif; padding: 40px clamp(16px, 4vw, 56px) 80px; }
+      header { max-width: 60ch; margin-bottom: 36px; }
+      h1 { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+      header p, figcaption p { color: #55555a; }
+      main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 36px 28px; }
+      figure { min-width: 0; }
+      canvas { display: block; width: 100%; aspect-ratio: 16 / 10; background: #f7f6f2; border: 1px solid #0b0b0c1f; touch-action: pan-y; cursor: pointer; }
+      figcaption { margin-top: 10px; display: grid; grid-template-columns: 2.2em 1fr; }
+      figcaption b { font-weight: 600; }
+      figcaption span { color: #8a8a90; font-variant-numeric: tabular-nums; }
+      figcaption p { grid-column: 2; }
+      body.una { padding: 0; } body.una header, body.una figcaption { display: none; } body.una main { display: block; } body.una figure { display: none; }
+      body.una figure.sola { display: block; } body.una canvas { height: 100vh; aspect-ratio: auto; border: 0; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Materia</h1>
+      <p>Un solo elemento negro sobre el papel, que forma una palabra. Pasa el ratón por encima y pulsa para que se convierta en otra.</p>
+    </header>
+    <main id="m"></main>
+    <script>
+      const DPR = Math.min(devicePixelRatio || 1, 1.5);
+      const WORDS = ["hola", "forma", "viva", "aquí"];
+      const MW = 512, MH = 320;
+      const tiles = [];
+
+      // La palabra como mancha: un lienzo con el texto, nítido o desenfocado
+      function mask(word, frac, blur, w = MW, h = MH) {
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        const x = c.getContext("2d");
+        const font = (s) => `900 ${s}px "Arial Black", "Segoe UI Black", Impact, system-ui, sans-serif`;
+        x.font = font(100);
+        const size = Math.min((100 * w * frac) / x.measureText(word).width, h * 0.62);
+        x.font = font(size);
+        x.textAlign = "center"; x.textBaseline = "middle";
+        if (blur) x.filter = `blur(${blur}px)`;
+        x.fillText(word, w / 2, h / 2);
+        return c;
+      }
+      const alpha = (c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 4 === 3);
+
+      function figure(id, name, how) {
+        const fig = document.createElement("figure");
+        fig.id = id;
+        fig.innerHTML = `<canvas></canvas><figcaption><span>${String(tiles.length + 1).padStart(2, "0")}</span><b>${name}</b><p>${how}</p></figcaption>`;
+        document.getElementById("m").append(fig);
+        const cv = fig.firstChild;
+        const t = { id, cv, on: false, ptr: [9, 9], word: 0 };
+        const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - r.width / 2) / r.height, -(e.clientY - r.top - r.height / 2) / r.height]; };
+        cv.addEventListener("pointermove", (e) => (t.ptr = at(e)));
+        cv.addEventListener("pointerleave", () => (t.ptr = [9, 9]));
+        cv.addEventListener("click", (e) => { t.ptr = at(e); t.word = (t.word + 1) % WORDS.length; t.click?.(); });
+        new ResizeObserver(() => { cv.width = Math.round(cv.clientWidth * DPR); cv.height = Math.round(cv.clientHeight * DPR); }).observe(cv);
+        new IntersectionObserver(([x]) => (t.on = x.isIntersecting)).observe(cv);
+        tiles.push(t);
+        return t;
+      }
+      function glsl(t, frag) {
+        const gl = (t.gl = t.cv.getContext("webgl2", { antialias: false, alpha: false }));
+        const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+        const p = (t.prog = gl.createProgram());
+        gl.attachShader(p, sh(gl.VERTEX_SHADER, "#version 300 es\nin vec2 a; void main(){ gl_Position=vec4(a,0.,1.); }"));
+        gl.attachShader(p, sh(gl.FRAGMENT_SHADER, frag));
+        gl.bindAttribLocation(p, 0, "a");
+        gl.linkProgram(p);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        gl.useProgram(p);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        t.u = (n) => gl.getUniformLocation(p, n);
+        t.tex = (src, w, h) => {
+          const x = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, x);
+          if (w) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, src);
+          else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+          for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+          for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+          return x;
+        };
+        return gl;
+      }
+
+      // ── 01 y 04 · Ferrofluido, y la mezcla (ferrofluido con vida propia) ─────────────
+      const FERRO = `#version 300 es
+precision highp float;
+uniform vec2 uRes, uPtr, uOA, uOB; uniform float uT, uM, uLife; uniform sampler2D uA, uB; out vec4 o;
+const vec3 PAPER=vec3(.969,.965,.949), INK=vec3(.043,.043,.047);
+float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ return .5*noise(p)+.3*noise(p*2.1+7.)+.2*noise(p*4.3+3.); }
+// La mancha: la palabra de ahora, una gota a medio camino y la palabra que viene. r: forma; g: la misma, muy difusa (da hacia dónde está "fuera")
+vec2 fld(vec2 uv){
+  vec2 a=texture(uA,uv-uOA).rg, b=texture(uB,uv-uOB).rg;
+  vec2 c=mix(uOA,uOB,smoothstep(.25,.75,uM))+.5; float d=length((uv-c)*vec2(1.6,1.));
+  float R=.15+.012*sin(uT*3.);
+  vec2 dr=vec2(clamp(.5+(R-d)*16.,0.,1.), clamp(.5+(R-d)*3.,0.,1.));
+  return uM<.5 ? mix(a,dr,smoothstep(0.,.42,uM)) : mix(dr,b,smoothstep(.58,1.,uM)); }
+void main(){
+  vec2 uv=gl_FragCoord.xy/uRes, P=(uv-.5)*vec2(1.6,1.); float e=.006;
+  float w0=fld(uv).g;
+  vec2 g=vec2(fld(uv+vec2(e,0)).g-fld(uv-vec2(e,0)).g, fld(uv+vec2(0,e)).g-fld(uv-vec2(0,e)).g);
+  vec2 n=g/(length(g)+1e-5);
+  vec2 dp=P-uPtr; float near=exp(-dot(dp,dp)/.045);
+  // Púas: radian desde el imán (el ratón) y solo asoman cerca de él
+  float s=pow(.5+.5*cos(atan(dp.y,dp.x)*22.+uT*.4),4.)*smoothstep(.03,.11,length(dp));
+  float disp=near*(.010+s*.060);
+  // Vida propia: lóbulos que avanzan y se recogen, y un pulso que recorre la masa
+  float lob=max(0.,fbm(P*2.2+vec2(uT*.11,-uT*.08))-.42)*.13*(.65+.35*sin(dot(P,vec2(4.,2.5))-uT*1.4));
+  disp+=uLife*lob;
+  vec2 uv2=uv+n*disp*smoothstep(.02,.10,w0)*smoothstep(.012,.05,length(g))*vec2(.625,1.);
+  float f=fld(uv2).r;
+  for(int i=0;i<3;i++){ float k=float(i);
+    vec2 c=mix(uOA,uOB,smoothstep(.25,.75,uM))*vec2(1.6,1.)+vec2(.46*sin(uT*.23+k*2.1),.27*cos(uT*.19*(1.+k*.2)+k));
+    f+=uLife*.5*.0011/(dot(P-c,P-c)+.0004); }
+  float aa=fwidth(f)+.003, ink=smoothstep(.5-aa,.5+aa,f);
+  float rim=smoothstep(.56,.63,f)*smoothstep(.80,.68,f);
+  o=vec4(mix(PAPER,INK,ink)+rim*.075,1.); }`;
+      function ferro(id, name, how, life) {
+        const t = figure(id, name, how);
+        const gl = glsl(t, FERRO);
+        const frac = life ? 0.5 : 0.8;
+        const texs = WORDS.map((w) => {
+          const a = alpha(mask(w, frac, 3)), b = alpha(mask(w, frac, 22));
+          const d = new Uint8Array(MW * MH * 4);
+          for (let i = 0; i < MW * MH; i++) { d[i * 4] = a[i]; d[i * 4 + 1] = b[i]; d[i * 4 + 3] = 255; }
+          return t.tex(new ImageData(new Uint8ClampedArray(d.buffer), MW, MH));
+        });
+        let from = 0, m = 0, moving = false, oa = [0, 0], ob = [0, 0];
+        t.click = () => {
+          if (moving) { from = (t.word + WORDS.length - 1) % WORDS.length; oa = ob; }
+          ob = life ? [(Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.42] : [0, 0];
+          m = 0; moving = true;
+        };
+        t.draw = (time, dt) => {
+          if (moving && (m += dt / (life ? 2.2 : 1.5)) >= 1) { moving = false; from = t.word; oa = ob; m = 0; }
+          gl.viewport(0, 0, t.cv.width, t.cv.height);
+          gl.uniform2f(t.u("uRes"), t.cv.width, t.cv.height);
+          gl.uniform2f(t.u("uPtr"), t.ptr[0], t.ptr[1]);
+          gl.uniform1f(t.u("uT"), time);
+          gl.uniform1f(t.u("uM"), m);
+          gl.uniform1f(t.u("uLife"), life ? 1 : 0);
+          const drift = (k) => (life ? [0.02 * Math.sin(time * 0.31 + k), 0.025 * Math.cos(time * 0.27 + k)] : [0, 0]);
+          gl.uniform2f(t.u("uOA"), oa[0] + drift(0)[0], oa[1] + drift(0)[1]);
+          gl.uniform2f(t.u("uOB"), ob[0] + drift(0)[0], ob[1] + drift(0)[1]);
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texs[from]); gl.uniform1i(t.u("uA"), 0);
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texs[t.word]); gl.uniform1i(t.u("uB"), 1);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        };
+      }
+      ferro("ferro", "Ferrofluido", "Una gota negra y lisa que obedece a un imán. El ratón es el imán: cerca de él la superficie se eriza en púas. Al pulsar se recoge en una gota y vuelve a abrirse en otra palabra.", false);
+
+      // ── 02 · Materia activa: miles de agentes que dejan rastro y lo siguen (moho mucilaginoso) ──
+      {
+        const t = figure("activa", "Materia activa", "No es un fluido: son miles de puntos vivos que dejan rastro y siguen el de los demás. Tejen venas, se concentran donde está la palabra y, al pulsar, migran a la siguiente. El ratón los atrae.");
+        const gl = glsl(t, `#version 300 es
+precision highp float; uniform vec2 uRes; uniform sampler2D uS; out vec4 o;
+void main(){ float v=texture(uS,gl_FragCoord.xy/uRes).r; float a=fwidth(v)+.01;
+  o=vec4(mix(vec3(.969,.965,.949),vec3(.043,.043,.047),smoothstep(.17-a,.17+a,v)),1.); }`);
+        const W = 320, H = 200, N = 9000;
+        const foods = WORDS.map((w) => { const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(mask(w, 0.8, 2), 0, 0, W, H); return Float32Array.from(alpha(c), (v) => v / 255); });
+        let trail = new Float32Array(W * H), buf = new Float32Array(W * H);
+        const bytes = new Uint8Array(W * H);
+        const ax = new Float32Array(N), ay = new Float32Array(N), aa = new Float32Array(N);
+        for (let i = 0; i < N; i++) { ax[i] = Math.random() * W; ay[i] = Math.random() * H; aa[i] = Math.random() * 6.283; }
+        // Al cambiar de palabra, parte de la colonia aparece ya sobre ella; el resto llega andando y teje las venas
+        const seed = (part) => { const f = foods[t.word], l = []; for (let i = 0; i < f.length; i++) if (f[i] > 0.6) l.push(i);
+          for (let i = 0; i < N * part; i++) { const k = l[(Math.random() * l.length) | 0]; ax[i] = k % W; ay[i] = (k / W) | 0; } };
+        seed(0.85);
+        t.click = () => seed(0.6);
+        const tex = t.tex(bytes, W, H);
+        t.draw = () => {
+          const food = foods[t.word];
+          const px = (t.ptr[0] / 1.6 + 0.5) * W, py = (0.5 - t.ptr[1]) * H;
+          const val = (x, y) => {
+            if (x < 0 || y < 0 || x >= W || y >= H) return -1;
+            const i = (y | 0) * W + (x | 0), dx = x - px, dy = y - py;
+            return Math.min(trail[i], 0.5) * 0.35 + food[i] * 5 + (dx * dx + dy * dy < 500 ? 1.2 : 0);
+          };
+          for (let s = 0; s < 2; s++) {
+            for (let i = 0; i < N; i++) {
+              const a = aa[i], x = ax[i], y = ay[i];
+              const f = val(x + Math.cos(a) * 10, y + Math.sin(a) * 10), l = val(x + Math.cos(a - 0.7) * 10, y + Math.sin(a - 0.7) * 10), r = val(x + Math.cos(a + 0.7) * 10, y + Math.sin(a + 0.7) * 10);
+              if (f < l || f < r) aa[i] += (l > r ? -1 : r > l ? 1 : Math.random() - 0.5) * 0.45;
+              aa[i] += (Math.random() - 0.5) * 0.12;
+              const sp = 1.6 - 0.9 * food[(y | 0) * W + (x | 0)];
+              let nx = x + Math.cos(aa[i]) * sp, ny = y + Math.sin(aa[i]) * sp;
+              if (nx < 1 || ny < 1 || nx >= W - 1 || ny >= H - 1) { aa[i] = Math.random() * 6.283; nx = 2 + Math.random() * (W - 4); ny = 2 + Math.random() * (H - 4); }
+              ax[i] = nx; ay[i] = ny;
+              trail[(ny | 0) * W + (nx | 0)] += 0.16;
+            }
+            for (let y = 1; y < H - 1; y++)
+              for (let x = 1; x < W - 1; x++) {
+                const i = y * W + x;
+                buf[i] = Math.min(1.5, ((trail[i - W - 1] + trail[i - W] + trail[i - W + 1] + trail[i - 1] + trail[i] + trail[i + 1] + trail[i + W - 1] + trail[i + W] + trail[i + W + 1]) / 9) * (0.80 + 0.15 * food[i]));
+              }
+            [trail, buf] = [buf, trail];
+          }
+          for (let i = 0; i < W * H; i++) bytes[i] = Math.min(255, trail[i] * 200);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RED, gl.UNSIGNED_BYTE, bytes);
+          gl.viewport(0, 0, t.cv.width, t.cv.height);
+          gl.uniform2f(t.u("uRes"), t.cv.width, t.cv.height);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        };
+      }
+
+      // ── 03 · Granular: polvo negro que se junta en letras y se deshace ────────────────
+      {
+        const t = figure("granular", "Granular", "Polvo negro, grano a grano. Se junta en la palabra y tiembla en su sitio; el ratón lo sopla y vuelve a posarse. Al pulsar, estalla en nube y se recoloca en otra palabra.");
+        const x = t.cv.getContext("2d");
+        const N = 14000;
+        const pts = WORDS.map((w) => { const a = alpha(mask(w, 0.8, 0)); const l = []; for (let i = 0; i < a.length; i++) if (a[i] > 128) l.push(i); return l; });
+        const p = new Float32Array(N * 6); // x, y, vx, vy, destino x, destino y (todo en unidades de la máscara)
+        const aim = () => { const l = pts[t.word]; for (let i = 0; i < N; i++) { const k = l[(Math.random() * l.length) | 0]; p[i * 6 + 4] = (k % MW) + Math.random(); p[i * 6 + 5] = ((k / MW) | 0) + Math.random(); } };
+        aim();
+        for (let i = 0; i < N; i++) { p[i * 6] = Math.random() * MW; p[i * 6 + 1] = Math.random() * MH; }
+        t.click = () => { aim(); for (let i = 0; i < N; i++) { const a = Math.random() * 6.283, v = 150 + Math.random() * 500; p[i * 6 + 2] += Math.cos(a) * v; p[i * 6 + 3] += Math.sin(a) * v; } };
+        t.draw = (time, dt) => {
+          const k = t.cv.width / MW, mx = (t.ptr[0] / 1.6 + 0.5) * MW, my = (0.5 - t.ptr[1]) * MH, g = Math.max(1, 1.25 * k);
+          x.fillStyle = "#f7f6f2"; x.fillRect(0, 0, t.cv.width, t.cv.height);
+          x.fillStyle = "#0b0b0c";
+          const damp = Math.exp(-5 * dt);
+          for (let i = 0; i < N; i++) {
+            const j = i * 6;
+            let fx = (p[j + 4] - p[j]) * (22 + (i % 7) * 4) + (Math.random() - 0.5) * 260, fy = (p[j + 5] - p[j + 1]) * (22 + (i % 7) * 4) + (Math.random() - 0.5) * 260;
+            const dx = p[j] - mx, dy = p[j + 1] - my, d2 = dx * dx + dy * dy;
+            if (d2 < 3600) { const d = Math.sqrt(d2) || 1, f = (1 - d / 60) * 9000; fx += (dx / d) * f; fy += (dy / d) * f; }
+            p[j + 2] = (p[j + 2] + fx * dt) * damp; p[j + 3] = (p[j + 3] + fy * dt) * damp;
+            p[j] += p[j + 2] * dt; p[j + 1] += p[j + 3] * dt;
+            x.fillRect(p[j] * k, p[j + 1] * k, g, g);
+          }
+        };
+      }
+
+      ferro("mezcla", "La mezcla: masa viva", "El ferrofluido, pero vivo: late, le salen lóbulos que avanzan y se recogen, y suelta gotas que vuelven a ella. Se eriza hacia el ratón. Al pulsar se recoge, viaja a otro sitio y allí se abre en otra palabra.", true);
+
+      const una = new URLSearchParams(location.search).get("solo");
+      if (una && document.getElementById(una)) { document.body.classList.add("una"); document.getElementById(una).classList.add("sola"); }
+      let last = performance.now();
+      (function loop(now) {
+        requestAnimationFrame(loop);
+        const dt = Math.min(0.04, (now - last) / 1000);
+        last = now;
+        for (const t of tiles) if (t.on && t.cv.width) t.draw(now / 1000, dt);
+      })(last);
+    </script>
+  </body>
+</html>
