@@ -52,7 +52,7 @@
       const TRI = "#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }";
       const sim = program(gl, TRI, `#version 300 es
 precision highp float;
-uniform sampler2D uPos, uVel, uA, uB; uniform vec2 limites; uniform float uT, uDt, uK, uPres, uGiro, uMa, uMb, uRep, uMar; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
+uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uGiro, uMa, uMb, uRep, uMar; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
 void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texelFetch(uVel,c,0), a=texelFetch(uA,c,0), b=texelFetch(uB,c,0);
   float sd=a.w, m=step(sd*.55, uK); vec3 tg=mix(a.xyz,b.xyz,m), p=P.xyz, v=V.xyz;
   float cs=cos(uGiro), sn=sin(uGiro); tg=vec3(cs*tg.x+sn*tg.z, tg.y, -sn*tg.x+cs*tg.z);
@@ -67,22 +67,6 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texe
     float onda=sin(dir.y*4.+t+dir.z*2.);
     float brote=pow(max(0.,dot(dir,eje)),7.)*(.15+.34*impulso);
     tg+=dir*(.093*onda+brote*.65)+vec3(.16*dir.y,.08*dir.z,0.)*cos(t*.65);
-    // Cada hilo se abre desde el núcleo. El retardo aumenta hacia la punta.
-    if(P.w<.18){
-      float id=floor(P.w*33.33333);
-      float fase=id*2.4;
-      float tramo=fract(P.w*33.33333);
-      float reloj=uT-tramo*.52;
-      float pulso=.5+.5*sin(reloj*2.35+fase+sin(reloj*.8+id));
-      float avance=tramo*(.32+.68*pulso);
-      float angulo=fase+.8*sin(reloj*1.14+id)+.55*reloj
-                  +avance*(1.3*sin(fase+uT*.8)+.35*sin(4.*tramo-uT*3.));
-      vec2 rumbo=vec2(cos(angulo),sin(angulo));
-      float alcance=1./length(rumbo/limites);
-      float radio=.25+avance*(alcance-.25);
-      vec3 centro=vec3(rumbo*radio,.08*sin(fase+reloj*2.));
-      tg=centro+tg*(.16*(1.-tramo)+.013);
-    }
   }` : ""}
   if(viva>.5){ vec3 d=normalize(tg+1e-5); vec2 e=uPtr.xy-uC.xy; float L=length(e); vec2 n=e/(L+1e-4); float s=max(0.,dot(d.xy,n)); tg.xy+=n*uMar*uPres*s*s*smoothstep(.05,.45,L)/(1.+L*L*1.2)+uC.xy; }
   // en tránsito la corriente manda; al llegar, queda un temblor fino
@@ -151,7 +135,7 @@ float altura(vec2 uv){
   return log2(1.+tinta.y/(.55+tinta.x*.45));
 }
 void main(){ vec2 uv=gl_FragCoord.xy/uRes;
-  // La huella inmediata dibuja el hilo fino dentro de la estela del fluido.
+  // La huella inmediata define el contorno dentro de la estela del fluido.
   float d=.72*texture(uD,uv).r+.36*texture(trazo,uv).r;
   float a=1.-exp(-d*3.2), b=1.-exp(-d*1.1);
   vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark), fina=mix(vec3(.2,.21,.24), vec3(.8), uDark), densa=mix(vec3(.02), vec3(.98), uDark);
@@ -183,7 +167,6 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes;
         gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, N, N); gl.useProgram(sim.p);
         [A.pos, A.vel, destinos[st.desde], destinos[st.modo]].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(sim.u(["uPos", "uVel", "uA", "uB"][i]), i); });
         gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
-        gl.uniform2f(sim.u("limites"), Math.min(1.38,hx*.81), Math.min(1.38,hy*.79));
         gl.uniform1f(sim.u("uGiro"), st.modo === 0 ? t * 0.59 : st.modo === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
         const w = [0.22 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1)];
         for (let a = 0; a < 2; a++) { const obj = w[a] * 0.5; st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 30 * dt) * Math.exp(-7 * dt); st.c[a] += st.vc[a] * dt; }
