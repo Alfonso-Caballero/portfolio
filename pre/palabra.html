@@ -22,246 +22,200 @@
     <button id="fondo" aria-label="Cambiar el fondo"></button>
     <button id="masa" aria-label="Cambiar el color de la masa"></button>
     <script>
+      // La masa está hecha de miles de gotas que se dibujan fundidas. Cada gota tiene su sitio en la
+      // criatura y su sitio en la palabra: al pulsar, viajan de uno a otro, y la palabra se construye.
       const Q = new URLSearchParams(location.search);
-      const DPR = Math.min(devicePixelRatio || 1, +Q.get("dpr") || 1.5);
-      let dark = Q.has("negro");
+      const DPR = Math.min(devicePixelRatio || 1, 2);
+      let dark = Q.has("negro"), white = Q.has("blanca");
       const setDark = () => document.body.classList.toggle("dark", dark);
       document.getElementById("fondo").onclick = () => { dark = !dark; setDark(); };
-      setDark();
-      let white = Q.has("blanca");
       document.getElementById("masa").onclick = () => (white = !white);
+      setDark();
 
       const cv = document.getElementById("c");
       const gl = cv.getContext("webgl2", { antialias: false, alpha: false });
+      const flo = !!gl.getExtension("EXT_color_buffer_float");
+      gl.getExtension("OES_texture_float_linear");
       const program = (vs, fs) => {
         const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
         const p = gl.createProgram();
         gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+        gl.bindAttribLocation(p, 0, "a");
         gl.linkProgram(p);
         const u = {};
         return { p, u: (n) => (u[n] ??= gl.getUniformLocation(p, n)) };
       };
 
-      // ── El cuerpo: masa negra y brillante que se eriza hacia quien la mira ─────────
-      const cuerpo = program("#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }", `#version 300 es
+      // Paso 1: cada gota suma una mancha suave a un campo
+      const gotasP = program(`#version 300 es
+in vec3 a; uniform vec2 uRes; out float vK;
+void main(){ gl_Position=vec4(a.xy/uRes*2., 0., 1.); gl_PointSize=a.z*2.; vK=1.; }`, `#version 300 es
+precision highp float; uniform float uAmp; out vec4 o;
+void main(){ vec2 c=gl_PointCoord*2.-1.; float r2=dot(c,c); if(r2>1.) discard; float g=exp(-4.*r2)-.0183; o=vec4(g*uAmp,0.,0.,1.); }`);
+      // Paso 2: el campo se corta en una silueta y su pendiente hace de relieve brillante
+      const pielP = program("#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }", `#version 300 es
 precision highp float;
-uniform vec2 uRes; uniform vec3 uC, uM; uniform vec4 uL[8], uA[8], uB[8], uSa[4], uSb[4], uV; uniform float uK[8]; uniform float uAgit, uMb, uFlat, uPx, uShr; uniform float uF[8]; uniform sampler2D uTx; uniform vec4 uW; uniform vec3 uInk; uniform float uT, uAmp, uCore, uBound, uDark, uU, uWhite; out vec4 o;
-float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
-float cap(vec3 p, vec3 a, vec3 b, float r1, float r2){ vec3 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-5),0.,1.); return length(pa-ba*h)-mix(r1,r2,h); }
-float sd2(vec2 xy){ vec2 uv=clamp(xy/(2.*uW.xy)+.5,0.,1.); uv.y=1.-uv.y; return texture(uTx,uv).r*uPx+length(max(abs(xy)-uW.xy,0.)); }
-float dtext(vec3 p){ float r=uW.w; vec2 w=vec2(sd2(p.xy)+r, abs(p.z)-uW.z+r); return min(max(w.x,w.y),0.)+length(max(w,0.))-r; }
-float map(vec3 p){
-  if(uMb>.999) return dtext(p)*.62;
-  vec3 q=p-uC; float t=uT;
-  vec3 qc=q-uV.xyz*dot(q,uV.xyz)*uV.w/(1.+uV.w);
-  float d=length(qc*vec3(1.,1.06,1.))-uCore*(1.-.16*uV.w);
-  for(int i=0;i<8;i++){ float w=cap(q, uB[i].xyz, uL[i].xyz, uB[i].w, uL[i].w); w=smin(w, cap(q, uA[i].xyz, uB[i].xyz, uA[i].w, uB[i].w), .04+.8*uB[i].w);
-    if(uK[i]>.004) w=smin(w, cap(q, vec3(0.), uA[i].xyz, uK[i], uA[i].w), .04+.8*uA[i].w); d=smin(d, w, .2-.13*min(1.,uMb*6.)); }
-  for(int j=0;j<4;j++){ float rs=uSa[j].w; if(rs>.002){ vec3 pa=q-uSa[j].xyz, ba=uSb[j].xyz-uSa[j].xyz; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-5),0.,1.);
-    d=smin(d, length(pa-ba*h)-rs*(.4+2.4*(h-.5)*(h-.5)), .08); } }
-  d+=(.012+.016*uAgit)*sin(q.x*9.+t*1.2)*sin(q.y*8.-t)*sin(q.z*7.+t*.8)+.012*uAgit*sin(q.x*5.-t*4.3+q.z*3.)*sin(q.y*6.+t*3.7);
-  vec3 dir=normalize(q+1e-5); float al=dot(dir,uM);
-  vec3 a=normalize(cross(uM,vec3(.01,1.,.02))), b=cross(uM,a);
-  vec2 s=vec2(dot(dir,a),dot(dir,b))/(1.+al+1e-3)*8.;
-  vec2 r=vec2(1.,1.7320508), h=r*.5, ga=mod(s,r)-h, gb=mod(s-h,r)-h; vec2 g=dot(ga,ga)<dot(gb,gb)?ga:gb;
-  float cone=pow(max(0.,1.-length(g)*1.85),1.5);
-  d-=smoothstep(.25,.95,al)*uAmp*cone;
-  if(uMb>0.){ float er=1e3; for(int i=0;i<8;i++) er=min(er, length(p-uC-uL[i].xyz)-uF[i]);
-    d=smin(d+uShr, -smin(-dtext(p), -er, .06), .05*(1.-uFlat)+.01); }
-  return d*mix(.62,.3,min(1.,uAmp*9.));
-}
-void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
-  vec3 ro=vec3(0.,0.,3.4), rd=normalize(vec3(P,-1.9));
-  vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark), col=bg;
-  if(uFlat>.999){ float px=1.2/uU; o=vec4(mix(bg,uInk,smoothstep(px,-px,sd2(P*1.78947))),1.); return; }
-  vec3 oc=ro-uC; float bb=dot(oc,rd), cc=dot(oc,oc)-uBound*uBound, disc=bb*bb-cc;
-  if(disc>0.){ float sq=sqrt(disc), tt=-bb-sq, tEnd=-bb+sq, d=1., near=1e3, fac=mix(.62,.3,min(1.,uAmp*9.)); bool hit=false;
-    for(int i=0;i<160;i++){ d=map(ro+rd*tt); if(d<.0012){ hit=true; break; } near=min(near, d/fac/tt); tt+=d; if(tt>tEnd) break; }
-    vec3 ink=mix(mix(vec3(.03)+vec3(.25)*uDark, vec3(.62), uWhite), uInk, uFlat);
-    if(hit){ vec3 p=ro+rd*tt; vec2 e=vec2(.0035,0.);
-      vec3 n=normalize(vec3(map(p+e.xyy)-map(p-e.xyy), map(p+e.yxy)-map(p-e.yxy), map(p+e.yyx)-map(p-e.yyx)));
-      vec3 r=reflect(rd,n); float fres=pow(1.-max(dot(n,-rd),0.),4.);
-      float soft=smoothstep(.1,.8,r.y);
-      float box=smoothstep(.42,.5,r.y)*smoothstep(.92,.8,r.y)*smoothstep(-.75,-.6,r.x)*smoothstep(.55,.4,r.x);
-      float strip=smoothstep(.72,.8,r.x)*smoothstep(-.5,-.2,r.y)*smoothstep(.75,.5,r.y);
-      float spec=pow(max(dot(r,normalize(vec3(-.45,.8,.55))),0.),140.);
-      col=vec3(.012)+vec3(1.)*(soft*(.035+.5*fres)+box*.34+strip*.22+spec*1.6)+vec3(.9)*fres*.14*uDark;
-      float dif=.5+.5*dot(n,normalize(vec3(-.35,.8,.5))), rim=pow(1.-max(dot(n,-rd),0.),2.2);
-      vec3 wh=vec3(.95,.945,.93)*mix(.5,1.,dif*dif)-vec3(.2)*rim*(1.-uDark)+vec3(box*.1+spec*.5);
-      col=mix(col, clamp(wh,0.,1.), uWhite);
-      col=mix(col, uInk, uFlat);
-    } else col=mix(bg, ink, smoothstep(1.6,0.,near*1.9*uU)); }
-  o=vec4(col,1.); }`);
+uniform sampler2D uF, uTx; uniform vec2 uRes, uPx; uniform float uDark, uWhite, uFlat, uSet, uT; uniform vec3 uInk; out vec4 o;
+float campo(vec2 uv){ return texture(uF,uv).r; }
+void main(){ vec2 uv=gl_FragCoord.xy/uRes; float T=.4;
+  float f=campo(uv), e=1.6;
+  float fx=campo(uv+vec2(uPx.x*e,0.))-campo(uv-vec2(uPx.x*e,0.)), fy=campo(uv+vec2(0.,uPx.y*e))-campo(uv-vec2(0.,uPx.y*e));
+  float w=max(length(vec2(fx,fy))*.35,.015);
+  float a=smoothstep(T-w,T+w,f);
+  float ta=texture(uTx,vec2(uv.x,1.-uv.y)).r;
+  a=mix(a,ta,uSet);
+  vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark);
+  // Relieve: más campo, más alto; la pendiente da la normal
+  float xk=clamp((f-T)/.6,0.,1.), k=6.*xk*(1.-xk)/.6*.6+.11*exp(-f*.11)*(1.-uFlat);
+  vec3 n=normalize(vec3(-fx*k*1.5, -fy*k*1.5, 1.));
+  vec3 r=reflect(vec3(0.,0.,-1.),n); float fres=pow(1.-max(n.z,0.),2.);
+  float soft=smoothstep(.1,.8,r.y);
+  float box=smoothstep(.3,.42,r.y)*smoothstep(.95,.8,r.y)*smoothstep(-.75,-.55,r.x)*smoothstep(.6,.4,r.x);
+  float strip=smoothstep(.6,.72,r.x)*smoothstep(-.5,-.2,r.y)*smoothstep(.75,.5,r.y);
+  float spec=pow(max(dot(r,normalize(vec3(-.45,.8,.55))),0.),60.);
+  vec3 col=vec3(.012)+vec3(1.)*(soft*(.035+.5*fres)+box*.3+strip*.2+spec*1.3)+vec3(.9)*fres*.14*uDark;
+  float dif=.5+.5*dot(n,normalize(vec3(-.35,.8,.5)));
+  vec3 wh=vec3(.95,.945,.93)*mix(.5,1.,dif*dif)-vec3(.2)*fres*(1.-uDark)+vec3(box*.1+spec*.4);
+  col=mix(col, clamp(wh,0.,1.), uWhite);
+  col=mix(col, uInk, uFlat);
+  o=vec4(mix(bg,col,a),1.); }`);
 
-      // ── Los brazos: en reposo son bultos del cuerpo; al pulsar salen como látigos, afinándose,
-      //    y solo el que llega muy lejos se arranca, como un jirón con cola, antes de volver
-      const NG = 8;
-      const gotas = Array.from({ length: NG }, (_, i) => ({ p: [0, 0, 0], v: [0, 0, 0], m: [0, 0, 0], vm: [0, 0, 0], att: 1, cut: false, ks: 3.5 + 2.6 * ((i * 0.53 + 0.1) % 1), kd: 1.5 + 1.1 * ((i * 0.29 + 0.6) % 1), r: 0.085 + 0.075 * ((i * 0.618 + 0.3) % 1), o: 0.24 + 0.1 * ((i * 0.37) % 1), ini: false }));
-      const casa = (i, t) => { const g = gotas[i], k = i * 1.0; return [g.o * Math.sin(t * 0.47 + k * 2.1), g.o * Math.cos(t * 0.39 + k * 1.7), g.o * 0.6 * Math.sin(t * 0.33 + k * 3.1)]; };
-      const uL = new Float32Array(NG * 4), uA = new Float32Array(NG * 4), uB = new Float32Array(NG * 4), uSa = new Float32Array(16), uSb = new Float32Array(16), uK = new Float32Array(NG);
-      const romper = () => {
-        const t = performance.now() / 1000, com = Math.random() * 6.283, fuerte = Math.floor(Math.random() * NG);
-        gotas.forEach((g, i) => {
-          const h = casa(i, t), a0 = Math.atan2(h[1], h[0]) + (Math.random() - 0.5) * 0.7;
-          const dx = Math.cos(a0) + 0.6 * Math.cos(com), dy = Math.sin(a0) + 0.6 * Math.sin(com), dl = Math.hypot(dx, dy) || 1;
-          const v = (1.3 + 1.7 * Math.random()) * (i === fuerte ? 1.7 : 1) * (innerWidth < innerHeight ? 0.75 : 1);
-          g.v[0] += (dx / dl) * v; g.v[1] += (dy / dl) * v; g.v[2] += (Math.random() - 0.5) * 0.4;
-          const vl = Math.hypot(...g.v), tope = i === fuerte ? 5 : 3.3; if (vl > tope) g.v = g.v.map((x) => (x * tope) / vl);
-        });
-      };
+      const N = +Q.get("n") || 7000;
+      const buf = gl.createBuffer(), data = new Float32Array(N * 3);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      const campoT = gl.createTexture(), textoT = gl.createTexture(), fbo = gl.createFramebuffer();
+      const lin = (tx) => { gl.bindTexture(gl.TEXTURE_2D, tx); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
+      lin(campoT); lin(textoT);
+      let FW = 0, FH = 0;
 
-      // ── La palabra: su campo de distancias, para que la masa pueda llenarla como un molde
-      const PALABRAS = (Q.get("p") || "Hola,Proyectos,Contacto").split(","), TW = 1536, TH = 384;
-      const tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-      const edt1 = (f, n, d, v, z) => { let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
-        for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = (f[q] + q * q - (f[r] + r * r)) / (2 * q - 2 * r); } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = 1e20; }
-        k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; d[q] = (q - r) * (q - r) + f[r]; } };
-      const edt = (g) => { const m = Math.max(TW, TH), f = new Float64Array(m), d = new Float64Array(m), v = new Int32Array(m), z = new Float64Array(m + 1);
-        for (let x = 0; x < TW; x++) { for (let y = 0; y < TH; y++) f[y] = g[y * TW + x]; edt1(f, TH, d, v, z); for (let y = 0; y < TH; y++) g[y * TW + x] = d[y]; }
-        for (let y = 0; y < TH; y++) { for (let x = 0; x < TW; x++) f[x] = g[y * TW + x]; edt1(f, TW, d, v, z); for (let x = 0; x < TW; x++) g[y * TW + x] = Math.sqrt(d[x]); } };
-      const escribir = (txt) => {
-        const c = document.createElement("canvas"); c.width = TW; c.height = TH;
-        const x = c.getContext("2d", { willReadFrequently: true });
+      // ── Sitios de cada gota: en la criatura (un núcleo y seis lóbulos) y en la palabra
+      const PALABRAS = (Q.get("p") || "Hola,Proyectos,Contacto").split(",");
+      let nPal = 0, U = 1, radio = 6;
+      const gauss = () => { let u = 0; for (let i = 0; i < 4; i++) u += Math.random(); return (u - 2) * 1.2; };
+      const g = Array.from({ length: N }, () => { const l = Math.random() < 0.42 ? 0 : 1 + Math.floor(Math.random() * 6), s = l ? 0.07 : 0.125, rr = s * Math.pow(Math.random(), 0.62), an = Math.random() * 6.283; return { l, ox: Math.cos(an) * rr, oy: Math.sin(an) * rr, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, t0: 0, k: 0.8 + 0.5 * Math.random(), ph: Math.random() * 6.28 }; });
+      const lob = (l, t) => (l ? [0.135 * Math.sin(t * 0.47 + l * 2.1), 0.135 * Math.cos(t * 0.39 + l * 1.7)] : [0, 0]);
+      // Para que las corrientes no se crucen: la gota más a la izquierda de la criatura va a la letra más a la izquierda
+      g.sort((a, b) => lob(a.l, 0)[0] + a.ox - (lob(b.l, 0)[0] + b.ox));
+      const escribir = () => {
+        const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height;
+        const x = c.getContext("2d", { willReadFrequently: true }), txt = PALABRAS[nPal];
         const fam = '700 100px "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif';
-        x.font = fam; const px = Math.min((TW * 0.86) / x.measureText(txt).width * 100, TH * 0.62);
+        x.font = fam; const px = Math.min((Math.min(cv.width * 0.84, U * DPR * 1.25)) / x.measureText(txt).width * 100, U * DPR * 0.3);
         x.font = fam.replace("100px", px + "px"); x.textAlign = "center"; x.textBaseline = "alphabetic"; x.fillStyle = "#fff";
-        const mt = x.measureText(txt); x.fillText(txt, TW / 2, TH / 2 + (mt.actualBoundingBoxAscent - mt.actualBoundingBoxDescent) / 2);
-        const im = x.getImageData(0, 0, TW, TH).data, n = TW * TH, o = new Float64Array(n), inn = new Float64Array(n), out = new Float32Array(n);
-        for (let i = 0; i < n; i++) { const a = im[i * 4 + 3] / 255; o[i] = a === 1 ? 0 : a === 0 ? 1e20 : Math.max(0, 0.5 - a) ** 2; inn[i] = a === 1 ? 1e20 : a === 0 ? 0 : Math.max(0, a - 0.5) ** 2; }
-        edt(o); edt(inn);
-        for (let i = 0; i < n; i++) out[i] = o[i] - inn[i];
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, TW, TH, 0, gl.RED, gl.FLOAT, out);
+        const mt = x.measureText(txt); x.fillText(txt, c.width / 2, c.height / 2 + (mt.actualBoundingBoxAscent - mt.actualBoundingBoxDescent) / 2);
+        gl.bindTexture(gl.TEXTURE_2D, textoT);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c);
+        const y0 = Math.max(0, Math.floor(c.height / 2 - px)), hh = Math.min(c.height - y0, Math.ceil(px * 2)), im = x.getImageData(0, y0, c.width, hh).data, pts = [];
+        // Sitios repartidos por igual dentro de las letras (rejilla con un poco de desorden), para que la tinta quede lisa
+        let tinta = 0; for (let k = 3; k < im.length; k += 4) if (im[k] > 140) tinta++;
+        const paso = Math.max(1, Math.sqrt(tinta / N) * 0.96);
+        for (let yy = paso / 2; yy < hh; yy += paso) for (let xx = paso / 2 + ((Math.round(yy / paso) % 2) * paso) / 2; xx < c.width; xx += paso) {
+          const jx = Math.min(c.width - 1, Math.max(0, Math.round(xx + (Math.random() - 0.5) * paso * 0.5))), jy = Math.min(hh - 1, Math.max(0, Math.round(yy + (Math.random() - 0.5) * paso * 0.5)));
+          if (im[(jy * c.width + jx) * 4 + 3] > 140) pts.push(jx, jy + y0);
+        }
+        const n = pts.length / 2, el = [];
+        for (let i = 0; i < N; i++) { const j = i < n ? i : Math.floor(Math.random() * n); el.push([(pts[j * 2] - c.width / 2) / DPR, -(pts[j * 2 + 1] - c.height / 2) / DPR]); }
+        el.sort((a, b) => a[0] - b[0]);
+        g.forEach((p, i) => { const q = el[i]; p.tx = q[0]; p.ty = q[1]; });
+        const area = tinta / (DPR * DPR);
+        // Radio de la mancha: el justo para que, llenas las letras, el campo quede al doble del corte
+        radio = Math.max(3, Math.sqrt((6.4 * area) / (N * AMP * Math.PI)));
       };
-      let nPal = 0; escribir(PALABRAS[0]);
+      const AMP = 0.12;
 
-      const size = () => { cv.width = Math.round(cv.clientWidth * DPR); cv.height = Math.round(cv.clientHeight * DPR); };
+      const st = { raw: [0, 0], inside: false, pres: 0, dk: dark ? 1 : 0, wh: white ? 1 : 0, c: [0, 0], vc: [0, 0], modo: 0, tc: -99, ini: false };
+      const size = () => {
+        cv.width = Math.round(cv.clientWidth * DPR); cv.height = Math.round(cv.clientHeight * DPR);
+        U = Math.min(innerHeight, innerWidth * 1.4) * 0.72;
+        FW = Math.ceil(cv.width / 2); FH = Math.ceil(cv.height / 2);
+        gl.bindTexture(gl.TEXTURE_2D, campoT);
+        gl.texImage2D(gl.TEXTURE_2D, 0, flo ? gl.R16F : gl.RGBA8, FW, FH, 0, flo ? gl.RED : gl.RGBA, flo ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, campoT, 0);
+        escribir();
+      };
       new ResizeObserver(size).observe(cv); size();
 
-      // Puntero en unidades del plano de la criatura
-      const st = window.st = { raw: [0, 0], ptr: [0, 0], inside: false, pres: 0, suelta: 0, agit: 0, mm: 0, ir: 0, dk: dark ? 1 : 0, wh: white ? 1 : 0, vc: [0, 0], c: [0, 0, 0], m: [0, 0.4, 0.9] };
-      const unidad = () => Math.min(innerHeight, innerWidth * 1.4) * 0.72;
-      const at = (e) => [((e.clientX - innerWidth / 2) / unidad()) * (3.4 / 1.9), (-(e.clientY - innerHeight / 2) / unidad()) * (3.4 / 1.9)];
+      const at = (e) => [e.clientX - innerWidth / 2, -(e.clientY - innerHeight / 2)];
       addEventListener("pointermove", (e) => { st.raw = at(e); st.inside = true; });
       addEventListener("pointerdown", (e) => { if (e.target === cv) { st.raw = at(e); st.inside = true; } });
       addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") st.inside = false; });
       document.documentElement.addEventListener("pointerleave", () => (st.inside = false));
-      // Pulsar: la criatura se hace palabra; volver a pulsar: la palabra se deshace en criatura
-      cv.addEventListener("click", () => { if (st.mm < 0.02) st.ir = 1; else if (st.mm > 0.98) st.ir = 0; else romper(); });
+      cv.addEventListener("click", () => {
+        const t = performance.now() / 1000;
+        if (t - st.tc < 1.2) return;
+        st.tc = t;
+        if (st.modo === 0) { st.modo = 1; g.forEach((p, i) => (p.t0 = t + (i / N) * 0.75 + Math.random() * 0.22)); }
+        else { st.modo = 0; g.forEach((p) => (p.t0 = t + Math.random() * 0.45)); nPal = (nPal + 1) % PALABRAS.length; st.toca = t + 2.2; }
+      });
 
       let last = performance.now();
       (function loop(now) {
         requestAnimationFrame(loop);
-        const dt = Math.min(0.04, (now - last) / 1000), t = now / 1000;
+        const dt = Math.min(0.033, (now - last) / 1000), t = now / 1000;
         last = now;
-        const k = 1 - Math.exp(-4 * dt);
-        st.ptr[0] += (st.raw[0] - st.ptr[0]) * k; st.ptr[1] += (st.raw[1] - st.ptr[1]) * k;
-        st.pres += ((st.inside ? 1 : 0) - st.pres) * (1 - Math.exp(-2.6 * dt));
+        const sm = (a, b, v) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
+        st.pres += ((st.inside && st.modo === 0 ? 1 : 0) - st.pres) * (1 - Math.exp(-2.6 * dt));
         st.dk += ((dark ? 1 : 0) - st.dk) * (1 - Math.exp(-6 * dt));
         st.wh += ((white ? 1 : 0) - st.wh) * (1 - Math.exp(-6 * dt));
-        const antes = st.mm;
-        st.mm = Math.min(1, Math.max(0, st.mm + (Q.has("quieto") ? 0 : st.ir ? dt / 3.2 : -dt / 2.4)));
-        if (antes > 0 && st.mm === 0) { nPal = (nPal + 1) % PALABRAS.length; escribir(PALABRAS[nPal]); }
-        const sm = (a, b, v) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
-        // Cada gota es un peso con un muelle a su órbita: sale, se frena, vuelve y se pasa un poco
-        // Tres tiempos: los brazos se tienden a lo largo de la palabra, la masa llena las letras, y se aplana en tinta
-        const mm = st.mm, fh = sm(0, 0.15, mm), fc = sm(0.8, 1, mm), fino = 1 - sm(0.72, 0.92, mm), hov = 0.62;
-        const uF = new Float32Array(NG);
-        const ancho = Math.min(2.3, (innerWidth / unidad()) * (3.4 / 1.9) * 0.86);
-        let lejos = 0, fuera = 0; const P2 = [], EX = [];
-        gotas.forEach((g, i) => {
-          const dest = [(i / (NG - 1) - 0.5) * ancho * 0.84, -0.02 + 0.03 * Math.sin(i * 2.4), 0];
-          // Cada brazo baja por turno, de izquierda a derecha, y desde donde toca se va llenando la letra
-          const ti = 0.08 + 0.05 * i, fa = sm(ti, ti + 0.18, mm);
-          uF[i] = -0.08 + sm(ti + 0.16, ti + 0.48, mm) * (0.08 + 0.16 * ancho); g.tw = 1 - 0.74 * fa;
-          if (mm > 0) g.cut = false;
-          const h = casa(i, t).map((v, a) => v + st.c[a]).map((v, a) => v + (dest[a] - v) * fa);
-          if (!g.ini) { g.p = h.slice(); g.ini = true; }
-          const damp = Math.exp(-g.kd * dt);
-          const lj = Math.hypot(g.p[0] - st.c[0], g.p[1] - st.c[1], g.p[2] - st.c[2]), ks = g.ks * (1 + 2.2 * sm(0.95, 1.5, lj));
-          for (let a = 0; a < 3; a++) { g.v[a] = (g.v[a] + (h[a] - g.p[a]) * ks * dt) * damp; g.p[a] += g.v[a] * dt; }
-          const rel = g.p.map((v, a) => v - st.c[a]), d = Math.hypot(...rel);
-          lejos = Math.max(lejos, d + g.r); fuera += sm(0.42, 1.1, d) / NG;
-          const ext = sm(0.38, 1.3, d);
-          if (d > 1.3 && mm === 0) g.cut = true; else if (d < 0.6) g.cut = false;
-          g.att += ((g.cut ? 0 : 1) - g.att) * (1 - Math.exp(-(g.cut ? 16 : 5) * dt));
-          // El codo: a medio brazo, con vaivén y retraso; si el brazo se arranca, es su cola
-          const f = 0.5 * g.att + (1 - 0.34 / Math.max(d, 0.35)) * (1 - g.att), sw = (0.3 * ext * Math.sin(t * 1.7 + i * 2.3)) / Math.max(d, 0.05);
-          const hm = [st.c[0] + rel[0] * f - rel[1] * sw, st.c[1] + rel[1] * f + rel[0] * sw, st.c[2] + rel[2] * f];
-          if (!g.mi) { g.m = hm.slice(); g.mi = true; }
-          const dm = Math.exp(-4.5 * dt);
-          for (let a = 0; a < 3; a++) { g.vm[a] = (g.vm[a] + (hm[a] - g.m[a]) * 20 * dt) * dm; g.m[a] += g.vm[a] * dt; }
-          // El brazo es una curva (raíz, codo, punta) partida en tres tramos que se afinan hasta la punta
-          const A = g.att, mr = g.m.map((v, a) => v - st.c[a]), ctl = mr.map((v, a) => 2 * v - 0.5 * rel[a]);
-          const bz = (u) => ctl.map((c, a) => 2 * (1 - u) * u * c + u * u * rel[a]), b1 = bz(1 / 3), b2 = bz(2 / 3);
-          const p1 = b1.map((v, a) => v * A + mr[a] * (1 - A)), p2 = b2.map((v, a) => v * A + (mr[a] + (rel[a] - mr[a]) * 0.7) * (1 - A));
-          uK[i] = g.r * 1.25 * (1 - 0.6 * ext) * A * fino * g.tw;
-          uA.set([p1[0], p1[1], p1[2], g.r * ((0.95 - 0.62 * ext) * A + 0.1 * (1 - A)) * fino * g.tw], i * 4);
-          uB.set([p2[0], p2[1], p2[2], g.r * ((0.9 - 0.74 * ext) * A + 0.5 * (1 - A)) * fino * g.tw], i * 4);
-          uL.set([rel[0], rel[1], rel[2], Math.max(0.011, g.r * ((1 - 0.93 * ext) * A + 0.48 * (1 - A))) * fino * g.tw * (1 + 0.12 * (1 - ext) * Math.sin(t * 0.8 + i * 4))], i * 4);
-          P2[i] = p2; EX[i] = ext * A;
-        });
-        // Hilos: entre brazos vecinos que están fuera queda una hebra que adelgaza y se corta al separarse
-        const pares = [];
-        for (let i = 0; i < NG; i++) for (let j = i + 1; j < NG; j++) {
-          const dd = Math.hypot(P2[i][0] - P2[j][0], P2[i][1] - P2[j][1], P2[i][2] - P2[j][2]), r = 0.03 * fino * Math.min(EX[i], EX[j]) * (1 - sm(0.4, 0.8, dd));
-          if (r > 0.002) pares.push([dd, i, j, r]);
-        }
-        pares.sort((a, b) => a[0] - b[0]); uSa.fill(0); uSb.fill(0);
-        pares.slice(0, 4).forEach(([, i, j, r], n) => { uSa.set([P2[i][0], P2[i][1], P2[i][2], r], n * 4); uSb.set([P2[j][0], P2[j][1], P2[j][2], 0], n * 4); });
-        const obj = sm(0.54, 0.7, lejos); st.suelta += (obj - st.suelta) * (1 - Math.exp(-(obj > st.suelta ? 14 : 1.6) * dt)); const suelta = st.suelta;
-        // Vaga por el centro y se inclina hacia el puntero
-        // Vaga sola; con el dedo encima va tras él con un muelle, y las gotas la siguen con retraso
-        const w = [0.2 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1) + 0.03 * Math.sin(t * 1.1)];
+        if (st.toca && t > st.toca) { st.toca = 0; escribir(); }
+        // El centro de la criatura: vaga sola o va tras el dedo
+        const w = [0.11 * U * Math.sin(t * 0.23), 0.07 * U * Math.sin(t * 0.31 + 1)];
         for (let a = 0; a < 2; a++) {
-          const obj = (w[a] + (st.raw[a] * 0.92 - w[a]) * st.pres) * (1 - fh) + (a ? hov : 0) * fh;
+          const obj = w[a] + (st.raw[a] * 0.92 - w[a]) * st.pres;
           st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 34 * dt) * Math.exp(-7.5 * dt);
           st.c[a] += st.vc[a] * dt;
         }
-        // Al moverse deprisa el cuerpo se alarga en la dirección del movimiento y la piel se agita
-        const vel = Math.hypot(st.vc[0], st.vc[1]), est = sm(0.3, 3.5, vel) * 0.45;
-        st.agit += (Math.max(Math.min(1, est * 3), suelta) - st.agit) * (1 - Math.exp(-5 * dt));
-        // El imán: da vueltas solo, o es el puntero
-        const idle = [Math.sin(t * 0.37) * 0.8, 0.35 + Math.cos(t * 0.29) * 0.6, 0.9];
-        const to = [st.ptr[0] - st.c[0], st.ptr[1] - st.c[1], 0.55];
-        const m = idle.map((v, i) => v + (to[i] - v) * st.pres), ml = Math.hypot(...m);
-        st.m = m.map((v) => v / ml);
-        const near = 1 - sm(0.5, 1.9, Math.hypot(to[0], to[1]));
-        const amp = 0.045 * sm(-0.2, 0.9, Math.sin(t * 0.41)) * (1 - st.pres) + st.pres * (0.05 + 0.07 * near) * (0.93 + 0.07 * Math.sin(t * 2.3));
-        const ampl = amp * (1 - suelta) * (1 - fh);
+        const L = []; for (let l = 0; l < 7; l++) L.push(lob(l, t));
+        const resp = 1 + 0.05 * Math.sin(t * 1.3);
+        for (let i = 0; i < N; i++) {
+          const p = g[i]; let hx, hy, k, d;
+          const enPalabra = st.modo === 1 ? t >= p.t0 : t < p.t0;
+          if (enPalabra) { hx = p.tx; hy = p.ty; k = 16 * p.k; d = 6.2; }
+          else {
+            const wob = 0.003 * U * Math.sin(t * 1.7 + p.ph);
+            hx = st.c[0] + (L[p.l][0] + p.ox * resp) * U + wob; hy = st.c[1] + (L[p.l][1] + p.oy * resp) * U + 0.003 * U * Math.cos(t * 1.5 + p.ph);
+            k = 22 * p.k; d = 6.5;
+          }
+          if (!st.ini) { p.x = hx; p.y = hy; }
+          // Muelle hacia su sitio, con un empujón de lado al salir para que el camino sea una curva
+          const ax = (hx - p.x) * k, ay = (hy - p.y) * k, gir = 0.5 * Math.sin(p.ph + t * 0.7) * Math.exp(-Math.max(0, t - p.t0) * 2.2);
+          const f = Math.exp(-d * dt);
+          p.vx = (p.vx + (ax - ay * gir) * dt) * f; p.vy = (p.vy + (ay + ax * gir) * dt) * f;
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          data[i * 3] = p.x * DPR; data[i * 3 + 1] = p.y * DPR; data[i * 3 + 2] = radio * DPR * 0.5 * (1 + Math.min(1.1, Math.hypot(p.vx, p.vy) / (U * 1.1)));
+        }
+        st.ini = true;
+        // Asentada la palabra, la silueta pasa a la tipografía exacta y el relieve se apaga
+        const dtc = t - st.tc, set = st.modo === 1 ? sm(2.0, 2.9, dtc) : 0, flat = st.modo === 1 ? sm(1.5, 2.7, dtc) : 1 - sm(0, 0.35, dtc);
 
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.viewport(0, 0, FW, FH);
+        gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(gotasP.p);
+        gl.uniform2f(gotasP.u("uRes"), cv.width, cv.height);
+        gl.uniform1f(gotasP.u("uAmp"), AMP * (flo ? 1 : 0.25));
+        gl.drawArrays(gl.POINTS, 0, N);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, cv.width, cv.height);
         gl.disable(gl.BLEND);
-        gl.useProgram(cuerpo.p);
-        gl.uniform2f(cuerpo.u("uRes"), cv.width, cv.height);
-        gl.uniform3fv(cuerpo.u("uC"), st.c);
-        gl.uniform3fv(cuerpo.u("uM"), st.m);
-        gl.uniform1f(cuerpo.u("uT"), t);
-        gl.uniform1f(cuerpo.u("uAmp"), ampl);
-        gl.uniform1f(cuerpo.u("uCore"), 0.33 * (1 - sm(0.15, 0.8, mm)) * (1 - 0.22 * fuera * (mm > 0 ? 0 : 1)) * (1 + 0.02 * Math.sin(t * 1.4)));
-        gl.uniform1f(cuerpo.u("uBound"), Math.max(0.92, lejos + 0.3, mm > 0 ? Math.hypot(ancho / 2, Math.abs(st.c[1]) + ancho / 8) + 0.25 : 0));
-        const grosor = 0.045 + (0.004 - 0.045) * fc, luzM = st.wh, luzF = 1 - st.dk, igual = 1 - Math.abs(luzM - luzF), luz = luzM + (1 - 2 * luzM) * igual, tinta = 0.043 + (0.945 - 0.043) * luz;
-        gl.uniform1f(cuerpo.u("uMb"), mm);
-        gl.uniform1f(cuerpo.u("uShr"), sm(0.76, 0.9, mm) * 0.3);
-        gl.uniform1fv(cuerpo.u("uF"), uF);
-        gl.uniform1f(cuerpo.u("uFlat"), fc);
-        gl.uniform1f(cuerpo.u("uPx"), ancho / TW);
-        gl.uniform4f(cuerpo.u("uW"), ancho / 2, ancho / 8, grosor, Math.min(0.022 * (1 - fc), grosor));
-        gl.uniform3f(cuerpo.u("uInk"), tinta, tinta, tinta * 0.985);
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(cuerpo.u("uTx"), 0);
-        gl.uniform4fv(cuerpo.u("uL"), uL);
-        gl.uniform4fv(cuerpo.u("uA"), uA);
-        gl.uniform4fv(cuerpo.u("uB"), uB);
-        gl.uniform4fv(cuerpo.u("uSa"), uSa);
-        gl.uniform4fv(cuerpo.u("uSb"), uSb);
-        gl.uniform4f(cuerpo.u("uV"), st.vc[0] / (vel || 1), st.vc[1] / (vel || 1), 0, est);
-        gl.uniform1f(cuerpo.u("uAgit"), st.agit);
-        gl.uniform1fv(cuerpo.u("uK"), uK);
-        gl.uniform1f(cuerpo.u("uDark"), st.dk);
-        gl.uniform1f(cuerpo.u("uWhite"), st.wh);
-        gl.uniform1f(cuerpo.u("uU"), unidad() * (cv.height / innerHeight));
+        gl.useProgram(pielP.p);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, campoT); gl.uniform1i(pielP.u("uF"), 0);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, textoT); gl.uniform1i(pielP.u("uTx"), 1);
+        gl.uniform2f(pielP.u("uRes"), cv.width, cv.height);
+        gl.uniform2f(pielP.u("uPx"), 1 / FW, 1 / FH);
+        gl.uniform1f(pielP.u("uDark"), st.dk);
+        gl.uniform1f(pielP.u("uWhite"), st.wh);
+        gl.uniform1f(pielP.u("uFlat"), flat);
+        gl.uniform1f(pielP.u("uSet"), set);
+        const luzM = st.wh, luzF = 1 - st.dk, igual = 1 - Math.abs(luzM - luzF), luz = luzM + (1 - 2 * luzM) * igual, tinta = 0.043 + (0.945 - 0.043) * luz;
+        gl.uniform3f(pielP.u("uInk"), tinta, tinta, tinta * 0.985);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       })(last);
     </script>
