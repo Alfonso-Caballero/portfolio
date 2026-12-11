@@ -22,9 +22,9 @@
     <button id="fondo" aria-label="Cambiar el fondo"></button>
     <button id="masa" aria-label="Cambiar el color de la masa"></button>
     <script>
-      // La masa es un líquido hecho de miles de gotas con volumen. Se dibujan como en un videojuego:
-      // primero la altura de todas las gotas, luego se alisa, y de esa superficie salen el brillo y los reflejos.
-      // Cada gota tiene su sitio en la criatura y su sitio en la palabra; al pulsar, viajan de uno a otro.
+      // El ente es un líquido hecho de miles de gotas con volumen. No se convierte en la palabra: va hasta
+      // donde toca, la recorre de izquierda a derecha y va dejando tras de sí parte de su materia, que es la tinta.
+      // Al volver a pulsar, la recorre al revés y se la traga.
       const Q = new URLSearchParams(location.search);
       const DPR = Math.min(devicePixelRatio || 1, 2);
       let dark = Q.has("negro"), white = Q.has("blanca");
@@ -57,21 +57,18 @@ void main(){ vec2 c=gl_PointCoord*2.-1.; float d2=dot(c,c); if(d2>1.) discard; o
       const lisoP = program(TRI, `#version 300 es
 precision highp float; uniform sampler2D uA; uniform vec2 uD; out vec4 o;
 void main(){ vec2 uv=gl_FragCoord.xy/vec2(textureSize(uA,0)); vec2 s=vec2(0.); float w=0.;
-  for(int i=-6;i<=6;i++){ float x=float(i)/6., g=exp(-3.2*x*x); s+=texture(uA,uv+uD*x).rg*g; w+=g; }
+  for(int i=-10;i<=10;i++){ float x=float(i)/10., g=exp(-3.2*x*x); s+=texture(uA,uv+uD*x).rg*g; w+=g; }
   o=vec4(s/w,0.,1.); }`);
-      // 3 · Piel: de la superficie sale la normal, y de ella los reflejos de estudio
+      // 3 · Piel: dos capas, la tinta ya dejada y, encima, el ente. De cada superficie sale la normal y los reflejos
       const pielP = program(TRI, `#version 300 es
 precision highp float;
-uniform sampler2D uF, uTx; uniform vec2 uRes; uniform float uDark, uWhite, uFlat, uSet, uU, uRim, uE; uniform vec3 uInk; out vec4 o;
-float alto(vec2 uv){ vec2 b=texture(uF,uv).rg; return (b.r/max(b.g,.02)-.5)*uU + uRim*sqrt(clamp((b.g-.42)*2.4,0.,1.)); }
-void main(){ vec2 uv=gl_FragCoord.xy/uRes; float c=texture(uF,uv).g;
-  float w=max(fwidth(c)*.8,.004), a=smoothstep(.5-w,.5+w,c);
-  a=mix(a, texture(uTx,vec2(uv.x,1.-uv.y)).r, uSet);
-  vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark);
-  vec2 e=vec2(uE)/uRes;
-  float hx=alto(uv+vec2(e.x,0.))-alto(uv-vec2(e.x,0.)), hy=alto(uv+vec2(0.,e.y))-alto(uv-vec2(0.,e.y));
-  vec3 n=normalize(vec3(-hx, -hy, 2.*uE));
-  vec3 r=reflect(vec3(0.,0.,-1.),n); float fres=pow(1.-max(n.z,0.),4.);
+uniform sampler2D uA, uB, uTx; uniform vec2 uRes; uniform float uDark, uWhite, uU, uXF, uTodo; uniform vec4 uPa, uPb; uniform vec3 uInk; out vec4 o;
+float alto(sampler2D F, vec2 uv, float rim){ vec2 b=texture(F,uv).rg; return (b.r/max(b.g,.02)-.5)*uU + rim*sqrt(clamp((b.g-.42)*2.4,0.,1.)); }
+vec4 capa(sampler2D F, vec2 uv, vec4 P){ float c=texture(F,uv).g, w=max(fwidth(c)*.7,.003);
+  vec2 e=vec2(P.y)/uRes;
+  float hx=alto(F,uv+vec2(e.x,0.),P.x)-alto(F,uv-vec2(e.x,0.),P.x), hy=alto(F,uv+vec2(0.,e.y),P.x)-alto(F,uv-vec2(0.,e.y),P.x);
+  return vec4(normalize(vec3(-hx,-hy,2.*P.y)), smoothstep(.5-w,.5+w,c)); }
+vec3 luz(vec3 n){ vec3 r=reflect(vec3(0.,0.,-1.),n); float fres=pow(1.-max(n.z,0.),4.);
   float soft=smoothstep(.1,.8,r.y);
   float box=smoothstep(.42,.5,r.y)*smoothstep(.92,.8,r.y)*smoothstep(-.75,-.6,r.x)*smoothstep(.55,.4,r.x);
   float strip=smoothstep(.72,.8,r.x)*smoothstep(-.5,-.2,r.y)*smoothstep(.75,.5,r.y);
@@ -79,30 +76,39 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes; float c=texture(uF,uv).g;
   vec3 col=vec3(.012)+vec3(1.)*(soft*(.035+.5*fres)+box*.34+strip*.22+spec*1.6)+vec3(.9)*fres*.14*uDark;
   float dif=.5+.5*dot(n,normalize(vec3(-.35,.8,.5))), rim=pow(1.-max(n.z,0.),2.2);
   vec3 wh=vec3(.95,.945,.93)*mix(.5,1.,dif*dif)-vec3(.2)*rim*(1.-uDark)+vec3(box*.1+spec*.5);
-  col=mix(col, clamp(wh,0.,1.), uWhite);
-  col=mix(col, uInk, uFlat);
-  o=vec4(mix(bg,col,a),1.); }`);
+  return mix(col, clamp(wh,0.,1.), uWhite); }
+void main(){ vec2 uv=gl_FragCoord.xy/uRes;
+  vec3 col=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark);
+  // La tinta: recién dejada aún brilla; un poco por detrás del ente ya es tinta plana con la letra exacta
+  float seca=max(uTodo, smoothstep(.3*uU,.62*uU,uXF-gl_FragCoord.x));
+  vec4 b=capa(uB,uv,uPb);
+  float ab=b.a*(1.-seca)+texture(uTx,vec2(uv.x,1.-uv.y)).r*seca*max(b.a,seca*seca);
+  col=mix(col, mix(luz(b.xyz), uInk, seca), ab);
+  vec4 a=capa(uA,uv,uPa);
+  col=mix(col, luz(a.xyz), a.a);
+  o=vec4(col,1.); }`);
 
       const N = +Q.get("n") || 7000;
-      const buf = gl.createBuffer(), data = new Float32Array(N * 4);
+      const buf = gl.createBuffer(), dA = new Float32Array(N * 4), dB = new Float32Array(N * 4);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, dA, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
       const mk = () => { const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return tx; };
-      const capas = [0, 1, 2].map(() => ({ tx: mk(), fb: gl.createFramebuffer() })), textoT = mk();
+      const capas = [0, 1, 2, 3].map(() => ({ tx: mk(), fb: gl.createFramebuffer() })), textoT = mk();
+      const ESC = +Q.get("esc") || 0.5;
       let FW = 0, FH = 0, S = 1;
 
-      // ── Sitios de cada gota: en la criatura (un núcleo y seis lóbulos, con volumen) y en la palabra
+      // ── Las gotas: todas tienen sitio en el ente; algo menos de la mitad son tinta y tienen además sitio en la palabra
       const PALABRAS = (Q.get("p") || "Hola,Proyectos,Contacto").split(",");
-      let nPal = 0, U = 1, rw = 2;
+      let nPal = 0, U = 1, rw = 2, xL = 0, xR = 0, hW = 0;
       const g = Array.from({ length: N }, () => {
         const l = Math.random() < 0.45 ? 0 : 1 + Math.floor(Math.random() * 6), s = (l ? 0.075 : 0.135) * Math.cbrt(Math.random());
         const u = Math.random() * 2 - 1, an = Math.random() * 6.283, q = Math.sqrt(1 - u * u);
-        return { l, ox: Math.cos(an) * q * s, oy: Math.sin(an) * q * s, oz: u * s, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, tx: 0, ty: 0, t0: 0, s: 0, k: 0.8 + 0.5 * Math.random(), ph: Math.random() * 6.28 };
+        return { l, tinta: Math.random() < 0.45, dep: false, ox: Math.cos(an) * q * s, oy: Math.sin(an) * q * s, oz: u * s, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, tx: 0, ty: 0, s: 0, k: 0.8 + 0.5 * Math.random(), ph: Math.random() * 6.28 };
       });
+      const tintas = g.filter((p) => p.tinta), NT = tintas.length;
       const lob = (l, t) => (l ? [0.15 * Math.sin(t * 0.47 + l * 2.1), 0.15 * Math.cos(t * 0.39 + l * 1.7), 0.09 * Math.sin(t * 0.33 + l * 3.1)] : [0, 0, 0]);
-      g.sort((a, b) => lob(a.l, 0)[0] + a.ox - (lob(b.l, 0)[0] + b.ox));
       const escribir = () => {
         const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height;
         const x = c.getContext("2d", { willReadFrequently: true }), txt = PALABRAS[nPal];
@@ -114,23 +120,22 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes; float c=texture(uF,uv).g;
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c);
         const y0 = Math.max(0, Math.floor(c.height / 2 - px)), hh = Math.min(c.height - y0, Math.ceil(px * 2)), im = x.getImageData(0, y0, c.width, hh).data, pts = [];
         let tinta = 0; for (let k = 3; k < im.length; k += 4) if (im[k] > 140) tinta++;
-        const paso = Math.max(1, Math.sqrt(tinta / N) * 0.96);
+        const paso = Math.max(1, Math.sqrt(tinta / NT) * 0.96);
         for (let yy = paso / 2; yy < hh; yy += paso) for (let xx = paso / 2 + ((Math.round(yy / paso) % 2) * paso) / 2; xx < c.width; xx += paso) {
           const jx = Math.min(c.width - 1, Math.round(xx)), jy = Math.min(hh - 1, Math.round(yy));
           if (im[(jy * c.width + jx) * 4 + 3] > 140) pts.push(jx, jy + y0);
         }
-        const n = pts.length / 2, el = [];
-        for (let i = 0; i < N; i++) { const j = i < n ? i : Math.floor(Math.random() * n); el.push([(pts[j * 2] - c.width / 2) / DPR, -(pts[j * 2 + 1] - c.height / 2) / DPR]); }
-        el.sort((a, b) => a[0] - b[0]);
-        g.forEach((p, i) => { p.tx = el[i][0]; p.ty = el[i][1]; });
+        const n = pts.length / 2; xL = 1e9; xR = -1e9; hW = 0;
+        tintas.forEach((p, i) => { const j = i < n ? i : Math.floor(Math.random() * n); p.tx = (pts[j * 2] - c.width / 2) / DPR; p.ty = -(pts[j * 2 + 1] - c.height / 2) / DPR; xL = Math.min(xL, p.tx); xR = Math.max(xR, p.tx); hW = Math.max(hW, Math.abs(p.ty)); });
         rw = Math.max(1.5, (paso / DPR) * 1.25);
       };
 
-      const st = { raw: [0, 0], inside: false, pres: 0, dk: dark ? 1 : 0, wh: white ? 1 : 0, c: [0, 0], vc: [0, 0], modo: 0, tc: -99, ini: false, toca: 0 };
+      // modo: 0 libre · 1 construyendo · 2 palabra hecha · 3 tragándosela
+      const st = { raw: [0, 0], inside: false, pres: 0, dk: dark ? 1 : 0, wh: white ? 1 : 0, c: [0, 0], vc: [0, 0], modo: 0, tc: -99, ini: false, xf: -1e5, xd: -1e5, todo: 0 };
       const size = () => {
         cv.width = Math.round(cv.clientWidth * DPR); cv.height = Math.round(cv.clientHeight * DPR);
         U = Math.min(innerHeight, innerWidth * 1.4) * 0.72;
-        S = DPR * 0.5; FW = Math.ceil(cv.width / 2); FH = Math.ceil(cv.height / 2);
+        S = DPR * ESC; FW = Math.ceil(cv.width * ESC); FH = Math.ceil(cv.height * ESC);
         for (const k of capas) {
           gl.bindTexture(gl.TEXTURE_2D, k.tx);
           gl.texImage2D(gl.TEXTURE_2D, 0, flo ? gl.RGBA16F : gl.RGBA8, FW, FH, 0, gl.RGBA, flo ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
@@ -148,55 +153,13 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes; float c=texture(uF,uv).g;
       document.documentElement.addEventListener("pointerleave", () => (st.inside = false));
       cv.addEventListener("click", () => {
         const t = performance.now() / 1000;
-        if (t - st.tc < 1.0) return;
-        st.tc = t;
-        if (st.modo === 0) { st.modo = 1; g.forEach((p, i) => (p.t0 = t + (i / N) * 0.5 + Math.random() * 0.15)); }
-        else { st.modo = 0; g.forEach((p, i) => (p.t0 = t + (1 - i / N) * 0.3 + Math.random() * 0.15)); nPal = (nPal + 1) % PALABRAS.length; st.toca = t + 1.6; }
+        if (st.modo === 0) { st.modo = 1; st.tc = t; st.xf = xL - 0.3 * U; st.xd = -1e5; }
+        else if (st.modo === 2) { st.modo = 3; st.tc = t; }
       });
 
-      let last = performance.now();
-      (function loop(now) {
-        requestAnimationFrame(loop);
-        const dt = Math.min(0.033, (now - last) / 1000), t = now / 1000;
-        last = now;
-        const sm = (a, b, v) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
-        st.pres += ((st.inside && st.modo === 0 ? 1 : 0) - st.pres) * (1 - Math.exp(-2.6 * dt));
-        st.dk += ((dark ? 1 : 0) - st.dk) * (1 - Math.exp(-6 * dt));
-        st.wh += ((white ? 1 : 0) - st.wh) * (1 - Math.exp(-6 * dt));
-        if (st.toca && t > st.toca) { st.toca = 0; escribir(); }
-        // El centro de la criatura: vaga sola o va tras el dedo
-        const w = [0.11 * U * Math.sin(t * 0.23), 0.07 * U * Math.sin(t * 0.31 + 1)];
-        for (let a = 0; a < 2; a++) {
-          const obj = w[a] + (st.raw[a] * 0.92 - w[a]) * st.pres;
-          st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 34 * dt) * Math.exp(-7.5 * dt);
-          st.c[a] += st.vc[a] * dt;
-        }
-        const L = []; for (let l = 0; l < 7; l++) L.push(lob(l, t));
-        const resp = 1 + 0.05 * Math.sin(t * 1.3), rc = 0.021 * U;
-        let media = 0;
-        for (let i = 0; i < N; i++) {
-          const p = g[i]; let hx, hy, hz, k, d;
-          const enPalabra = st.modo === 1 ? t >= p.t0 : t < p.t0;
-          if (enPalabra) { hx = p.tx; hy = p.ty; hz = 0; k = 34 * p.k; d = 9; }
-          else { hx = st.c[0] + (L[p.l][0] + p.ox * resp) * U; hy = st.c[1] + (L[p.l][1] + p.oy * resp) * U; hz = (L[p.l][2] + p.oz * resp) * U; k = 30 * p.k; d = 8; }
-          if (!st.ini) { p.x = hx; p.y = hy; p.z = hz; }
-          // Muelle hacia su sitio, con un empujón de lado al salir para que el camino sea una curva
-          const ax = (hx - p.x) * k, ay = (hy - p.y) * k, gir = 0.55 * Math.sin(p.ph) * Math.exp(-Math.max(0, t - p.t0) * 3);
-          const f = Math.exp(-d * dt);
-          p.vx = (p.vx + (ax - ay * gir) * dt) * f; p.vy = (p.vy + (ay + ax * gir) * dt) * f; p.vz = (p.vz + (hz - p.z) * k * dt) * f;
-          p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-          // La gota es gruesa en la criatura y fina en la letra
-          p.s += ((enPalabra ? 1 : 0) - p.s) * (1 - Math.exp(-(enPalabra ? 3.2 : 7) * dt));
-          media += p.s;
-          data[i * 4] = p.x * DPR; data[i * 4 + 1] = p.y * DPR; data[i * 4 + 2] = p.z; data[i * 4 + 3] = rc + (rw - rc) * p.s;
-        }
-        st.ini = true; media /= N;
-        const dtc = t - st.tc, set = st.modo === 1 ? sm(1.5, 2.1, dtc) : 0, flat = st.modo === 1 ? sm(1.1, 2.0, dtc) : 1 - sm(0, 0.3, dtc);
-        const rb = rc * 1.5 + (rw * 0.8 - rc * 1.5) * media * media;
-
+      const dibuja = (datos, n, radio, sal) => {
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
-        gl.viewport(0, 0, FW, FH);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, datos, 0, n * 4);
         gl.bindFramebuffer(gl.FRAMEBUFFER, capas[0].fb);
         gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
         gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);
@@ -204,30 +167,89 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes; float c=texture(uF,uv).g;
         gl.uniform2f(altoP.u("uRes"), cv.width, cv.height);
         gl.uniform1f(altoP.u("uS"), S);
         gl.uniform1f(altoP.u("uU"), U);
-        gl.drawArrays(gl.POINTS, 0, N);
+        if (n) gl.drawArrays(gl.POINTS, 0, n);
         gl.disable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD);
         gl.useProgram(lisoP.p);
         gl.activeTexture(gl.TEXTURE0); gl.uniform1i(lisoP.u("uA"), 0);
-        for (const [de, a, dx, dy] of [[0, 1, 1, 0], [1, 2, 0, 1]]) {
+        for (const [de, a, dx, dy] of [[0, 1, 1, 0], [1, sal, 0, 1]]) {
           gl.bindFramebuffer(gl.FRAMEBUFFER, capas[a].fb);
           gl.bindTexture(gl.TEXTURE_2D, capas[de].tx);
-          gl.uniform2f(lisoP.u("uD"), (dx * rb * S * 1.6) / FW, (dy * rb * S * 1.6) / FH);
+          gl.uniform2f(lisoP.u("uD"), (dx * radio * S * 1.6) / FW, (dy * radio * S * 1.6) / FH);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
         }
+      };
+
+      let last = performance.now();
+      (function loop(now) {
+        requestAnimationFrame(loop);
+        const dt = Math.min(0.033, (now - last) / 1000), t = now / 1000;
+        last = now;
+        st.pres += ((st.inside && st.modo === 0 ? 1 : 0) - st.pres) * (1 - Math.exp(-2.6 * dt));
+        st.dk += ((dark ? 1 : 0) - st.dk) * (1 - Math.exp(-6 * dt));
+        st.wh += ((white ? 1 : 0) - st.wh) * (1 - Math.exp(-6 * dt));
+        // ── Adónde va el ente
+        const w = [0.11 * U * Math.sin(t * 0.23), 0.07 * U * Math.sin(t * 0.31 + 1)];
+        const ys = hW + 0.13 * U, vel = (xR - xL + 0.8 * U) / 1.45, fin = xR + 0.5 * U, aparca = [Math.min(xR - 0.08 * U, innerWidth / 2 - 0.34 * U), hW + 0.27 * U];
+        let obj;
+        if (st.modo === 0) obj = [w[0] + (st.raw[0] * 0.92 - w[0]) * st.pres, w[1] + (st.raw[1] * 0.92 - w[1]) * st.pres];
+        else {
+          if (st.modo === 1 && t - st.tc > 0.45) { st.xf += vel * dt; if (st.xf >= fin) { st.xf = fin; st.modo = 2; } }
+          if (st.modo === 3) { st.xf -= vel * 1.25 * dt; if (st.xf < xL - 0.3 * U) { st.modo = 0; st.xf = -1e5; st.xd = -1e5; nPal = (nPal + 1) % PALABRAS.length; setTimeout(escribir, 900); } }
+          // Recorre la palabra un poco por encima, con un vaivén; al acabar se queda posado sobre el final
+          const k = Math.min(1, Math.max(0, (st.xf - (xR - 0.05 * U)) / (0.4 * U))), kk = k * k * (3 - 2 * k);
+          const cx = Math.min(Math.max(st.xf, xL - 0.05 * U), xR), cy = ys + 0.035 * U * Math.sin(st.xf / (0.09 * U));
+          obj = [cx + (aparca[0] + w[0] * 0.25 - cx) * kk, cy + (aparca[1] + w[1] * 0.3 - cy) * kk];
+        }
+        st.todo += ((st.modo === 2 ? 1 : 0) - st.todo) * (1 - Math.exp(-(st.modo === 2 ? 2.6 : 14) * dt));
+        for (let a = 0; a < 2; a++) {
+          st.vc[a] = (st.vc[a] + (obj[a] - st.c[a]) * 46 * dt) * Math.exp(-9 * dt);
+          st.c[a] += st.vc[a] * dt;
+        }
+        // La tinta solo se deja donde el ente ya ha pasado de verdad
+        if (st.modo === 1 && t - st.tc > 0.45) st.xd = Math.max(st.xd, Math.min(st.xf, st.c[0] + 0.07 * U));
+        if (st.modo === 3) st.xd = Math.max(st.xf, st.c[0] - 0.07 * U);
+        const L = []; for (let l = 0; l < 7; l++) L.push(lob(l, t));
+        const resp = 1 + 0.05 * Math.sin(t * 1.3), rc = 0.021 * U;
+        let nA = 0, nB = 0;
+        for (let i = 0; i < N; i++) {
+          const p = g[i]; let hx, hy, hz, k, d;
+          if (p.tinta) {
+            if ((st.modo === 1 && p.tx < st.xd) || st.modo === 2) p.dep = true;
+            if (st.modo === 3 && p.tx > st.xd) p.dep = false;
+            if (st.modo === 0) p.dep = false;
+          }
+          if (p.dep) { hx = p.tx; hy = p.ty; hz = 0; k = 60 * p.k; d = 11; }
+          else { hx = st.c[0] + (L[p.l][0] + p.ox * resp) * U; hy = st.c[1] + (L[p.l][1] + p.oy * resp) * U; hz = (L[p.l][2] + p.oz * resp) * U; k = 46 * p.k; d = 9; }
+          if (!st.ini) { p.x = hx; p.y = hy; p.z = hz; }
+          const f = Math.exp(-d * dt);
+          p.vx = (p.vx + (hx - p.x) * k * dt) * f; p.vy = (p.vy + (hy - p.y) * k * dt) * f; p.vz = (p.vz + (hz - p.z) * k * dt) * f;
+          p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+          // La gota es gruesa en el ente y fina en la letra
+          p.s += ((p.dep ? 1 : 0) - p.s) * (1 - Math.exp(-(p.dep ? 7 : 9) * dt));
+          const r = rc + (rw - rc) * p.s;
+          if (p.s > 0.55) { dB[nB * 4] = p.x * DPR; dB[nB * 4 + 1] = p.y * DPR; dB[nB * 4 + 2] = p.z; dB[nB * 4 + 3] = r; nB++; }
+          else { dA[nA * 4] = p.x * DPR; dA[nA * 4 + 1] = p.y * DPR; dA[nA * 4 + 2] = p.z; dA[nA * 4 + 3] = r; nA++; }
+        }
+        st.ini = true;
+        const rbA = rc * 1.5, rbB = rw * 0.8;
+        gl.viewport(0, 0, FW, FH);
+        dibuja(dA, nA, rbA, 2);
+        dibuja(dB, nB, rbB, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, cv.width, cv.height);
         gl.useProgram(pielP.p);
-        gl.bindTexture(gl.TEXTURE_2D, capas[2].tx); gl.uniform1i(pielP.u("uF"), 0);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, textoT); gl.uniform1i(pielP.u("uTx"), 1);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, capas[2].tx); gl.uniform1i(pielP.u("uA"), 0);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, capas[3].tx); gl.uniform1i(pielP.u("uB"), 1);
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, textoT); gl.uniform1i(pielP.u("uTx"), 2);
         gl.uniform2f(pielP.u("uRes"), cv.width, cv.height);
         gl.uniform1f(pielP.u("uDark"), st.dk);
         gl.uniform1f(pielP.u("uWhite"), st.wh);
-        gl.uniform1f(pielP.u("uFlat"), flat);
-        gl.uniform1f(pielP.u("uSet"), set);
         gl.uniform1f(pielP.u("uU"), U * DPR);
-        gl.uniform1f(pielP.u("uRim"), (rc * 1.5 + (rw * 1.2 - rc * 1.5) * media) * DPR);
-        gl.uniform1f(pielP.u("uE"), Math.max(1.5, rb * DPR * 0.5));
-        const luzM = st.wh, luzF = 1 - st.dk, igual = 1 - Math.abs(luzM - luzF), luz = luzM + (1 - 2 * luzM) * igual, tinta = 0.043 + (0.945 - 0.043) * luz;
+        gl.uniform1f(pielP.u("uXF"), st.xd * DPR + cv.width / 2);
+        gl.uniform1f(pielP.u("uTodo"), st.todo);
+        gl.uniform4f(pielP.u("uPa"), rc * 1.5 * DPR, Math.max(1.5, rbA * DPR * 0.5), 0, 0);
+        gl.uniform4f(pielP.u("uPb"), rw * 1.2 * DPR, Math.max(1.2, rbB * DPR * 0.5), 0, 0);
+        const luzM = st.wh, luzF = 1 - st.dk, igual = 1 - Math.abs(luzM - luzF), lz = luzM + (1 - 2 * luzM) * igual, tinta = 0.043 + (0.945 - 0.043) * lz;
         gl.uniform3f(pielP.u("uInk"), tinta, tinta, tinta * 0.985);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       })(last);
