@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>[lab] Entidad: técnicas</title>
+    <style>
+      body { margin: 0; padding: 6vh 6vw; background: #f7f6f2; color: #111; font: 16px/1.5 system-ui, sans-serif; }
+      h1 { font-size: 22px; font-weight: 600; margin: 0 0 6px; } p { max-width: 68ch; color: #444; margin: 0 0 22px; }
+      table { border-collapse: collapse; width: 100%; max-width: 980px; font-size: 14px; }
+      th, td { text-align: left; padding: 10px 14px 10px 0; border-bottom: 1px solid #ddd; vertical-align: top; }
+      th { font-weight: 600; color: #666; font-size: 12px; } td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+      a { color: #111; font-weight: 600; } small { color: #777; }
+    </style>
+  </head>
+  <body>
+    <h1>Entidad: una técnica por página</h1>
+    <p>Cada prototipo prueba una sola técnica. Abajo a la izquierda llevan un medidor: al pulsarlo calcula el coste real por fotograma en tu equipo (para ir a 60 fps tiene que quedar por debajo de 16,7 ms). Las cifras de la tabla son de mi medición con una Intel Arc integrada.</p>
+    <table>
+      <tr><th>Prototipo</th><th>Qué prueba</th><th>1440×900</th><th>2560×1440</th><th>Se transforma en</th></tr>
+      <tr><td><a href="malla.html">Malla deformada</a></td><td>Esfera de 164 mil vértices; piel, tentáculos y cambio de forma en el vertex shader</td><td class="n">3,1–3,5 ms</td><td class="n">4,2–5,3 ms</td><td>Geometrías macizas (torre). Texto no</td></tr>
+      <tr><td><a href="filamentos.html">Filamentos</a></td><td>90 tubos por instancias; curva, grosor y gotas calculados por semilla</td><td class="n">2,4–3,2 ms</td><td class="n">3,4–4,7 ms</td><td>Hebras y tentáculos; no forma cuerpos</td></tr>
+      <tr><td><a href="particulas.html">Partículas GPGPU</a></td><td>262 mil partículas simuladas en texturas (<a href="particulas.html?n=1024">1 millón</a>)</td><td class="n">2,8–3,4 ms</td><td class="n">3,1–3,9 ms <small>(1 M: 5,2–7,7)</small></td><td>Cualquier cosa: texto, torre. Aspecto de polvo, sin brillo</td></tr>
+      <tr><td><a href="campo.html">Campo plano con volumen</a></td><td>La forma se calcula en plano y se ilumina como si tuviera bulto</td><td class="n">3,1–3,3 ms</td><td class="n">4,8–5,4 ms</td><td>Texto nítido y brillante, masas que se funden. Sin giro 3D real</td></tr>
+      <tr><td><a href="rayos.html">Referencia: trazado de rayos</a></td><td>Lo que había («Ente»), para comparar</td><td class="n">24 ms <small>(a 1200×750)</small></td><td class="n">94 ms <small>(<a href="rayos.html?mpx=9&fijo">sin tope</a>)</small></td><td>Todo, pero no llega a 60 fps</td></tr>
+    </table>
+  </body>
+</html>

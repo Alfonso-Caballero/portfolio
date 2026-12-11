@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>[lab] Filamentos</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      html, body { height: 100%; overflow: hidden; background: #f7f6f2; }
+      canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script src="lab.js"></script>
+    <script>
+      // Filamentos procedurales: un solo tubo de malla, repetido por instancias; la curva, el grosor, el vaivén
+      // y las gotas que lo recorren se calculan en el vertex shader a partir de una semilla por filamento.
+      const { Q, MAT, CAM, iniciar, unidad, program, icoesfera, ptr, medidor } = Lab;
+      const cv = document.getElementById("c"), gl = iniciar(cv), dark = Q.has("negro");
+      if (dark) document.body.style.background = "#08080a";
+      const NF = +Q.get("n") || 90, SEG = 48, LAD = 10;
+      const COMUN = `uniform vec2 uRes; uniform float uU, uT, uInt, uPres; uniform vec3 uC, uPtr; ${CAM}`;
+      const FS = `#version 300 es
+precision highp float;
+in vec3 vP, vN; uniform float uDark; out vec4 o;
+${MAT}
+void main(){ vec3 n=normalize(vN), rd=normalize(vP-vec3(0.,0.,3.4)); if(dot(n,rd)>0.) n=-n; o=vec4(brillo(n,rd,uDark),1.); }`;
+      const tubo = program(gl, `#version 300 es
+precision highp float;
+layout(location=0) in vec2 aUV; layout(location=1) in vec4 aS; ${COMUN}
+out vec3 vP, vN;
+vec3 curva(float u, out float rad){ vec4 s=aS; float t=uT;
+  float cz=1.-2.*s.x, ph=6.2832*s.y+t*.05, sz=sqrt(1.-cz*cz); vec3 d=vec3(sz*cos(ph), sz*sin(ph), cz);
+  vec3 dd=normalize(d*vec3(1.,1.,.35));
+  // Cada filamento sale y se recoge a su ritmo; con «intención» salen todos
+  float e0=smoothstep(.2,.9,sin(t*(.25+.35*s.z)+s.w*6.2832)), e=mix(e0*.55, .75+.25*sin(t*.7+s.w*9.), uInt);
+  float L=(.22+.95*s.z*s.z)*e;
+  vec3 p=d*.2+dd*L*u;
+  vec3 a1=normalize(cross(dd,vec3(.3,1.,.2))), a2=cross(dd,a1);
+  p+=(a1*sin(u*4.+t*(.8+s.x)+s.w*9.)+a2*cos(u*3.3-t*(.6+s.y)+s.z*7.))*.16*u*L;
+  p.y-=.22*u*u*L*L;
+  p+=uC; vec3 q=uPtr-p; p+=q*uPres*u*u*.5*exp(-dot(q.xy,q.xy)*1.6);
+  float gota=exp(-pow((u-fract(t*.12*(.5+s.y)+s.w))*9.,2.));
+  rad=((.016+.03*s.x*s.x)*pow(1.-u,.7)*(.4+.6*e)+.05*exp(-u*13.)+.012*gota*(1.-u)+.0035*u)*smoothstep(0.,.06,e);
+  return p; }
+void main(){ float r, r2; float u=aUV.x; vec3 c=curva(u,r), tg=normalize(curva(u+.01,r2)-curva(u-.01,r2));
+  vec3 n1=normalize(cross(tg,vec3(.13,.2,1.))), n2=cross(tg,n1); float a=aUV.y*6.2832;
+  vec3 n=n1*cos(a)+n2*sin(a); vP=c+n*r; vN=normalize(n+tg*.0); gl_Position=proy(vP,uRes,uU); }`, FS);
+      const nucleo = program(gl, `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aDir; ${COMUN}
+out vec3 vP, vN;
+vec3 forma(vec3 d){ float t=uT; return uC+d*(.25+.03*sin(d.x*5.+t*1.1)*sin(d.y*4.-t*.9)*sin(d.z*4.5+t*.7)+.014*sin(d.x*9.-t*1.3+d.z*3.)*sin(d.y*8.+t)); }
+void main(){ vec3 d=aDir, t1=normalize(cross(d, abs(d.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), t2=cross(d,t1);
+  vec3 p=forma(d), a=forma(normalize(d+t1*.01)), b=forma(normalize(d+t2*.01)); vN=normalize(cross(a-p,b-p)); vP=p; gl_Position=proy(p,uRes,uU); }`, FS);
+      // Tubo: rejilla (a lo largo, alrededor)
+      const uv = [], ix = [];
+      for (let i = 0; i <= SEG; i++) for (let j = 0; j <= LAD; j++) uv.push(i / SEG, j / LAD);
+      for (let i = 0; i < SEG; i++) for (let j = 0; j < LAD; j++) { const a = i * (LAD + 1) + j, b = a + LAD + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+      const sem = new Float32Array(NF * 4).map(() => Math.random());
+      const vaoT = gl.createVertexArray(); gl.bindVertexArray(vaoT);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uv), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, sem, gl.STATIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(1, 1);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+      const geo = icoesfera(5), vaoN = gl.createVertexArray(); gl.bindVertexArray(vaoN);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, geo.pos, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.idx, gl.STATIC_DRAW);
+      const st = window.st = { modo: +Q.get("modo") || 0, int: 0, vi: 0, pres: 0, c: [0, 0, 0], vc: [0, 0], p: [0, 0, 0.2] };
+      cv.addEventListener("click", () => (st.modo = 1 - st.modo));
+      let last = performance.now();
+      (function loop(now) {
+        requestAnimationFrame(loop);
+        const dt = Math.min(0.04, (now - last) / 1000), t = now / 1000; last = now;
+        st.pres += ((ptr.dentro ? 1 : 0) - st.pres) * (1 - Math.exp(-3 * dt));
+        st.vi = (st.vi + (st.modo - st.int) * 26 * dt) * Math.exp(-5 * dt); st.int += st.vi * dt;
+        const w = [0.18 * Math.sin(t * 0.23), 0.1 * Math.sin(t * 0.31 + 1)];
+        for (let a = 0; a < 2; a++) { const obj = w[a] + (ptr.raw[a] * 0.35 - w[a]) * st.pres; st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 30 * dt) * Math.exp(-7 * dt); st.c[a] += st.vc[a] * dt; st.p[a] += (ptr.raw[a] - st.p[a]) * (1 - Math.exp(-5 * dt)); }
+        gl.viewport(0, 0, cv.width, cv.height);
+        const bg = dark ? [0.031, 0.031, 0.039] : [0.969, 0.965, 0.949]; gl.clearColor(...bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        for (const pr of [nucleo, tubo]) {
+          gl.useProgram(pr.p);
+          gl.uniform2f(pr.u("uRes"), cv.width, cv.height); gl.uniform1f(pr.u("uU"), unidad() * (cv.height / innerHeight));
+          gl.uniform1f(pr.u("uT"), t); gl.uniform1f(pr.u("uInt"), st.int); gl.uniform1f(pr.u("uPres"), st.pres);
+          gl.uniform3fv(pr.u("uC"), st.c); gl.uniform3fv(pr.u("uPtr"), st.p); gl.uniform1f(pr.u("uDark"), dark ? 1 : 0);
+        }
+        gl.useProgram(nucleo.p); gl.bindVertexArray(vaoN); gl.drawElements(gl.TRIANGLES, geo.idx.length, gl.UNSIGNED_INT, 0);
+        gl.useProgram(tubo.p); gl.bindVertexArray(vaoT); gl.drawElementsInstanced(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0, NF);
+      })(last);
+      medidor(gl, () => `filamentos: ${NF} tubos, ${((NF * (SEG + 1) * (LAD + 1)) / 1000).toFixed(0)} mil vértices · pulsa: reposo ↔ intención`);
+    </script>
+  </body>
+</html>
