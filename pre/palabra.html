@@ -45,7 +45,7 @@
       // ── El cuerpo: masa negra y brillante que se eriza hacia quien la mira ─────────
       const cuerpo = program("#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }", `#version 300 es
 precision highp float;
-uniform vec2 uRes; uniform vec3 uC, uM; uniform vec4 uL[8], uA[8], uB[8], uSa[4], uSb[4], uV; uniform float uK[8]; uniform float uAgit, uMb, uFlat, uPx; uniform sampler2D uTx; uniform vec4 uW; uniform vec3 uInk; uniform float uT, uAmp, uCore, uBound, uDark, uU, uWhite; out vec4 o;
+uniform vec2 uRes; uniform vec3 uC, uM; uniform vec4 uL[8], uA[8], uB[8], uSa[4], uSb[4], uV; uniform float uK[8]; uniform float uAgit, uMb, uFlat, uPx, uShr; uniform float uF[8]; uniform sampler2D uTx; uniform vec4 uW; uniform vec3 uInk; uniform float uT, uAmp, uCore, uBound, uDark, uU, uWhite; out vec4 o;
 float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
 float cap(vec3 p, vec3 a, vec3 b, float r1, float r2){ vec3 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-5),0.,1.); return length(pa-ba*h)-mix(r1,r2,h); }
 float sd2(vec2 xy){ vec2 uv=clamp(xy/(2.*uW.xy)+.5,0.,1.); uv.y=1.-uv.y; return texture(uTx,uv).r*uPx+length(max(abs(xy)-uW.xy,0.)); }
@@ -56,7 +56,7 @@ float map(vec3 p){
   vec3 qc=q-uV.xyz*dot(q,uV.xyz)*uV.w/(1.+uV.w);
   float d=length(qc*vec3(1.,1.06,1.))-uCore*(1.-.16*uV.w);
   for(int i=0;i<8;i++){ float w=cap(q, uB[i].xyz, uL[i].xyz, uB[i].w, uL[i].w); w=smin(w, cap(q, uA[i].xyz, uB[i].xyz, uA[i].w, uB[i].w), .04+.8*uB[i].w);
-    if(uK[i]>.004) w=smin(w, cap(q, vec3(0.), uA[i].xyz, uK[i], uA[i].w), .04+.8*uA[i].w); d=smin(d, w, .2); }
+    if(uK[i]>.004) w=smin(w, cap(q, vec3(0.), uA[i].xyz, uK[i], uA[i].w), .04+.8*uA[i].w); d=smin(d, w, .2-.13*min(1.,uMb*6.)); }
   for(int j=0;j<4;j++){ float rs=uSa[j].w; if(rs>.002){ vec3 pa=q-uSa[j].xyz, ba=uSb[j].xyz-uSa[j].xyz; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-5),0.,1.);
     d=smin(d, length(pa-ba*h)-rs*(.4+2.4*(h-.5)*(h-.5)), .08); } }
   d+=(.012+.016*uAgit)*sin(q.x*9.+t*1.2)*sin(q.y*8.-t)*sin(q.z*7.+t*.8)+.012*uAgit*sin(q.x*5.-t*4.3+q.z*3.)*sin(q.y*6.+t*3.7);
@@ -66,7 +66,8 @@ float map(vec3 p){
   vec2 r=vec2(1.,1.7320508), h=r*.5, ga=mod(s,r)-h, gb=mod(s-h,r)-h; vec2 g=dot(ga,ga)<dot(gb,gb)?ga:gb;
   float cone=pow(max(0.,1.-length(g)*1.85),1.5);
   d-=smoothstep(.25,.95,al)*uAmp*cone;
-  if(uMb>0.){ float e=smoothstep(0.,.85,uMb); d=smin(d+smoothstep(.4,1.,uMb)*.9, dtext(p)+(1.-e)*.045+max(0.,d+.3-uMb*2.3)*.6, .13*(1.-uMb)+.012); }
+  if(uMb>0.){ float er=1e3; for(int i=0;i<8;i++) er=min(er, length(p-uC-uL[i].xyz)-uF[i]);
+    d=smin(d+uShr, -smin(-dtext(p), -er, .06), .05*(1.-uFlat)+.01); }
   return d*mix(.62,.3,min(1.,uAmp*9.));
 }
 void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
@@ -161,17 +162,21 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
         st.dk += ((dark ? 1 : 0) - st.dk) * (1 - Math.exp(-6 * dt));
         st.wh += ((white ? 1 : 0) - st.wh) * (1 - Math.exp(-6 * dt));
         const antes = st.mm;
-        st.mm = Math.min(1, Math.max(0, st.mm + (Q.has("quieto") ? 0 : st.ir ? dt / 2.4 : -dt / 1.7)));
-        if (antes >= 0.3 && st.mm < 0.3) romper();
+        st.mm = Math.min(1, Math.max(0, st.mm + (Q.has("quieto") ? 0 : st.ir ? dt / 3.2 : -dt / 2.4)));
         if (antes > 0 && st.mm === 0) { nPal = (nPal + 1) % PALABRAS.length; escribir(PALABRAS[nPal]); }
         const sm = (a, b, v) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
         // Cada gota es un peso con un muelle a su órbita: sale, se frena, vuelve y se pasa un poco
         // Tres tiempos: los brazos se tienden a lo largo de la palabra, la masa llena las letras, y se aplana en tinta
-        const fa = sm(0, 0.45, st.mm), fb = sm(0.2, 0.8, st.mm), fc = sm(0.5, 1, st.mm);
+        const mm = st.mm, fh = sm(0, 0.15, mm), fc = sm(0.8, 1, mm), fino = 1 - sm(0.72, 0.92, mm), hov = 0.62;
+        const uF = new Float32Array(NG);
         const ancho = Math.min(2.3, (innerWidth / unidad()) * (3.4 / 1.9) * 0.86);
         let lejos = 0, fuera = 0; const P2 = [], EX = [];
         gotas.forEach((g, i) => {
-          const dest = [(i / (NG - 1) - 0.5) * ancho * 0.82, 0.03 * Math.sin(i * 2.4), 0];
+          const dest = [(i / (NG - 1) - 0.5) * ancho * 0.84, -0.02 + 0.03 * Math.sin(i * 2.4), 0];
+          // Cada brazo baja por turno, de izquierda a derecha, y desde donde toca se va llenando la letra
+          const ti = 0.08 + 0.05 * i, fa = sm(ti, ti + 0.18, mm);
+          uF[i] = -0.08 + sm(ti + 0.16, ti + 0.48, mm) * (0.08 + 0.16 * ancho); g.tw = 1 - 0.74 * fa;
+          if (mm > 0) g.cut = false;
           const h = casa(i, t).map((v, a) => v + st.c[a]).map((v, a) => v + (dest[a] - v) * fa);
           if (!g.ini) { g.p = h.slice(); g.ini = true; }
           const damp = Math.exp(-g.kd * dt);
@@ -180,7 +185,7 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
           const rel = g.p.map((v, a) => v - st.c[a]), d = Math.hypot(...rel);
           lejos = Math.max(lejos, d + g.r); fuera += sm(0.42, 1.1, d) / NG;
           const ext = sm(0.38, 1.3, d);
-          if (d > 1.3) g.cut = true; else if (d < 0.6) g.cut = false;
+          if (d > 1.3 && mm === 0) g.cut = true; else if (d < 0.6) g.cut = false;
           g.att += ((g.cut ? 0 : 1) - g.att) * (1 - Math.exp(-(g.cut ? 16 : 5) * dt));
           // El codo: a medio brazo, con vaivén y retraso; si el brazo se arranca, es su cola
           const f = 0.5 * g.att + (1 - 0.34 / Math.max(d, 0.35)) * (1 - g.att), sw = (0.3 * ext * Math.sin(t * 1.7 + i * 2.3)) / Math.max(d, 0.05);
@@ -192,16 +197,16 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
           const A = g.att, mr = g.m.map((v, a) => v - st.c[a]), ctl = mr.map((v, a) => 2 * v - 0.5 * rel[a]);
           const bz = (u) => ctl.map((c, a) => 2 * (1 - u) * u * c + u * u * rel[a]), b1 = bz(1 / 3), b2 = bz(2 / 3);
           const p1 = b1.map((v, a) => v * A + mr[a] * (1 - A)), p2 = b2.map((v, a) => v * A + (mr[a] + (rel[a] - mr[a]) * 0.7) * (1 - A));
-          uK[i] = g.r * 1.25 * (1 - 0.6 * ext) * A;
-          uA.set([p1[0], p1[1], p1[2], g.r * ((0.95 - 0.62 * ext) * A + 0.1 * (1 - A))], i * 4);
-          uB.set([p2[0], p2[1], p2[2], g.r * ((0.9 - 0.74 * ext) * A + 0.5 * (1 - A))], i * 4);
-          uL.set([rel[0], rel[1], rel[2], Math.max(0.011, g.r * ((1 - 0.93 * ext) * A + 0.48 * (1 - A))) * (1 + 0.12 * (1 - ext) * Math.sin(t * 0.8 + i * 4))], i * 4);
+          uK[i] = g.r * 1.25 * (1 - 0.6 * ext) * A * fino * g.tw;
+          uA.set([p1[0], p1[1], p1[2], g.r * ((0.95 - 0.62 * ext) * A + 0.1 * (1 - A)) * fino * g.tw], i * 4);
+          uB.set([p2[0], p2[1], p2[2], g.r * ((0.9 - 0.74 * ext) * A + 0.5 * (1 - A)) * fino * g.tw], i * 4);
+          uL.set([rel[0], rel[1], rel[2], Math.max(0.011, g.r * ((1 - 0.93 * ext) * A + 0.48 * (1 - A))) * fino * g.tw * (1 + 0.12 * (1 - ext) * Math.sin(t * 0.8 + i * 4))], i * 4);
           P2[i] = p2; EX[i] = ext * A;
         });
         // Hilos: entre brazos vecinos que están fuera queda una hebra que adelgaza y se corta al separarse
         const pares = [];
         for (let i = 0; i < NG; i++) for (let j = i + 1; j < NG; j++) {
-          const dd = Math.hypot(P2[i][0] - P2[j][0], P2[i][1] - P2[j][1], P2[i][2] - P2[j][2]), r = 0.03 * Math.min(EX[i], EX[j]) * (1 - sm(0.4, 0.8, dd));
+          const dd = Math.hypot(P2[i][0] - P2[j][0], P2[i][1] - P2[j][1], P2[i][2] - P2[j][2]), r = 0.03 * fino * Math.min(EX[i], EX[j]) * (1 - sm(0.4, 0.8, dd));
           if (r > 0.002) pares.push([dd, i, j, r]);
         }
         pares.sort((a, b) => a[0] - b[0]); uSa.fill(0); uSb.fill(0);
@@ -211,7 +216,7 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
         // Vaga sola; con el dedo encima va tras él con un muelle, y las gotas la siguen con retraso
         const w = [0.2 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1) + 0.03 * Math.sin(t * 1.1)];
         for (let a = 0; a < 2; a++) {
-          const obj = (w[a] + (st.raw[a] * 0.92 - w[a]) * st.pres) * (1 - fa);
+          const obj = (w[a] + (st.raw[a] * 0.92 - w[a]) * st.pres) * (1 - fh) + (a ? hov : 0) * fh;
           st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 34 * dt) * Math.exp(-7.5 * dt);
           st.c[a] += st.vc[a] * dt;
         }
@@ -225,7 +230,7 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
         st.m = m.map((v) => v / ml);
         const near = 1 - sm(0.5, 1.9, Math.hypot(to[0], to[1]));
         const amp = 0.045 * sm(-0.2, 0.9, Math.sin(t * 0.41)) * (1 - st.pres) + st.pres * (0.05 + 0.07 * near) * (0.93 + 0.07 * Math.sin(t * 2.3));
-        const ampl = amp * (1 - suelta) * (1 - fa);
+        const ampl = amp * (1 - suelta) * (1 - fh);
 
         gl.viewport(0, 0, cv.width, cv.height);
         gl.disable(gl.BLEND);
@@ -235,13 +240,15 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
         gl.uniform3fv(cuerpo.u("uM"), st.m);
         gl.uniform1f(cuerpo.u("uT"), t);
         gl.uniform1f(cuerpo.u("uAmp"), ampl);
-        gl.uniform1f(cuerpo.u("uCore"), 0.33 * (1 - 0.4 * fa) * (1 - 0.22 * fuera) * (1 + 0.02 * Math.sin(t * 1.4)));
-        gl.uniform1f(cuerpo.u("uBound"), Math.max(0.92, lejos + 0.3, fb > 0 ? Math.hypot(ancho / 2, ancho / 8) + 0.25 : 0));
-        const grosor = 0.09 + (0.004 - 0.09) * fc, luzM = st.wh, luzF = 1 - st.dk, igual = 1 - Math.abs(luzM - luzF), luz = luzM + (1 - 2 * luzM) * igual, tinta = 0.043 + (0.945 - 0.043) * luz;
-        gl.uniform1f(cuerpo.u("uMb"), fb);
+        gl.uniform1f(cuerpo.u("uCore"), 0.33 * (1 - sm(0.15, 0.8, mm)) * (1 - 0.22 * fuera * (mm > 0 ? 0 : 1)) * (1 + 0.02 * Math.sin(t * 1.4)));
+        gl.uniform1f(cuerpo.u("uBound"), Math.max(0.92, lejos + 0.3, mm > 0 ? Math.hypot(ancho / 2, Math.abs(st.c[1]) + ancho / 8) + 0.25 : 0));
+        const grosor = 0.045 + (0.004 - 0.045) * fc, luzM = st.wh, luzF = 1 - st.dk, igual = 1 - Math.abs(luzM - luzF), luz = luzM + (1 - 2 * luzM) * igual, tinta = 0.043 + (0.945 - 0.043) * luz;
+        gl.uniform1f(cuerpo.u("uMb"), mm);
+        gl.uniform1f(cuerpo.u("uShr"), sm(0.76, 0.9, mm) * 0.3);
+        gl.uniform1fv(cuerpo.u("uF"), uF);
         gl.uniform1f(cuerpo.u("uFlat"), fc);
         gl.uniform1f(cuerpo.u("uPx"), ancho / TW);
-        gl.uniform4f(cuerpo.u("uW"), ancho / 2, ancho / 8, grosor, Math.min(0.05 * (1 - fc), grosor));
+        gl.uniform4f(cuerpo.u("uW"), ancho / 2, ancho / 8, grosor, Math.min(0.022 * (1 - fc), grosor));
         gl.uniform3f(cuerpo.u("uInk"), tinta, tinta, tinta * 0.985);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(cuerpo.u("uTx"), 0);
         gl.uniform4fv(cuerpo.u("uL"), uL);
