@@ -41,7 +41,7 @@
         const im = x.getImageData(0, 0, W, H).data, dentro = []; for (let i = 0; i < W * H; i++) if (im[i * 4 + 3] > 128) dentro.push(i);
         // tamaño: alto de letra en unidades del mundo (?tam=); por defecto, lo que quepa a lo ancho hasta 0,62
         const S = Math.min(anchoMundo / (w100 * px / 100), (+Q.get("tam") || 0.62) / px);
-        for (let i = 0; i < NP; i++) { const k = dentro[(Math.random() * dentro.length) | 0]; texto.set([((k % W) + Math.random() - W / 2) * S, (H / 2 - ((k / W) | 0) - Math.random()) * S, gauss() * (+Q.get("fondo") || 0.03), Math.random()], i * 4); } texto.alto = px * S; texto.S = S; texto.lienzo = c; return texto; };
+        for (let i = 0; i < NP; i++) { const k = dentro[(Math.random() * dentro.length) | 0]; texto.set([((k % W) + Math.random() - W / 2) * S, (H / 2 - ((k / W) | 0) - Math.random()) * S, gauss() * (+Q.get("fondo") || 0.03), Math.min(0.999, (Math.max(0, Math.min(lin.length - 1, Math.round((((k / W) | 0) - H / 2 - px * 0.04) / (px * 1.18) + (lin.length - 1) / 2))) + (k % W) / W) / lin.length * 0.95 + Math.random() * 0.05)], i * 4); } texto.alto = px * S; texto.S = S; texto.lienzo = c; texto.px = px; texto.n = lin.length; return texto; };
       { const cajas = [[0.34, 0.3], [0.26, 0.8], [0.18, 1.2], [0.07, 1.5]], c = Math.cos(0.6), s = Math.sin(0.6);
         for (let i = 0; i < NP; i++) { const [w, top] = cajas[(Math.random() * 3.3) | 0] , y = -0.25 + Math.random() * (top + 0.25), cara = (Math.random() * 4) | 0, u = (Math.random() * 2 - 1) * w;
           let p = Math.random() < 0.12 ? [(Math.random() * 2 - 1) * w, top, (Math.random() * 2 - 1) * w] : cara === 0 ? [u, y, w] : cara === 1 ? [u, y, -w] : cara === 2 ? [w, y, u] : [-w, y, u];
@@ -50,7 +50,7 @@
         // la forma exacta de la letra, para que la tinta se asiente sobre ella cuando el texto es pequeño
         const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d.lienzo); gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        LETRA.push({ t, S: d.S }); return tex(d); }), tex(torre)], NTORRE = destinos.length - 1;
+        LETRA.push({ t, S: d.S, px: d.px, n: d.n }); return tex(d); }), tex(torre)], NTORRE = destinos.length - 1;
       // Estado: dos juegos de texturas (posición, velocidad) que se alternan
       const juego = () => { const pos = tex(masa), vel = tex(new Float32Array(NP * 4)), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pos, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, vel, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); return { pos, vel, fb }; };
@@ -58,9 +58,9 @@
       const TRI = "#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }";
       const sim = program(gl, TRI, `#version 300 es
 precision highp float;
-uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uGiro, uMa, uMb, uRep, uMar, uBul; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
+uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uGiro, uMa, uMb, uRep, uMar, uBul, uBarr; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
 void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texelFetch(uVel,c,0), a=texelFetch(uA,c,0), b=texelFetch(uB,c,0);
-  float sd=a.w, m=step(sd*.55, uK); vec3 tg=mix(a.xyz,b.xyz,m), p=P.xyz, v=V.xyz;
+  float sd=mix(b.w,a.w,uMb), m=step(sd*uBarr, uK); vec3 tg=mix(a.xyz,b.xyz,m), p=P.xyz, v=V.xyz;
   float cs=cos(uGiro), sn=sin(uGiro); tg=vec3(cs*tg.x+sn*tg.z, tg.y, -sn*tg.x+cs*tg.z);
   // en reposo la masa respira, le salen lóbulos y va tras el puntero
   float viva=mix(uMa,uMb,m);
@@ -69,7 +69,7 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texe
     tg*=1.+uBul*(sin(d.x*5.+uT*.5)*sin(d.y*4.+1.-uT*.37)*sin(d.z*4.5+uT*.43)+.55*sin(d.x*2.3+d.y*1.9-uT*.21)*sin(d.z*2.7-d.x*1.3+uT*.17));
     vec2 e=uPtr.xy-uC.xy; float L=length(e); vec2 n=e/(L+1e-4); float s=max(0.,dot(d.xy,n)); tg.xy+=n*uMar*uPres*s*s*smoothstep(.05,.45,L)/(1.+L*L*1.2)+uC.xy; }
   // en tránsito la corriente manda; al llegar, queda un temblor fino
-  float viaje=smoothstep(.0,.25,uK-sd*.55)*(1.-smoothstep(.45,1.,uK-sd*.55));
+  float viaje=smoothstep(.0,.25,uK-sd*uBarr)*(1.-smoothstep(.45,1.,uK-sd*uBarr));
   vec3 f=vec3(sin(p.y*4.+uT)+sin(p.z*3.1-uT*.7), sin(p.z*4.+uT*1.1)+sin(p.x*3.3+uT*.5), sin(p.x*4.-uT*.9)+sin(p.y*3.7+uT*.8));
   vec3 acc=(tg-p)*mix(mix(22.,12.,viva),5.,viaje)+f*(.12+.2*viva+1.6*viaje);
   vec2 dq=p.xy-uPtr.xy; acc.xy+=dq/(dot(dq,dq)+.02)*uRep*uPres*exp(-dot(dq,dq)*3.);
@@ -109,28 +109,31 @@ void main(){ vec2 uv=gl_FragCoord.xy/uSz, v=texture(uV,uv).xy; v=texture(uV, uv-
       // El tinte: el agua lo arrastra y tiende, con retraso, a la huella de la materia
       const pTin = program(gl, TRI, H + `uniform sampler2D uD, uV, uS; uniform vec2 uSz, uDom; uniform float uDt, uTau, uCal; out vec4 o;
 void main(){ vec2 uv=gl_FragCoord.xy/uSz; float d=texture(uD, uv-texture(uV,uv).xy*(1.-.85*uCal)*uDt/uDom).r, k=1.-exp(-uDt/uTau); o=vec4(min(mix(d, texture(uS,uv).r, k),6.)); }`);
-      const pVer = program(gl, TRI, H + `uniform sampler2D uD, uM; uniform vec2 uRes, uDom; uniform float uDark, uCal, uS; out vec4 o;
+      const pVer = program(gl, TRI, H + `uniform sampler2D uD, uM; uniform vec2 uRes, uDom; uniform float uDark, uCal, uCal1, uS, uPxL, uNL, uProg; out vec4 o;
 void main(){ float d=texture(uD, gl_FragCoord.xy/uRes).r; vec2 p=(gl_FragCoord.xy/uRes-.5)*uDom;
-  d=mix(d, texture(uM, vec2(p.x/uS/2048.+.5, .5-p.y/uS/1024.)).a*2.6, uCal);
+  vec2 cu=vec2(p.x/uS/2048.+.5, .5-p.y/uS/1024.); float mk=texture(uM, cu).a;
+  // la letra se revela en orden de lectura, al paso de la materia que la escribe
+  float li=clamp(floor((cu.y*1024.-512.-uPxL*.04)/(uPxL*1.18)+(uNL-1.)*.5+.5),0.,uNL-1.), rev=smoothstep(0.,.07,uProg-(li+cu.x)/uNL*.95);
+  d=mix(d, min(d*4.,2.6), uCal1*mk*rev); d*=mix(1., mk, uCal);
   float a=1.-exp(-d*3.2), b=1.-exp(-d*1.1);
   vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark), fina=mix(vec3(.2,.21,.24), vec3(.8), uDark), densa=mix(vec3(.02), vec3(.98), uDark);
   o=vec4(mix(bg, mix(fina,densa,b), a),1.); }`);
       const uso = (pr, f, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); gl.useProgram(pr.p); };
       const tx = (pr, n, i, t) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(pr.u(n), i); };
       const tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3), IT = +Q.get("it") || 16; const pm = [0, 0], pv = [0, 0];
-      const st = window.st = { modo: 0, desde: 0, sig: 1, k: 1.6, pres: 0, p: [0, 0, 0], c: [0, 0, 0], vc: [0, 0] };
-      cv.addEventListener("click", () => { if (st.k < 1.55) return; st.desde = st.modo; if (st.modo) st.modo = 0; else { st.modo = st.sig; st.sig = (st.sig % NTORRE) + 1; } st.k = 0; });
+      const st = window.st = { modo: 0, desde: 0, sig: 1, k: 1.6, tope: 1.6, pres: 0, p: [0, 0, 0], c: [0, 0, 0], vc: [0, 0] };
+      cv.addEventListener("click", () => { if (st.k < st.tope - 0.05) return; st.desde = st.modo; if (st.modo) st.modo = 0; else { st.modo = st.sig; st.sig = (st.sig % NTORRE) + 1; } st.k = 0; });
       let last = performance.now();
       (function loop(now) {
         requestAnimationFrame(loop);
         const dt = Math.max(0, Math.min(0.033, (now - last) / 1000)), t = now / 1000; last = now;
         st.pres += ((ptr.dentro ? 1 : 0) - st.pres) * (1 - Math.exp(-3 * dt));
-        st.k = Math.min(1.6, st.k + dt / 1.5);
+        const barr = LETRA[st.modo] || LETRA[st.desde] ? (Q.has("barr") ? +Q.get("barr") : 1.3) : 0.55; st.tope = 1.05 + barr; st.k = Math.min(st.tope, st.k + dt / 1.5);
         for (let a = 0; a < 2; a++) st.p[a] += (ptr.raw[a] - st.p[a]) * (1 - Math.exp(-6 * dt));
         gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, N, N); gl.useProgram(sim.p);
         [A.pos, A.vel, destinos[st.desde], destinos[st.modo]].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(sim.u(["uPos", "uVel", "uA", "uB"][i]), i); });
-        gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uBul"), Q.has("bul") ? +Q.get("bul") : 0.26); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
+        gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uBarr"), barr); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uBul"), Q.has("bul") ? +Q.get("bul") : 0.26); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
         gl.uniform1f(sim.u("uGiro"), st.modo === 0 ? t * 0.25 : st.modo === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
         const w = [0.22 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1)];
         for (let a = 0; a < 2; a++) { const obj = w[a] * 0.5; st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 30 * dt) * Math.exp(-7 * dt); st.c[a] += st.vc[a] * dt; }
@@ -140,7 +143,8 @@ void main(){ float d=texture(uD, gl_FragCoord.xy/uRes).r; vec2 p=(gl_FragCoord.x
         const granos = (pr, f, w, h, ps, peso) => { uso(pr, f, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); tx(pr, "uPos", 0, A.pos); tx(pr, "uVel", 1, A.vel);
           gl.uniform2f(pr.u("uRes"), w, h); gl.uniform1f(pr.u("uU"), unidad() * (h / innerHeight)); gl.uniform1f(pr.u("uPs"), ps); gl.uniform1f(pr.u("uW"), peso); gl.drawArrays(gl.POINTS, 0, NP); gl.disable(gl.BLEND); };
         const altoPx = ALTOS[st.modo] || 999, fina = Q.has("nofino") ? 0 : 1 - Math.min(1, Math.max(0, (altoPx - 45) / 55));
-        st.cal = (st.cal || 0) + ((st.modo !== 0 && st.k > 1.1 ? fina : 0) - (st.cal || 0)) * (1 - Math.exp(-(st.modo !== 0 ? 2.5 : 14) * dt));
+        st.cal = (st.cal || 0) + ((st.modo !== 0 && st.k > barr + 0.55 ? fina : 0) - (st.cal || 0)) * (1 - Math.exp(-(st.modo !== 0 ? 2.5 : 14) * dt));
+        st.cal1 = (st.cal1 || 0) + ((st.modo !== 0 ? fina : 0) - (st.cal1 || 0)) * (1 - Math.exp(-(st.modo !== 0 ? 4 : 14) * dt));
         const psB = +Q.get("ps") || 6, psF = Math.max(2, Math.min(psB, altoPx * 0.07));
         granos(pinta, huella.f, DW, DH, (psB + (psF - psB) * st.cal) * (DH / innerHeight), (+Q.get("w") || 0.045) * (1 + 1.6 * st.cal) * (262144 / NP));
         granos(pEmp, empuje.f, SW, SH, 2, (0.02 * 262144) / NP * (SW * SH) / (256 * 160));
@@ -159,8 +163,8 @@ void main(){ float d=texture(uD, gl_FragCoord.xy/uRes).r; vec2 p=(gl_FragCoord.x
         uso(pTin, tinte[1].f, DW, DH); tx(pTin, "uD", 0, tinte[0].t); tx(pTin, "uV", 1, vel[0].t); tx(pTin, "uS", 2, huella.t);
         gl.uniform2f(pTin.u("uSz"), DW, DH); gl.uniform2f(pTin.u("uDom"), hx * 2, hy * 2); gl.uniform1f(pTin.u("uDt"), dt); gl.uniform1f(pTin.u("uCal"), st.cal); gl.uniform1f(pTin.u("uTau"), +Q.get("tau") || 0.9); tri(); tinte.reverse();
         uso(pVer, null, cv.width, cv.height); tx(pVer, "uD", 0, tinte[0].t); gl.uniform2f(pVer.u("uRes"), cv.width, cv.height); gl.uniform1f(pVer.u("uDark"), dark ? 1 : 0);
-        if (LETRA[st.modo]) st.letra = LETRA[st.modo]; const le = st.letra || LETRA[1]; tx(pVer, "uM", 1, le.t); gl.uniform1f(pVer.u("uS"), le.S); gl.uniform2f(pVer.u("uDom"), hx * 2, hy * 2);
-        gl.uniform1f(pVer.u("uCal"), Q.has("noletra") ? 0 : st.cal * (Q.has("letra") ? +Q.get("letra") : 0.92)); tri();
+        if (LETRA[st.modo]) st.letra = LETRA[st.modo]; const le = st.letra || LETRA[1]; tx(pVer, "uM", 1, le.t); gl.uniform1f(pVer.u("uS"), le.S); gl.uniform1f(pVer.u("uPxL"), le.px); gl.uniform1f(pVer.u("uNL"), le.n); gl.uniform1f(pVer.u("uProg"), st.modo !== 0 ? (st.k - 0.3) / barr : 9); gl.uniform2f(pVer.u("uDom"), hx * 2, hy * 2);
+        { const kl = Q.has("noletra") ? 0 : Q.has("letra") ? +Q.get("letra") : 0.92; gl.uniform1f(pVer.u("uCal"), st.cal * kl); gl.uniform1f(pVer.u("uCal1"), st.cal1 * kl); } tri();
       })(last);
       medidor(gl, () => `tinta sobre ${(NP / 1000).toFixed(0)} mil partículas invisibles, fluido ${SW}×${SH}, tinte ${DW}×${DH} · pulsa: el ente forma una palabra; otra vez, vuelve`);
     </script>
