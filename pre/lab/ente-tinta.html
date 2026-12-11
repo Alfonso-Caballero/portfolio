@@ -50,12 +50,14 @@
       const TRI = "#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }";
       const sim = program(gl, TRI, `#version 300 es
 precision highp float;
-uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uGiro, uMa, uMb, uRep; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
+uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uGiro, uMa, uMb, uRep, uMar; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
 void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texelFetch(uVel,c,0), a=texelFetch(uA,c,0), b=texelFetch(uB,c,0);
   float sd=a.w, m=step(sd*.55, uK); vec3 tg=mix(a.xyz,b.xyz,m), p=P.xyz, v=V.xyz;
   float cs=cos(uGiro), sn=sin(uGiro); tg=vec3(cs*tg.x+sn*tg.z, tg.y, -sn*tg.x+cs*tg.z);
   // en reposo la masa respira, le salen lóbulos y va tras el puntero
-  float viva=mix(uMa,uMb,m); tg.xy+=viva*uC.xy;
+  float viva=mix(uMa,uMb,m);
+  // no persigue al puntero: la materia del lado que le da la cara se inclina hacia él, como una marea
+  if(viva>.5){ vec3 d=normalize(tg+1e-5); vec2 e=uPtr.xy-uC.xy; float L=length(e); vec2 n=e/(L+1e-4); float s=max(0.,dot(d.xy,n)); tg.xy+=n*uMar*uPres*s*s*smoothstep(.05,.45,L)/(1.+L*L*1.2)+uC.xy; }
   // en tránsito la corriente manda; al llegar, queda un temblor fino
   float viaje=smoothstep(.0,.25,uK-sd*.55)*(1.-smoothstep(.45,1.,uK-sd*.55));
   vec3 f=vec3(sin(p.y*4.+uT)+sin(p.z*3.1-uT*.7), sin(p.z*4.+uT*1.1)+sin(p.x*3.3+uT*.5), sin(p.x*4.-uT*.9)+sin(p.y*3.7+uT*.8));
@@ -116,10 +118,10 @@ void main(){ float d=texture(uD, gl_FragCoord.xy/uRes).r, a=1.-exp(-d*3.2), b=1.
         gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, N, N); gl.useProgram(sim.p);
         [A.pos, A.vel, destinos[st.desde], destinos[st.modo]].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(sim.u(["uPos", "uVel", "uA", "uB"][i]), i); });
-        gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
+        gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
         gl.uniform1f(sim.u("uGiro"), st.modo === 0 ? t * 0.25 : st.modo === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
         const w = [0.22 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1)];
-        for (let a = 0; a < 2; a++) { const obj = w[a] + (ptr.raw[a] * 0.7 - w[a]) * st.pres; st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 30 * dt) * Math.exp(-7 * dt); st.c[a] += st.vc[a] * dt; }
+        for (let a = 0; a < 2; a++) { const obj = w[a] * 0.5; st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 30 * dt) * Math.exp(-7 * dt); st.c[a] += st.vc[a] * dt; }
         gl.uniform3fv(sim.u("uC"), st.c); gl.uniform1f(sim.u("uMa"), st.desde === 0 ? 1 : 0); gl.uniform1f(sim.u("uMb"), st.modo === 0 ? 1 : 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3); [A, B] = [B, A];
         // Huella y empuje de la materia
