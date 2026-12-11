@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>[lab] Ente de partículas</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      html, body { height: 100%; overflow: hidden; background: #f7f6f2; }
+      canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script src="lab.js"></script>
+    <script>
+      // La entidad es una nube de granos movida por la tarjeta gráfica: posición y velocidad viven en texturas.
+      // Cada grano tiene un sitio en cada forma (masa, palabras, torre); las formas están ordenadas igual, de modo que
+      // cada zona de la masa viaja a su zona de la palabra, como una corriente y no como una explosión.
+      const { Q, CAM, iniciar, unidad, program, ptr, medidor } = Lab;
+      const cv = document.getElementById("c"), gl = iniciar(cv, false), dark = Q.has("negro");
+      if (dark) document.body.style.background = "#08080a";
+      if (!gl.getExtension("EXT_color_buffer_float")) document.body.insertAdjacentHTML("beforeend", "<p style='position:fixed;top:40%;width:100%;text-align:center;font:14px sans-serif'>Este equipo no admite texturas de coma flotante.</p>");
+      const N = +Q.get("n") || (innerWidth >= 900 ? 768 : 512), NP = N * N;
+      const tex = (data) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, N, N, 0, gl.RGBA, gl.FLOAT, data); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return t; };
+      const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.8;
+      const semilla = new Float32Array(NP).map(() => Math.random() * 0.999);
+      // Ordena los puntos de una forma: por columnas (x) y, dentro de cada columna, por altura. w = luz fija (entera) + semilla
+      const ordena = (a) => {
+        const ix = new Uint32Array(NP).map((_, i) => i).sort((p, q) => a[p * 4] - a[q * 4]), o = new Float32Array(NP * 4);
+        for (let r = 0; r < N; r++) { const f = ix.subarray(r * N, r * N + N).sort((p, q) => a[p * 4 + 1] - a[q * 4 + 1]);
+          for (let k = 0; k < N; k++) { const s = f[k] * 4, d = (r * N + k) * 4; o[d] = a[s]; o[d + 1] = a[s + 1]; o[d + 2] = a[s + 2]; o[d + 3] = Math.floor(Math.min(1, Math.max(0, a[s + 3])) * 200) + semilla[r * N + k]; } }
+        return o;
+      };
+      const LUZ = [-0.45, 0.7, 0.55].map((v) => v / Math.hypot(0.45, 0.7, 0.55));
+      const hacerMasa = () => { const a = new Float32Array(NP * 4);
+        for (let i = 0; i < NP; i++) { const z = 1 - 2 * Math.random(), g = 6.2832 * Math.random(), s = Math.sqrt(1 - z * z), d = [s * Math.cos(g), s * Math.sin(g), z];
+          const r = (0.4 + 0.07 * Math.sin(d[0] * 5) * Math.sin(d[1] * 4 + 1) * Math.sin(d[2] * 4.5)) * (1 - 0.3 * Math.random() ** 4); a.set([d[0] * r, d[1] * r, d[2] * r, 0], i * 4); }
+        return ordena(a); };
+      const anchoMundo = Math.min(2.5, (innerWidth / unidad()) * (3.4 / 1.9) * 0.84);
+      const hacerTexto = (pal) => { const a = new Float32Array(NP * 4), c = document.createElement("canvas"); c.width = 1024; c.height = 256; const x = c.getContext("2d", { willReadFrequently: true });
+        const fam = '900 100px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif'; x.font = fam;
+        const px = Math.min((1024 * 0.94) / x.measureText(pal).width * 100, 190); x.font = fam.replace("100px", px + "px"); x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(pal, 512, 134);
+        const im = x.getImageData(0, 0, 1024, 256).data, dentro = []; for (let i = 0; i < 1024 * 256; i++) if (im[i * 4 + 3] > 128) dentro.push(i);
+        const w = x.measureText(pal).width, S = Math.min(anchoMundo / w, 0.62 / px);
+        for (let i = 0; i < NP; i++) { const k = dentro[(Math.random() * dentro.length) | 0], z = gauss() * 0.03; a.set([((k % 1024) + Math.random() - 512) * S, (128 - ((k / 1024) | 0) - Math.random()) * S, z, 0.05 + z * 2], i * 4); }
+        return ordena(a); };
+      const hacerTorre = () => { const a = new Float32Array(NP * 4), cajas = [[0.34, 0.3], [0.26, 0.8], [0.18, 1.2], [0.07, 1.5]], c = Math.cos(0.6), s = Math.sin(0.6), rot = (p) => [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]];
+        for (let i = 0; i < NP; i++) { const [w, top] = cajas[(Math.random() * 3.3) | 0], y = -0.25 + Math.random() * (top + 0.25), cara = (Math.random() * 4) | 0, u = (Math.random() * 2 - 1) * w, tapa = Math.random() < 0.12;
+          const p = tapa ? [(Math.random() * 2 - 1) * w, top, (Math.random() * 2 - 1) * w] : cara === 0 ? [u, y, w] : cara === 1 ? [u, y, -w] : cara === 2 ? [w, y, u] : [-w, y, u];
+          const n = rot(tapa ? [0, 1, 0] : cara === 0 ? [0, 0, 1] : cara === 1 ? [0, 0, -1] : cara === 2 ? [1, 0, 0] : [-1, 0, 0]), q = rot(p);
+          a.set([q[0], q[1] - 0.6, q[2], 0.05 + 0.6 * Math.max(0, n[0] * LUZ[0] + n[1] * LUZ[1] + n[2] * LUZ[2]) ** 1.5], i * 4); }
+        return ordena(a); };
+      const PAL = (Q.get("p") || "Hola,Proyectos,Contacto").split(","), masa = hacerMasa();
+      const destinos = [tex(masa), ...PAL.map((p) => tex(hacerTexto(p))), tex(hacerTorre())], NTORRE = destinos.length - 1;
+      const ini = masa.slice(); for (let i = 0; i < NP; i++) ini[i * 4 + 3] = Math.random();
+      const juego = () => { const pos = tex(ini), vel = tex(new Float32Array(NP * 4)), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pos, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, vel, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); return { pos, vel, fb }; };
+      let A = juego(), B = juego(); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const TRI = "#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }";
+      const sim = program(gl, TRI, `#version 300 es
+precision highp float;
+uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uMa, uMb, uGa, uGb; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
+vec3 fl(vec3 p, float t){ return vec3(sin(p.y*4.+t)+sin(p.z*3.1-t*.7), sin(p.z*4.+t*1.1)+sin(p.x*3.3+t*.5), sin(p.x*4.-t*.9)+sin(p.y*3.7+t*.8)); }
+void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texelFetch(uVel,c,0), a=texelFetch(uA,c,0), b=texelFetch(uB,c,0);
+  float sd=fract(a.w), s2=P.w; vec3 p=P.xyz, v=V.xyz;
+  // La forma nueva se construye del centro hacia los lados: cada grano sale cuando le toca
+  float far=max(abs(a.x)*(1.-uMa), abs(b.x)*(1.-uMb)), k=uK-min(.55,far*.32)-sd*.12, m=step(0.,k);
+  vec3 tg=mix(a.xyz,b.xyz,m); float sh=floor(mix(a.w,b.w,m))/200., viva=mix(uMa,uMb,m), g=mix(uGa,uGb,m);
+  float cs=cos(g), sn=sin(g); tg=vec3(cs*tg.x+sn*tg.z, tg.y, -sn*tg.x+cs*tg.z);
+  // En reposo la masa respira, le salen lóbulos y va tras el puntero
+  tg*=1.+viva*(.16*sin(tg.x*5.+uT*1.2)*sin(tg.y*4.-uT)+.09*sin(tg.z*6.+uT*.7)+.05*sin(uT*1.6)); tg.xy+=viva*uC.xy;
+  float viaje=smoothstep(0.,.2,k)*(1.-smoothstep(.4,.95,k));
+  // Hebras: una parte de los granos se suelta por zonas, se deja llevar por la corriente y vuelve
+  float err=viva*step(s2,.09)*smoothstep(.2,.9,sin(a.x*9.+a.y*7.+a.z*8.+uT*.5+floor(s2*90.)*1.7));
+  vec3 f=fl(p,uT); f+=.5*fl(p*2.3+f*.35, uT*1.3);
+  vec3 acc=(tg-p)*mix(mix(22.,7.,err),5.,viaje)+f*(.12+1.5*viaje+.55*err);
+  vec2 dq=p.xy-uPtr.xy; float cer=uPres*exp(-dot(dq,dq)*3.); acc.xy+=(dq*.5+vec2(-dq.y,dq.x)*.9)/(dot(dq,dq)+.02)*cer;
+  v=(v+acc*uDt)*exp(-mix(5.,2.2,max(viaje,err))*uDt); p+=v*uDt;
+  // Luz: en la masa cada grano se ilumina según hacia dónde mira; algunos destellan
+  vec3 n=normalize(p-vec3(uC.xy,0.)+1e-4); float l=max(dot(n,normalize(vec3(-.45,.7,.55))),0.);
+  float lm=.04+.34*pow(l,2.5)+.75*pow(l,26.)*(.35+.65*step(.55,sd));
+  sh=clamp(mix(sh, lm*(1.-.6*err), viva),0.,1.);
+  oP=vec4(p,s2); oV=vec4(v, floor(sh*200.)+sd*.999); }`);
+      const pinta = program(gl, `#version 300 es
+precision highp float;
+uniform sampler2D uPos, uVel; uniform vec2 uRes; uniform float uU, uPs; out float vS, vL;
+${CAM}
+void main(){ ivec2 c=ivec2(gl_VertexID%${N}, gl_VertexID/${N}); vec3 p=texelFetch(uPos,c,0).xyz; vec4 V=texelFetch(uVel,c,0); vS=fract(V.w); vL=floor(V.w)/200.;
+  gl_Position=proy(p,uRes,uU); gl_PointSize=max(1.,uPs*(.7+.6*vS)*3.4/(3.4-p.z)/(1.+length(V.xyz)*.45)); }`, `#version 300 es
+precision highp float;
+in float vS, vL; uniform float uDark; out vec4 o;
+void main(){ o=vec4(mix(mix(vec3(.03+.03*vS), vec3(.78), vL), mix(vec3(.5+.1*vS), vec3(1.), vL), uDark),1.); }`);
+      const st = window.st = { modo: 0, desde: 0, sig: 1, k: 2, pres: 0, p: [0, 0, 0], c: [0, 0, 0], vc: [0, 0] };
+      cv.addEventListener("click", () => { if (st.k < 1.9) return; st.desde = st.modo; if (st.modo) st.modo = 0; else { st.modo = st.sig; st.sig = (st.sig % NTORRE) + 1; } st.k = 0; });
+      let last = performance.now();
+      (function loop(now) {
+        requestAnimationFrame(loop);
+        const dt = Math.max(0, Math.min(0.033, (now - last) / 1000)), t = now / 1000; last = now;
+        st.pres += ((ptr.dentro ? 1 : 0) - st.pres) * (1 - Math.exp(-3 * dt));
+        st.k = Math.min(2, st.k + dt / 1.5);
+        const w = [0.22 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1)];
+        for (let a = 0; a < 2; a++) { st.p[a] += (ptr.raw[a] - st.p[a]) * (1 - Math.exp(-6 * dt)); const obj = w[a] + (ptr.raw[a] * 0.7 - w[a]) * st.pres; st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 30 * dt) * Math.exp(-7 * dt); st.c[a] += st.vc[a] * dt; }
+        const giro = (m) => (m === 0 ? t * 0.25 : m === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
+        gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, N, N); gl.useProgram(sim.p);
+        [A.pos, A.vel, destinos[st.desde], destinos[st.modo]].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(sim.u(["uPos", "uVel", "uA", "uB"][i]), i); });
+        gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform3fv(sim.u("uPtr"), st.p); gl.uniform3fv(sim.u("uC"), st.c);
+        gl.uniform1f(sim.u("uMa"), st.desde === 0 ? 1 : 0); gl.uniform1f(sim.u("uMb"), st.modo === 0 ? 1 : 0); gl.uniform1f(sim.u("uGa"), giro(st.desde)); gl.uniform1f(sim.u("uGb"), giro(st.modo));
+        gl.drawArrays(gl.TRIANGLES, 0, 3); [A, B] = [B, A];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
+        const bg = dark ? [0.031, 0.031, 0.039] : [0.969, 0.965, 0.949]; gl.clearColor(...bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST); gl.useProgram(pinta.p);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.pos); gl.uniform1i(pinta.u("uPos"), 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A.vel); gl.uniform1i(pinta.u("uVel"), 1);
+        gl.uniform2f(pinta.u("uRes"), cv.width, cv.height); gl.uniform1f(pinta.u("uU"), unidad() * (cv.height / innerHeight)); gl.uniform1f(pinta.u("uPs"), (+Q.get("ps") || 2.6) * (cv.height / innerHeight) * Math.sqrt(262144 / NP)); gl.uniform1f(pinta.u("uDark"), dark ? 1 : 0);
+        gl.drawArrays(gl.POINTS, 0, NP);
+      })(last);
+      medidor(gl, () => `partículas: ${(NP / 1000).toFixed(0)} mil · pulsa: la masa forma una palabra; otra vez, vuelve a masa`);
+    </script>
+  </body>
+</html>
