@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>[lab] Tinta en agua, continua</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      html, body { height: 100%; overflow: hidden; background: #f7f6f2; }
+      canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script src="lab.js"></script>
+    <script>
+      // Tinta continua: no hay partículas. El agua es una simulación de fluido en una rejilla pequeña y la tinta es un tinte
+      // disuelto en ella (una imagen de concentración que el agua arrastra, pliega y estira). El ente es una nube de ese tinte:
+      // mana del centro en bocanadas, el centro lo atrae de vuelta y con el tiempo se diluye.
+      const { Q, iniciar, unidad, program, ptr, medidor } = Lab;
+      const cv = document.getElementById("c"), gl = iniciar(cv, false), dark = Q.has("negro");
+      if (dark) document.body.style.background = "#08080a";
+      if (!gl.getExtension("EXT_color_buffer_float")) document.body.insertAdjacentHTML("beforeend", "<p style='position:fixed;top:40%;width:100%;text-align:center;font:14px sans-serif'>Este equipo no admite texturas de coma flotante.</p>");
+      const K = 1.78947, hx = (innerWidth / 2 / unidad()) * K, hy = (innerHeight / 2 / unidad()) * K;
+      const lado = (n) => (hx > hy ? [n, Math.round((n * hy) / hx)] : [Math.round((n * hx) / hy), n]);
+      const [SW, SH] = lado(+Q.get("rj") || 256), [DW, DH] = lado(+Q.get("d") || 1024);
+      const mk = (w, h, fi, fo, ty, lin, data = null) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, fi, w, h, 0, fo, ty, data);
+        for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, lin ? gl.LINEAR : gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+      const par = (w, h, fi, fo, lin) => [0, 1].map(() => { const t = mk(w, h, fi, fo, gl.HALF_FLOAT, lin), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f }; });
+      const vel = par(SW, SH, gl.RG16F, gl.RG, true), pre = par(SW, SH, gl.R16F, gl.RED, false), div = par(SW, SH, gl.R16F, gl.RED, false)[0], rot = par(SW, SH, gl.R16F, gl.RED, false)[0];
+      const tinte = par(DW, DH, gl.R16F, gl.RED, true);
+      // La palabra: una máscara que el tinte irá ocupando
+      const PAL = (Q.get("p") || "Hola,Proyectos,Contacto").split(","), txt = mk(1024, 256, gl.R8, gl.RED, gl.UNSIGNED_BYTE, true), tam = [1, 1];
+      const escribir = (pal) => { const c = document.createElement("canvas"); c.width = 1024; c.height = 256; const x = c.getContext("2d", { willReadFrequently: true });
+        const fam = '900 100px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif'; x.font = fam;
+        const px = Math.min((1024 * 0.94) / x.measureText(pal).width * 100, 190); x.font = fam.replace("100px", px + "px"); x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(pal, 512, 134);
+        const im = x.getImageData(0, 0, 1024, 256).data, a = new Uint8Array(1024 * 256); for (let i = 0; i < a.length; i++) a[i] = im[i * 4 + 3];
+        const S = Math.min(Math.min(2.5, hx * 2 * 0.84) / x.measureText(pal).width, 0.62 / px); tam[0] = 1024 * S; tam[1] = 256 * S;
+        gl.bindTexture(gl.TEXTURE_2D, txt); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1024, 256, 0, gl.RED, gl.UNSIGNED_BYTE, a); };
+
+      const TRI = "#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }", H = "#version 300 es\nprecision highp float;\n";
+      const VEC = `ivec2 c=ivec2(gl_FragCoord.xy), mx=textureSize(uX,0)-1; vec4 L=texelFetch(uX,clamp(c-ivec2(1,0),ivec2(0),mx),0), R=texelFetch(uX,clamp(c+ivec2(1,0),ivec2(0),mx),0), Bq=texelFetch(uX,clamp(c-ivec2(0,1),ivec2(0),mx),0), T=texelFetch(uX,clamp(c+ivec2(0,1),ivec2(0),mx),0);`;
+      const BOCAS = `float boca(vec2 p, int i, out vec2 d){ float fi=float(i), an=fi*2.1+uT*.22*(i==1?-1.:1.)+.6*sin(uT*.31+fi*1.7); d=vec2(cos(an),sin(an)); vec2 r=p-(uC+d*.07); return exp(-dot(r,r)/.005)*smoothstep(-.2,.7,sin(uT*.55+fi*2.3)); }`;
+      // El agua: se arrastra a sí misma; el centro atrae el tinte; tres bocas que giran lo expulsan; el puntero la remueve
+      const pAdv = program(gl, TRI, H + `uniform sampler2D uV, uD; uniform vec2 uSz, uDom, uPtr, uPv, uC; uniform float uDt, uT, uG, uPres, uJ, uCal; out vec4 o; ${BOCAS}
+void main(){ vec2 uv=gl_FragCoord.xy/uSz, v=texture(uV,uv).xy; v=texture(uV, uv-v*uDt/uDom).xy*mix(.997,.93,uCal); vec2 p=(uv-.5)*uDom;
+  vec2 al=uC-p; float dl=length(al)+1e-4; v+=al/dl*min(1.,dl/.12)*uG*min(texture(uD,uv).r,3.)*uDt*(1.-uCal);
+  for(int i=0;i<3;i++){ vec2 d; float b=boca(p,i,d); v+=d*uJ*uDt*b*(1.-uCal); }
+  v+=uDt*.045*vec2(sin(p.y*3.1+uT*.4)+sin(p.y*1.7-uT*.23), sin(p.x*2.7-uT*.35)+sin(p.x*1.3+uT*.31));
+  vec2 q=p-uPtr; v+=uPv*exp(-dot(q,q)/.025)*uPres*min(1.,uDt*14.);
+  o=vec4(v,0.,1.); }`);
+      const pRot = program(gl, TRI, H + `uniform sampler2D uX; out vec4 o; void main(){ ${VEC} o=vec4(.5*(R.y-L.y-T.x+Bq.x)); }`);
+      // Remolinos: se refuerzan los giros pequeños, que la rejilla tiende a apagar
+      const pRem = program(gl, TRI, H + `uniform sampler2D uX, uV; uniform float uDt, uE; out vec4 o; void main(){ ${VEC} float C=texelFetch(uX,c,0).x; vec2 f=.5*vec2(abs(T.x)-abs(Bq.x), abs(R.x)-abs(L.x)); f/=length(f)+1e-4; f*=uE*C; f.y*=-1.; o=vec4(texelFetch(uV,c,0).xy+f*uDt,0.,1.); }`);
+      const pDiv = program(gl, TRI, H + `uniform sampler2D uX; out vec4 o; void main(){ ${VEC} o=vec4(.5*(R.x-L.x+T.y-Bq.y)); }`);
+      const pJac = program(gl, TRI, H + `uniform sampler2D uX, uDv; out vec4 o; void main(){ ${VEC} o=vec4((L.x+R.x+Bq.x+T.x-texelFetch(uDv,c,0).x)*.25); }`);
+      const pGra = program(gl, TRI, H + `uniform sampler2D uX, uV; out vec4 o; void main(){ ${VEC} o=vec4(texelFetch(uV,c,0).xy-.5*vec2(R.x-L.x,T.x-Bq.x),0.,1.); }`);
+      // El tinte: lo arrastra el agua, mana del ente y se diluye; al escribir, se va recogiendo en las letras del centro hacia los lados
+      const pTin = program(gl, TRI, H + `uniform sampler2D uD, uV, uTx; uniform vec2 uSz, uDom, uC, uTam; uniform float uDt, uT, uVida, uK, uModo; out vec4 o; ${BOCAS}
+void main(){ vec2 uv=gl_FragCoord.xy/uSz, p=(uv-.5)*uDom; float d=texture(uD, uv-texture(uV,uv).xy*uDt/uDom).r;
+  vec2 tu=p/uTam+.5; float m=(tu.x>0.&&tu.x<1.&&tu.y>0.&&tu.y<1.) ? texture(uTx, vec2(tu.x,1.-tu.y)).r : 0.;
+  float fr=uModo*smoothstep(0.,.25, uK*1.5-abs(p.x)*.42-.12*sin(p.y*9.+p.x*5.));
+  d*=exp(-uDt/mix(mix(uVida, 1.4, smoothstep(.4,1.,length(p-uC))), 1.2, fr));
+  vec2 r=p-uC; float s=2.2*exp(-dot(r,r)/.004); for(int i=0;i<3;i++){ vec2 dd; s+=3.*boca(p,i,dd); }
+  d+=s*uDt*(1.-uModo*smoothstep(0.,.3,uK));
+  d=mix(d, max(d, m*2.6), fr*min(1.,uDt*5.));
+  o=vec4(min(d,4.)); }`);
+      const pVer = program(gl, TRI, H + `uniform sampler2D uD; uniform vec2 uRes; uniform float uDark; out vec4 o;
+void main(){ float d=texture(uD, gl_FragCoord.xy/uRes).r, a=1.-exp(-d*3.2), b=1.-exp(-d*1.1);
+  vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark), fina=mix(vec3(.2,.21,.24), vec3(.8), uDark), densa=mix(vec3(.02), vec3(.98), uDark);
+  o=vec4(mix(bg, mix(fina,densa,b), a),1.); }`);
+
+      const st = window.st = { modo: 0, sig: 0, k: 2, cal: 0, pres: 0, c: [0, 0], vc: [0, 0], p: [0, 0], pv: [0, 0] };
+      escribir(PAL[0]);
+      cv.addEventListener("click", () => { if (st.k < 1.2) return; if (st.modo) st.modo = 0; else { st.modo = 1; escribir(PAL[st.sig]); st.sig = (st.sig + 1) % PAL.length; } st.k = 0; });
+      const uso = (pr, f, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); gl.useProgram(pr.p); };
+      const tx = (pr, n, i, t) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(pr.u(n), i); };
+      const tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const G = +Q.get("g") || 1.1, IT = +Q.get("it") || 16;
+      let last = performance.now();
+      (function loop(now) {
+        requestAnimationFrame(loop);
+        const dt = Math.max(0.001, Math.min(0.033, (now - last) / 1000)), t = now / 1000; last = now;
+        st.pres += ((ptr.dentro ? 1 : 0) - st.pres) * (1 - Math.exp(-4 * dt)); st.k = Math.min(2, st.k + dt / 1.4); st.cal += (st.modo - st.cal) * (1 - Math.exp(-2 * dt));
+        const w = [hx * 0.12 * Math.sin(t * 0.19), hy * 0.1 * Math.sin(t * 0.27 + 1)];
+        for (let a = 0; a < 2; a++) { const obj = w[a] + (ptr.raw[a] - w[a]) * st.pres * 0.5; st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 14 * dt) * Math.exp(-5 * dt); st.c[a] += st.vc[a] * dt;
+          const np = st.p[a] + (ptr.raw[a] - st.p[a]) * (1 - Math.exp(-14 * dt)); st.pv[a] = (np - st.p[a]) / dt; st.p[a] = np; }
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+        uso(pAdv, vel[1].f, SW, SH); tx(pAdv, "uV", 0, vel[0].t); tx(pAdv, "uD", 1, tinte[0].t);
+        gl.uniform2f(pAdv.u("uSz"), SW, SH); gl.uniform2f(pAdv.u("uDom"), hx * 2, hy * 2); gl.uniform2fv(pAdv.u("uPtr"), st.p); gl.uniform2f(pAdv.u("uPv"), Math.max(-4, Math.min(4, st.pv[0])), Math.max(-4, Math.min(4, st.pv[1]))); gl.uniform2fv(pAdv.u("uC"), st.c);
+        gl.uniform1f(pAdv.u("uDt"), dt); gl.uniform1f(pAdv.u("uT"), t); gl.uniform1f(pAdv.u("uG"), G); gl.uniform1f(pAdv.u("uPres"), st.pres); gl.uniform1f(pAdv.u("uJ"), +Q.get("j") || 2.6); gl.uniform1f(pAdv.u("uCal"), st.cal); tri();
+        uso(pRot, rot.f, SW, SH); tx(pRot, "uX", 0, vel[1].t); tri();
+        uso(pRem, vel[0].f, SW, SH); tx(pRem, "uX", 0, rot.t); tx(pRem, "uV", 1, vel[1].t); gl.uniform1f(pRem.u("uDt"), dt); gl.uniform1f(pRem.u("uE"), Q.has("e") ? +Q.get("e") : 6); tri();
+        uso(pDiv, div.f, SW, SH); tx(pDiv, "uX", 0, vel[0].t); tri();
+        gl.useProgram(pJac.p); tx(pJac, "uDv", 1, div.t);
+        for (let i = 0; i < IT; i++) { gl.bindFramebuffer(gl.FRAMEBUFFER, pre[1].f); tx(pJac, "uX", 0, pre[0].t); tri(); pre.reverse(); }
+        uso(pGra, vel[1].f, SW, SH); tx(pGra, "uX", 0, pre[0].t); tx(pGra, "uV", 1, vel[0].t); tri(); vel.reverse();
+        uso(pTin, tinte[1].f, DW, DH); tx(pTin, "uD", 0, tinte[0].t); tx(pTin, "uV", 1, vel[0].t); tx(pTin, "uTx", 2, txt);
+        gl.uniform2f(pTin.u("uSz"), DW, DH); gl.uniform2f(pTin.u("uDom"), hx * 2, hy * 2); gl.uniform2fv(pTin.u("uC"), st.c); gl.uniform2fv(pTin.u("uTam"), tam);
+        gl.uniform1f(pTin.u("uDt"), dt); gl.uniform1f(pTin.u("uT"), t); gl.uniform1f(pTin.u("uVida"), +Q.get("vida") || 12); gl.uniform1f(pTin.u("uK"), st.k); gl.uniform1f(pTin.u("uModo"), st.modo); tri(); tinte.reverse();
+        uso(pVer, null, cv.width, cv.height); tx(pVer, "uD", 0, tinte[0].t); gl.uniform2f(pVer.u("uRes"), cv.width, cv.height); gl.uniform1f(pVer.u("uDark"), dark ? 1 : 0); tri();
+      })(last);
+      medidor(gl, () => `tinta continua: fluido ${SW}×${SH}, tinte ${DW}×${DH}, sin partículas · pulsa: escribe / suelta · mueve el puntero para remover`);
+    </script>
+  </body>
+</html>
