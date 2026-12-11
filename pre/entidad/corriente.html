@@ -23,7 +23,7 @@
       if (dark) document.body.style.background = "#08080a";
       if (!gl.getExtension("EXT_color_buffer_float")) document.body.insertAdjacentHTML("beforeend", "<p style='position:fixed;top:40%;width:100%;text-align:center;font:14px sans-serif'>Este equipo no admite texturas de coma flotante.</p>");
       const relieve = true;
-      const N = +Q.get("n") || (relieve ? 352 : 512), NP = N * N;
+      const N = +Q.get("n") || 512, NP = N * N;
       const tex = (data) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, N, N, 0, gl.RGBA, gl.FLOAT, data); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return t; };
       const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.8;
       // Destinos
@@ -52,7 +52,7 @@
       const TRI = "#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }";
       const sim = program(gl, TRI, `#version 300 es
 precision highp float;
-uniform sampler2D uPos, uVel, uA, uB; uniform vec4 gesto; uniform float escala, uT, uDt, uK, uPres, uGiro, uMa, uMb, uRep, uMar; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
+uniform sampler2D uPos, uVel, uA, uB; uniform float escala, uT, uDt, uK, uPres, uGiro, uMa, uMb, uRep, uMar; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
 void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texelFetch(uVel,c,0), a=texelFetch(uA,c,0), b=texelFetch(uB,c,0);
   float sd=a.w, m=step(sd*.55, uK); vec3 tg=mix(a.xyz,b.xyz,m), p=P.xyz, v=V.xyz;
   float cs=cos(uGiro), sn=sin(uGiro); tg=vec3(cs*tg.x+sn*tg.z, tg.y, -sn*tg.x+cs*tg.z);
@@ -62,18 +62,17 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texe
   ${relieve ? `if(viva>.5){
     // La onda atraviesa la masa de un extremo al otro con un pequeño desfase.
     float y=tg.y;
-    float avance=gesto.x-y*.18*gesto.z;
-    float pulso=smoothstep(0.,.32,avance)*(1.-smoothstep(.42,1.,avance))*gesto.y;
-    float fase=uT*.94+gesto.z*pulso*2.7;
-    float largo=1.+.065*sin(uT*1.3)+pulso*1.32;
-    float giro=y*(1.2*sin(uT*.86)+gesto.z*pulso*6.)+.36*sin(fase);
+    float fase=uT*1.14+.52*sin(.67*uT)-y*1.45;
+    float pulso=.5+.3*sin(fase)+.2*sin(.72*uT+.8);
+    float largo=1.+.87*pulso;
+    float giro=y*(1.6+2.6*pulso)*sin(.93*uT)+.42*sin(fase);
     float c=cos(giro), s=sin(giro);
     tg.xz=mat2(c,s,-s,c)*tg.xz*inversesqrt(largo);
     tg.y*=largo;
     // Curvatura amplia en S y pliegues que siguen corriendo al recogerse.
     tg.x+=(.055+.25*pulso)*sin(7.6*y-fase)+.065*sin(tg.z*8.+fase);
     tg.z+=.14*cos(6.*y+fase);
-    float inclinacion=.24*sin(uT*.78)+gesto.w*pulso;
+    float inclinacion=.46*sin(uT*.74)+.33*cos(.51*uT);
     c=cos(inclinacion);
     s=sin(inclinacion);
     tg.xy=mat2(c,s,-s,c)*tg.xy;
@@ -125,7 +124,7 @@ void main(){ vec2 uv=gl_FragCoord.xy/uSz; vec2 d=texture(uD, uv-texture(uV,uv).x
   vec2 tinta=mix(d,texture(uS,uv).rg,1.-exp(-uDt/uTau));
   o=vec4(min(tinta,vec2(6.,256.)),0.,1.); }`);
       // Suavizar solo la profundidad. El contorno conserva la resolución del tinte.
-      const ancho = Math.ceil(DW/3), alto = Math.ceil(DH/3);
+      const ancho = Math.ceil(DW/5), alto = Math.ceil(DH/5);
       const capas = par(ancho, alto, gl.RG16F, gl.RG, true);
       const suavizar = program(gl, TRI, H + `uniform sampler2D uD;
 uniform vec2 paso, tam;
@@ -151,13 +150,16 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes;
   vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark), fina=mix(vec3(.2,.21,.24), vec3(.8), uDark), densa=mix(vec3(.02), vec3(.98), uDark);
   vec3 color=mix(fina,densa,b);
   ${relieve ? `if(d>.12){
-    vec3 h=vec3(.009*min(uRes.x,uRes.y)/uRes,0.);
+    vec3 h=vec3(.019*min(uRes.x,uRes.y)/uRes,0.);
     vec2 pendiente=vec2(altura(uv-h.xz)-altura(uv+h.xz),altura(uv-h.zy)-altura(uv+h.zy));
-    vec3 normal=normalize(vec3(pendiente,.27));
+    vec3 normal=normalize(vec3(pendiente,.58));
     vec3 r=reflect(vec3(0.,0.,-1.),normal);
     float ventana=exp(-12.*pow(abs(r.y-.67+.24*r.x),2.)-2.*r.x*r.x);
     float borde=exp(-42.*pow(abs(r.x-.85),2.)-3.*r.y*r.y);
-    float reflejo=.026*(1.+normal.y)+.16*ventana+.085*borde;
+    // Luz amplia desde arriba a la izquierda, atenuada en los pliegues profundos.
+    float luz=max(0.,dot(normal,normalize(vec3(-.6,.8,.42))));
+    float frente=smoothstep(.15,2.4,altura(uv));
+    float reflejo=(.024+.19*luz*luz+.15*ventana+.075*borde)*(.64+.36*frente);
     color+=mix(1.,-1.,uDark)*smoothstep(.12,.85,d)*vec3(.91,.97,1.)*reflejo;
   }` : ""}
   o=vec4(mix(bg,color,a),1.); }`);
@@ -166,23 +168,6 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes;
       const tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3), IT = +Q.get("it") || 16; const pm = [0, 0], pv = [0, 0];
       const st = window.st = { modo: 0, desde: 0, sig: 1, k: 1.6, pres: 0, p: [0, 0, 0], c: [0, 0, 0], vc: [0, 0] };
       cv.addEventListener("click", () => { if (st.k < 1.55) return; st.desde = st.modo; if (st.modo) st.modo = 0; else { st.modo = st.sig; st.sig = (st.sig % NTORRE) + 1; } st.k = 0; });
-      // Los gestos se eligen durante el reposo, cuando la deformación es cero.
-      let espera = 1.2, duracion = 1.36, amplitud = 1, sentido = 1, angulo = -.7;
-      let giro = 0;
-      function actualizarGesto(dt) {
-        espera -= dt;
-        if (espera < -duracion - .15) {
-          espera = Math.random() < .24 ? .12 : 1.1 + Math.random() * 3.8;
-          duracion = .94 + Math.random() * .88;
-          amplitud = .64 + Math.random() * .45;
-          sentido = Math.random() < .5 ? -1 : 1;
-          angulo = Math.random() * 1.8 - .9;
-        }
-        const avance = -espera / duracion;
-        const impulso = Math.sin(Math.PI * Math.max(0, Math.min(1, avance)));
-        giro += dt * (.21 + impulso * sentido * 1.65);
-        gl.uniform4f(sim.u("gesto"), avance, amplitud, sentido, angulo);
-      }
       let last = performance.now();
       (function loop(now) {
         requestAnimationFrame(loop);
@@ -194,7 +179,7 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes;
         gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, N, N); gl.useProgram(sim.p);
         [A.pos, A.vel, destinos[st.desde], destinos[st.modo]].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(sim.u(["uPos", "uVel", "uA", "uB"][i]), i); });
         gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
-        actualizarGesto(dt);
+        const giro = .36*t + .42*Math.sin(t*.64);
         gl.uniform1f(sim.u("escala"), Math.min(1, .84 * innerWidth / unidad()));
         gl.uniform1f(sim.u("uGiro"), st.modo === 0 ? giro : st.modo === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
         const w = [0.105 * Math.sin(t * 0.63), 0.13 * Math.sin(t * 0.31 + 1)];
@@ -204,7 +189,11 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes;
         // Huella y empuje de la materia
         const granos = (pr, f, w, h, ps, peso) => { uso(pr, f, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); tx(pr, "uPos", 0, A.pos); tx(pr, "uVel", 1, A.vel);
           gl.uniform2f(pr.u("uRes"), w, h); gl.uniform1f(pr.u("uU"), unidad() * (h / innerHeight)); gl.uniform1f(pr.u("uPs"), ps); gl.uniform1f(pr.u("uW"), peso); gl.drawArrays(gl.POINTS, 0, NP); gl.disable(gl.BLEND); };
-        granos(pinta, huella.f, DW, DH, (+Q.get("ps") || (relieve ? 6 * unidad() / 468 : 6)) * (DH / innerHeight), (+Q.get("w") || 0.045) * (262144 / NP));
+        // Mantener el solape en pantallas pequeñas sin aumentar la cantidad de tinta.
+        const diametro = 6 * unidad() / 468;
+        const huellaPx = +Q.get("ps") || Math.max(6, diametro);
+        const peso = (+Q.get("w") || .045) * (262144 / NP) * (diametro / huellaPx) ** 2;
+        granos(pinta, huella.f, DW, DH, huellaPx * DH / innerHeight, peso);
         granos(pEmp, empuje.f, SW, SH, 2, (0.02 * 262144) / NP * (SW * SH) / (256 * 160));
         for (let a = 0; a < 2; a++) { const np = pm[a] + (ptr.raw[a] - pm[a]) * (1 - Math.exp(-14 * dt)); pv[a] = Math.max(-4, Math.min(4, (np - pm[a]) / Math.max(dt, 0.001))); pm[a] = np; }
         // El agua
@@ -219,7 +208,10 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes;
         uso(pGra, vel[1].f, SW, SH); tx(pGra, "uX", 0, pre[0].t); tx(pGra, "uV", 1, vel[0].t); tri(); vel.reverse();
         // El tinte y la pantalla
         uso(pTin, tinte[1].f, DW, DH); tx(pTin, "uD", 0, tinte[0].t); tx(pTin, "uV", 1, vel[0].t); tx(pTin, "uS", 2, huella.t);
-        gl.uniform2f(pTin.u("uSz"), DW, DH); gl.uniform2f(pTin.u("uDom"), hx * 2, hy * 2); gl.uniform1f(pTin.u("uDt"), dt); gl.uniform1f(pTin.u("uTau"), +Q.get("tau") || 0.29); tri(); tinte.reverse();
+        // Al escribir, disipar la estela para que se abran los huecos de las letras.
+        const escritura = Math.min(1, st.k) * (st.modo === 0 ? 0 : 1);
+        const memoria = .9 - .56 * (st.desde === 0 ? escritura : 1 - Math.min(1, st.k));
+        gl.uniform2f(pTin.u("uSz"), DW, DH); gl.uniform2f(pTin.u("uDom"), hx * 2, hy * 2); gl.uniform1f(pTin.u("uDt"), dt); gl.uniform1f(pTin.u("uTau"), +Q.get("tau") || memoria); tri(); tinte.reverse();
         for(let eje=0;eje<2;eje++){
           uso(suavizar,capas[eje].f,ancho,alto);
           tx(suavizar,"uD",0,eje ? capas[0].t : tinte[0].t);
