@@ -120,7 +120,7 @@ void main(){ float d=texture(uD, gl_FragCoord.xy/uRes).r, a=1.-exp(-d*3.2), b=1.
         gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, N, N); gl.useProgram(sim.p);
         [A.pos, A.vel, destinos[st.desde], destinos[st.modo]].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(sim.u(["uPos", "uVel", "uA", "uB"][i]), i); });
-        gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uBul"), Q.has("bul") ? +Q.get("bul") : 0.175); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
+        gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uBul"), Q.has("bul") ? +Q.get("bul") : 0.26); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
         gl.uniform1f(sim.u("uGiro"), st.modo === 0 ? t * 0.25 : st.modo === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
         const w = [0.22 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1)];
         for (let a = 0; a < 2; a++) { const obj = w[a] * 0.5; st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 30 * dt) * Math.exp(-7 * dt); st.c[a] += st.vc[a] * dt; }
