@@ -34,11 +34,22 @@
         masa.set([d[0] * r, d[1] * r, d[2] * r, Math.random()], i * 4);
       }
       const anchoMundo = Math.min(2.5, (innerWidth / unidad()) * (3.4 / 1.9) * 0.84);
+      const letras = [null];
       const hacerTexto = (pal) => { const texto = new Float32Array(NP * 4), c = document.createElement("canvas"); c.width = 1024; c.height = 256; const x = c.getContext("2d", { willReadFrequently: true });
         const fam = '900 100px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif'; x.font = fam;
         const px = Math.min((1024 * 0.94) / x.measureText(pal).width * 100, 190); x.font = fam.replace("100px", px + "px"); x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(pal, 512, 134);
         const im = x.getImageData(0, 0, 1024, 256).data, dentro = []; for (let i = 0; i < 1024 * 256; i++) if (im[i * 4 + 3] > 128) dentro.push(i);
-        const w = x.measureText(pal).width, S = Math.min(anchoMundo / w, 0.62 / px);
+        const w = x.measureText(pal).width, S = Math.min(anchoMundo / w, (+Q.get("tam") || .62) / px);
+        // Reutilizar la misma forma que guía las partículas para proteger los huecos.
+        const mascara = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, mascara);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        for (const eje of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) {
+          gl.texParameteri(gl.TEXTURE_2D, eje, gl.CLAMP_TO_EDGE);
+        }
+        letras.push({ mascara, escala: S, alto: px * S });
         for (let i = 0; i < NP; i++) { const k = dentro[(Math.random() * dentro.length) | 0]; texto.set([((k % 1024) + Math.random() - 512) * S, (128 - ((k / 1024) | 0) - Math.random()) * S, gauss() * 0.03, Math.random()], i * 4); } return texto; };
       { const cajas = [[0.34, 0.3], [0.26, 0.8], [0.18, 1.2], [0.07, 1.5]], c = Math.cos(0.6), s = Math.sin(0.6);
         for (let i = 0; i < NP; i++) { const [w, top] = cajas[(Math.random() * 3.3) | 0] , y = -0.25 + Math.random() * (top + 0.25), cara = (Math.random() * 4) | 0, u = (Math.random() * 2 - 1) * w;
@@ -127,7 +138,9 @@ void main(){
   o=vec4(min(tinta,vec2(8.)),0.,1.);
 }`);
       const pVer = program(gl, TRI, H + `uniform sampler2D uD;
-uniform vec2 uRes; uniform float uDark, uAgua; out vec4 o;
+uniform vec2 uRes; uniform sampler2D uLetra;
+uniform vec2 uExtension;
+uniform float uAsiento, uDark, uAgua; out vec4 o;
 void main(){
   vec2 tinta=texture(uD,gl_FragCoord.xy/uRes).rg;
   // La concentración de pigmento determina cuánta luz atraviesa el agua.
@@ -137,6 +150,14 @@ void main(){
   // Los velos posteriores dejan pasar más luz al cruzarse con la tinta cercana.
   densidad*=mix(1.,.51+1.12*cercana,smoothstep(.6,2.,total)*uAgua);
   float transmitancia=exp(-densidad*mix(3.2,1.05,uAgua));
+  if(uAsiento>0.){
+    vec2 coord=.5+(gl_FragCoord.xy/uRes-.5)*uExtension;
+    float trazo=texture(uLetra,coord).a;
+    // La tinta que llega oscurece la letra. Limitar el velo externo en píxeles saturados.
+    float cobertura=1.-exp(-densidad*5.);
+    float velo=.075*(1.-transmitancia);
+    transmitancia=mix(transmitancia,1.-mix(velo,cobertura,trazo),uAsiento);
+  }
   vec3 agua=mix(vec3(.969,.965,.949),vec3(.031,.031,.039),uDark);
   vec3 pigmento=mix(vec3(.016,.019,.025),vec3(.98),uDark);
   o=vec4(mix(pigmento,agua,transmitancia),1.);
@@ -211,6 +232,15 @@ void main(){
         gl.uniform2f(pTin.u("uSz"), DW, DH); gl.uniform2f(pTin.u("uDom"), hx * 2, hy * 2); gl.uniform1f(pTin.u("uDt"), dt); gl.uniform1f(pTin.u("uTau"), +Q.get("tau") || memoria); tri(); tinte.reverse();
         uso(pVer, null, cv.width, cv.height);
         gl.uniform1f(pVer.u("uAgua"),agua);
+        const letra = letras[st.modo || st.desde];
+        const guia = letra || letras[1];
+        const alto = guia.alto * unidad() * 1.9 / 3.4;
+        const ajuste = Math.min(1, Math.max(0, (110 - alto) / 58));
+        const avance = st.modo ? (st.k - .52) / .77 : 1 - st.k / .27;
+        const k = Math.min(1, Math.max(0, avance));
+        tx(pVer, "uLetra", 1, guia.mascara);
+        gl.uniform2f(pVer.u("uExtension"), 2*hx/(1024*guia.escala), -2*hy/(256*guia.escala));
+        gl.uniform1f(pVer.u("uAsiento"), letra ? ajuste * k*k*(3-2*k) : 0);
         tx(pVer, "uD", 0, tinte[0].t); gl.uniform2f(pVer.u("uRes"), cv.width, cv.height); gl.uniform1f(pVer.u("uDark"), dark ? 1 : 0); tri();
       })(last);
       medidor(gl, () => `tinta sobre ${(NP / 1000).toFixed(0)} mil partículas invisibles, fluido ${SW}×${SH}, tinte ${DW}×${DH} · pulsa: el ente forma una palabra; otra vez, vuelve`);
