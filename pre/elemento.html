@@ -14,11 +14,13 @@
       button { position: fixed; top: 18px; right: 18px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #0b0b0c; background: #0b0b0c; cursor: pointer; padding: 0; opacity: 0.55; }
       body.dark button { background: #f1f0ec; border-color: #f1f0ec; }
       button:hover { opacity: 1; }
+      #masa { right: 52px; background: none !important; }
     </style>
   </head>
   <body>
     <canvas id="c"></canvas>
     <button id="fondo" aria-label="Cambiar el fondo"></button>
+    <button id="masa" aria-label="Cambiar el color de la masa"></button>
     <script>
       const Q = new URLSearchParams(location.search);
       const DPR = Math.min(devicePixelRatio || 1, +Q.get("dpr") || 1.5);
@@ -26,6 +28,8 @@
       const setDark = () => document.body.classList.toggle("dark", dark);
       document.getElementById("fondo").onclick = () => { dark = !dark; setDark(); };
       setDark();
+      let white = Q.has("blanca");
+      document.getElementById("masa").onclick = () => (white = !white);
 
       const cv = document.getElementById("c");
       const gl = cv.getContext("webgl2", { antialias: false, alpha: false });
@@ -41,7 +45,7 @@
       // ── El cuerpo: masa negra y brillante que se eriza hacia quien la mira ─────────
       const cuerpo = program("#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }", `#version 300 es
 precision highp float;
-uniform vec2 uRes; uniform vec3 uC, uM; uniform vec4 uL[8]; uniform float uK[8]; uniform float uT, uAmp, uCore, uBound, uDark; out vec4 o;
+uniform vec2 uRes; uniform vec3 uC, uM; uniform vec4 uL[8]; uniform float uK[8]; uniform float uT, uAmp, uCore, uBound, uDark, uU, uWhite; out vec4 o;
 float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
 float cap(vec3 p, vec3 b, float r1, float r2){ float h=clamp(dot(p,b)/max(dot(b,b),1e-5),0.,1.); return length(p-b*h)-mix(r1,r2,h); }
 float map(vec3 p){
@@ -57,13 +61,13 @@ float map(vec3 p){
   d-=smoothstep(.25,.95,al)*uAmp*cone;
   return d*mix(.8,.3,min(1.,uAmp*9.));
 }
-void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uRes.y;
+void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
   vec3 ro=vec3(0.,0.,3.4), rd=normalize(vec3(P,-1.9));
   vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark), col=bg;
   vec3 oc=ro-uC; float bb=dot(oc,rd), cc=dot(oc,oc)-uBound*uBound, disc=bb*bb-cc;
   if(disc>0.){ float sq=sqrt(disc), tt=-bb-sq, tEnd=-bb+sq, d=1., near=1e3, fac=mix(.8,.3,min(1.,uAmp*9.)); bool hit=false;
     for(int i=0;i<130;i++){ d=map(ro+rd*tt); if(d<.0012){ hit=true; break; } near=min(near, d/fac/tt); tt+=d; if(tt>tEnd) break; }
-    vec3 ink=vec3(.03)+vec3(.25)*uDark;
+    vec3 ink=mix(vec3(.03)+vec3(.25)*uDark, vec3(.62), uWhite);
     if(hit){ vec3 p=ro+rd*tt; vec2 e=vec2(.0015,0.);
       vec3 n=normalize(vec3(map(p+e.xyy)-map(p-e.xyy), map(p+e.yxy)-map(p-e.yxy), map(p+e.yyx)-map(p-e.yyx)));
       vec3 r=reflect(rd,n); float fres=pow(1.-max(dot(n,-rd),0.),4.);
@@ -72,7 +76,10 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uRes.y;
       float strip=smoothstep(.72,.8,r.x)*smoothstep(-.5,-.2,r.y)*smoothstep(.75,.5,r.y);
       float spec=pow(max(dot(r,normalize(vec3(-.45,.8,.55))),0.),140.);
       col=vec3(.012)+vec3(1.)*(soft*(.035+.5*fres)+box*.34+strip*.22+spec*1.6)+vec3(.9)*fres*.14*uDark;
-    } else col=mix(bg, ink, smoothstep(1.6,0.,near*1.9*uRes.y)); }
+      float dif=.5+.5*dot(n,normalize(vec3(-.35,.8,.5))), rim=pow(1.-max(dot(n,-rd),0.),2.2);
+      vec3 wh=vec3(.95,.945,.93)*mix(.5,1.,dif*dif)-vec3(.2)*rim*(1.-uDark)+vec3(box*.1+spec*.5);
+      col=mix(col, clamp(wh,0.,1.), uWhite);
+    } else col=mix(bg, ink, smoothstep(1.6,0.,near*1.9*uU)); }
   o=vec4(col,1.); }`);
 
       // ── Las gotas: de lo que está hecha. Giran pegadas al cuerpo; al pulsar salen despedidas,
@@ -84,7 +91,7 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uRes.y;
       const romper = () => {
         const t = performance.now() / 1000;
         gotas.forEach((g, i) => {
-          const h = casa(i, t), a = Math.atan2(h[1], h[0]) + (Math.random() - 0.5) * 0.9, v = 0.8 + 1.1 * Math.random();
+          const h = casa(i, t), a = Math.atan2(h[1], h[0]) + (Math.random() - 0.5) * 0.9, v = 1.05 + 1.4 * Math.random();
           g.v[0] += Math.cos(a) * v; g.v[1] += Math.sin(a) * v; g.v[2] += (Math.random() - 0.5) * 0.4;
         });
       };
@@ -93,8 +100,9 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uRes.y;
       new ResizeObserver(size).observe(cv); size();
 
       // Puntero en unidades del plano de la criatura
-      const st = { raw: [0, 0], ptr: [0, 0], inside: false, pres: 0, suelta: 0, dk: dark ? 1 : 0, c: [0, 0, 0], m: [0, 0.4, 0.9] };
-      const at = (e) => [((e.clientX - innerWidth / 2) / innerHeight) * (3.4 / 1.9), (-(e.clientY - innerHeight / 2) / innerHeight) * (3.4 / 1.9)];
+      const st = { raw: [0, 0], ptr: [0, 0], inside: false, pres: 0, suelta: 0, dk: dark ? 1 : 0, wh: white ? 1 : 0, vc: [0, 0], c: [0, 0, 0], m: [0, 0.4, 0.9] };
+      const unidad = () => Math.min(innerHeight, innerWidth * 1.4) * 0.72;
+      const at = (e) => [((e.clientX - innerWidth / 2) / unidad()) * (3.4 / 1.9), (-(e.clientY - innerHeight / 2) / unidad()) * (3.4 / 1.9)];
       addEventListener("pointermove", (e) => { st.raw = at(e); st.inside = true; });
       addEventListener("pointerdown", (e) => { if (e.target === cv) { st.raw = at(e); st.inside = true; } });
       addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") st.inside = false; });
@@ -110,23 +118,29 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uRes.y;
         st.ptr[0] += (st.raw[0] - st.ptr[0]) * k; st.ptr[1] += (st.raw[1] - st.ptr[1]) * k;
         st.pres += ((st.inside ? 1 : 0) - st.pres) * (1 - Math.exp(-2.6 * dt));
         st.dk += ((dark ? 1 : 0) - st.dk) * (1 - Math.exp(-6 * dt));
+        st.wh += ((white ? 1 : 0) - st.wh) * (1 - Math.exp(-6 * dt));
         const sm = (a, b, v) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
         // Cada gota es un peso con un muelle a su órbita: sale, se frena, vuelve y se pasa un poco
         let lejos = 0, fuera = 0;
         gotas.forEach((g, i) => {
-          const h = casa(i, t);
+          const h = casa(i, t).map((v, a) => v + st.c[a]);
           if (!g.ini) { g.p = h.slice(); g.ini = true; }
-          const damp = Math.exp(-1.7 * dt);
-          for (let a = 0; a < 3; a++) { g.v[a] = (g.v[a] + (h[a] - g.p[a]) * 3.6 * dt) * damp; g.p[a] += g.v[a] * dt; }
-          const d = Math.hypot(g.p[0], g.p[1], g.p[2]);
+          const damp = Math.exp(-2.0 * dt);
+          for (let a = 0; a < 3; a++) { g.v[a] = (g.v[a] + (h[a] - g.p[a]) * 6 * dt) * damp; g.p[a] += g.v[a] * dt; }
+          const rel = g.p.map((v, a) => v - st.c[a]), d = Math.hypot(...rel);
           lejos = Math.max(lejos, d + g.r); fuera += sm(0.42, 0.75, d) / NG;
           uK[i] = g.r * 0.5 * sm(0.3, 0.42, d) * (1 - sm(0.5, 0.82, d));
-          uL.set([g.p[0], g.p[1], g.p[2], g.r * (1 + 0.12 * Math.sin(t * 0.8 + i * 4))], i * 4);
+          uL.set([rel[0], rel[1], rel[2], g.r * (1 + 0.12 * Math.sin(t * 0.8 + i * 4))], i * 4);
         });
         const obj = sm(0.54, 0.7, lejos); st.suelta += (obj - st.suelta) * (1 - Math.exp(-(obj > st.suelta ? 14 : 1.6) * dt)); const suelta = st.suelta;
         // Vaga por el centro y se inclina hacia el puntero
-        const lean = 0.16 * st.pres;
-        st.c = [0.2 * Math.sin(t * 0.23) + st.ptr[0] * lean, 0.13 * Math.sin(t * 0.31 + 1) + 0.03 * Math.sin(t * 1.1) + st.ptr[1] * lean, 0];
+        // Vaga sola; con el dedo encima va tras él con un muelle, y las gotas la siguen con retraso
+        const w = [0.2 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1) + 0.03 * Math.sin(t * 1.1)];
+        for (let a = 0; a < 2; a++) {
+          const obj = w[a] + (st.raw[a] * 0.92 - w[a]) * st.pres;
+          st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 34 * dt) * Math.exp(-7.5 * dt);
+          st.c[a] += st.vc[a] * dt;
+        }
         // El imán: da vueltas solo, o es el puntero
         const idle = [Math.sin(t * 0.37) * 0.8, 0.35 + Math.cos(t * 0.29) * 0.6, 0.9];
         const to = [st.ptr[0] - st.c[0], st.ptr[1] - st.c[1], 0.55];
@@ -149,6 +163,8 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uRes.y;
         gl.uniform4fv(cuerpo.u("uL"), uL);
         gl.uniform1fv(cuerpo.u("uK"), uK);
         gl.uniform1f(cuerpo.u("uDark"), st.dk);
+        gl.uniform1f(cuerpo.u("uWhite"), st.wh);
+        gl.uniform1f(cuerpo.u("uU"), unidad() * (cv.height / innerHeight));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       })(last);
     </script>
