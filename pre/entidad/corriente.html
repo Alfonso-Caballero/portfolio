@@ -59,7 +59,13 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texe
   // en reposo la masa respira, le salen lóbulos y va tras el puntero
   float viva=mix(uMa,uMb,m);
   // no persigue al puntero: la materia del lado que le da la cara se inclina hacia él, como una marea
-  if(viva>.5){ vec3 d=normalize(tg+1e-5); vec2 e=uPtr.xy-uC.xy; float L=length(e); vec2 n=e/(L+1e-4); float s=max(0.,dot(d.xy,n)); tg.xy+=n*uMar*uPres*s*s*smoothstep(.05,.45,L)/(1.+L*L*1.2)+uC.xy; }
+  if(viva>.5){
+    vec3 d=normalize(tg+1e-5);
+    // Dos lóbulos suaves se desplazan por la superficie sin trasladar el centro.
+    vec3 eje=normalize(vec3(cos(uT*.64),sin(uT*.64),.42*sin(uT*.93)));
+    float lado=dot(d,eje);
+    tg+=d*(.092*pow(abs(lado),7.)-.011);
+    vec2 e=uPtr.xy-uC.xy; float L=length(e); vec2 n=e/(L+1e-4); float s=max(0.,dot(d.xy,n)); tg.xy+=n*uMar*uPres*s*s*smoothstep(.05,.45,L)/(1.+L*L*1.2)+uC.xy; }
   // en tránsito la corriente manda; al llegar, queda un temblor fino
   float viaje=smoothstep(.0,.25,uK-sd*.55)*(1.-smoothstep(.45,1.,uK-sd*.55));
   vec3 f=vec3(sin(p.y*4.+uT)+sin(p.z*3.1-uT*.7), sin(p.z*4.+uT*1.1)+sin(p.x*3.3+uT*.5), sin(p.x*4.-uT*.9)+sin(p.y*3.7+uT*.8));
@@ -91,7 +97,7 @@ void main(){ ivec2 c=ivec2(gl_VertexID%${N}, gl_VertexID/${N}); vec3 p=texelFetc
       const pAdv = program(gl, TRI, H + `uniform sampler2D uV, uF; uniform vec2 uSz, uDom, uPtr, uPv; uniform float uDt, uT, uPres, uKf; out vec4 o;
 void main(){ vec2 uv=gl_FragCoord.xy/uSz, v=texture(uV,uv).xy; v=texture(uV, uv-v*uDt/uDom).xy*.99; vec2 p=(uv-.5)*uDom;
   vec4 F=texture(uF,uv); if(F.z>1e-4) v=mix(v, F.xy/F.z, min(1., F.z*uKf*uDt));
-  v+=uDt*.052*vec2(sin(p.y*3.1+uT*.4)+sin(p.y*1.7-uT*.23), sin(p.x*2.7-uT*.35)+sin(p.x*1.3+uT*.31));
+  v+=uDt*.032*vec2(sin(p.y*3.1+uT*.4)+sin(p.y*1.7-uT*.23), sin(p.x*2.7-uT*.35)+sin(p.x*1.3+uT*.31));
   vec2 q=p-uPtr; v+=uPv*exp(-dot(q,q)/.025)*uPres*min(1.,uDt*14.);
   o=vec4(v,0.,1.); }`);
       const pRot = program(gl, TRI, H + `uniform sampler2D uX; out vec4 o; void main(){ ${VEC} o=vec4(.5*(R.y-L.y-T.x+Bq.x)); }`);
@@ -108,12 +114,15 @@ void main(){
   // Dos capas de pigmento a distinta profundidad se deslizan entre sí.
   vec2 corriente=vec2(sin(12.*punto.y+uTiempo*.7),cos(10.*punto.x-uTiempo*.6));
   corriente+=.65*vec2(cos(8.*(punto.x+punto.y)-uTiempo),-cos(8.*(punto.x+punto.y)-uTiempo));
-  vec2 deriva=.042*uAgua*corriente;
+  // La concentración suavizada limita la contracorriente a la zona densa.
+  vec2 anterior=texture(uD,uv).rg;
+  float interior=smoothstep(.35,2.1,anterior.r+anterior.g);
+  vec2 deriva=(.012+.124*interior)*uAgua*corriente;
   float fondo=texture(uD,uv-(v-deriva)*uDt/uDom).r;
   float frente=texture(uD,uv-(v+deriva)*uDt/uDom).g;
   vec2 huella=texture(uS,uv).rg;
   vec2 fuente=vec2(max(0.,huella.r-huella.g),huella.g);
-  vec2 tinta=mix(vec2(fondo,frente),fuente,1.-exp(-uDt/uTau));
+  vec2 tinta=mix(vec2(fondo,frente),fuente,1.-exp(-uDt/(uTau*(1.+.65*interior*uAgua))));
   o=vec4(min(tinta,vec2(8.)),0.,1.);
 }`);
       const pVer = program(gl, TRI, H + `uniform sampler2D uD;
@@ -121,7 +130,11 @@ uniform vec2 uRes; uniform float uDark, uAgua; out vec4 o;
 void main(){
   vec2 tinta=texture(uD,gl_FragCoord.xy/uRes).rg;
   // La concentración de pigmento determina cuánta luz atraviesa el agua.
-  float densidad=dot(tinta,vec2(.78,1.12));
+  float total=tinta.r+tinta.g;
+  float cercana=tinta.g/(.001+total);
+  float densidad=total*mix(.78,1.12,cercana);
+  // Los velos posteriores dejan pasar más luz al cruzarse con la tinta cercana.
+  densidad*=mix(1.,.51+1.12*cercana,smoothstep(.6,2.,total)*uAgua);
   float transmitancia=exp(-densidad*mix(3.2,1.05,uAgua));
   vec3 agua=mix(vec3(.969,.965,.949),vec3(.031,.031,.039),uDark);
   vec3 pigmento=mix(vec3(.016,.019,.025),vec3(.98),uDark);
@@ -143,8 +156,8 @@ void main(){
         gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, N, N); gl.useProgram(sim.p);
         [A.pos, A.vel, destinos[st.desde], destinos[st.modo]].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(sim.u(["uPos", "uVel", "uA", "uB"][i]), i); });
         gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
-        gl.uniform1f(sim.u("uGiro"), st.modo === 0 ? t * 0.25 : st.modo === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
-        const w = [0.22 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1)];
+        gl.uniform1f(sim.u("uGiro"), st.modo === 0 ? t * 0.16 : st.modo === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
+        const w = [0.065 * Math.sin(t * 0.23), 0.045 * Math.sin(t * 0.31 + 1)];
         for (let a = 0; a < 2; a++) { const obj = w[a] * 0.5; st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 30 * dt) * Math.exp(-7 * dt); st.c[a] += st.vc[a] * dt; }
         gl.uniform3fv(sim.u("uC"), st.c); gl.uniform1f(sim.u("uMa"), st.desde === 0 ? 1 : 0); gl.uniform1f(sim.u("uMb"), st.modo === 0 ? 1 : 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3); [A, B] = [B, A];
@@ -173,7 +186,7 @@ void main(){
         // Al escribir, disipar la estela para que se abran los huecos de las letras.
         const escritura = Math.min(1, st.k) * (st.modo === 0 ? 0 : 1);
         const agua = st.desde === 0 ? 1 - escritura : Math.min(1, st.k);
-        const memoria = .34 + 1.05 * agua;
+        const memoria = .34 + .49 * agua;
         gl.uniform1f(pTin.u("uTiempo"),t);
         gl.uniform1f(pTin.u("uAgua"),agua);
         gl.uniform2f(pTin.u("uSz"), DW, DH); gl.uniform2f(pTin.u("uDom"), hx * 2, hy * 2); gl.uniform1f(pTin.u("uDt"), dt); gl.uniform1f(pTin.u("uTau"), +Q.get("tau") || memoria); tri(); tinte.reverse();
