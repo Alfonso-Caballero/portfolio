@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>[pruebas] Tinta</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      html, body { height: 100%; overflow: hidden; }
+      body { background: #f7f6f2; }
+      body.dark { background: #08080a; }
+      canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: pointer; }
+      button { position: fixed; top: 18px; right: 18px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #0b0b0c; background: #0b0b0c; cursor: pointer; padding: 0; opacity: 0.55; }
+      body.dark button { background: #f1f0ec; border-color: #f1f0ec; }
+      button:hover { opacity: 1; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <button id="fondo" aria-label="Cambiar el fondo"></button>
+    <script>
+      // No hay criatura: lo que hay es la tinta. Un trazo suspendido, con coágulos, hilos y algo de humo,
+      // que cambia de forma despacio. Al pulsar se desenrolla por un extremo y fluye a escribir la palabra;
+      // al volver a pulsar, la palabra se deshace por el final y la tinta vuelve a ser trazo.
+      const Q = new URLSearchParams(location.search);
+      const DPR = Math.min(devicePixelRatio || 1, 2);
+      let dark = Q.has("negro");
+      const setDark = () => document.body.classList.toggle("dark", dark);
+      document.getElementById("fondo").onclick = () => { dark = !dark; setDark(); };
+      setDark();
+
+      const cv = document.getElementById("c");
+      const gl = cv.getContext("webgl2", { antialias: false, alpha: false });
+      const flo = !!gl.getExtension("EXT_color_buffer_float");
+      const program = (vs, fs) => {
+        const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+        const p = gl.createProgram();
+        gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+        gl.bindAttribLocation(p, 0, "a");
+        gl.linkProgram(p);
+        const u = {};
+        return { p, u: (n) => (u[n] ??= gl.getUniformLocation(p, n)) };
+      };
+      // 1 · Cada gota de tinta suma una mancha suave; juntas forman un campo continuo
+      const gotaP = program(`#version 300 es
+in vec4 a; uniform vec2 uRes; out float vA;
+void main(){ gl_Position=vec4(a.xy/uRes*2., 0., 1.); gl_PointSize=max(1.,a.z*2.); vA=a.w; }`, `#version 300 es
+precision highp float; in float vA; out vec4 o;
+void main(){ vec2 c=gl_PointCoord*2.-1.; float d2=dot(c,c); if(d2>1.) discard; o=vec4(vA*exp(-4.*d2)*(1.-d2)); }`);
+      // 2 · Del campo sale la tinta: cuerpo opaco, borde blando y un velo de humo alrededor
+      const tintaP = program("#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }", `#version 300 es
+precision highp float;
+uniform sampler2D uF, uTx; uniform vec2 uRes; uniform float uDark, uSet; out vec4 o;
+void main(){ vec2 uv=gl_FragCoord.xy/uRes; float c=texture(uF,uv).r;
+  float w=max(fwidth(c)*.9,.045), a=smoothstep(.4-w,.4+w,c);
+  a+=(1.-a)*smoothstep(.015,.4,c)*.34;
+  a=mix(a, texture(uTx,vec2(uv.x,1.-uv.y)).r, uSet);
+  vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark), ink=mix(vec3(.043,.043,.047), vec3(.945,.94,.925), uDark);
+  o=vec4(mix(bg,ink,a),1.); }`);
+
+      const N = +Q.get("n") || 7000;
+      const buf = gl.createBuffer(), data = new Float32Array(N * 4);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+      const mk = () => { const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return tx; };
+      const campo = { tx: mk(), fb: gl.createFramebuffer() }, textoT = mk();
+
+      // ── El trazo: una curva abierta que cambia despacio, con grosor desigual (coágulos y tramos finos)
+      const grosor = (u) => (0.0075 + 0.03 * Math.pow(0.5 + 0.5 * Math.sin(u * 9 + 1.3), 3) + 0.016 * Math.pow(0.5 + 0.5 * Math.sin(u * 23 + 0.4), 4)) * Math.min(1, Math.min(u, 1 - u) / 0.07);
+      const M = 256, cx = new Float32Array(M + 1), cy = new Float32Array(M + 1), nx = new Float32Array(M + 1), ny = new Float32Array(M + 1);
+      const curva = (t) => {
+        for (let i = 0; i <= M; i++) {
+          const a = (i / M - 0.5) * 5;
+          cx[i] = Math.min(0.36, (innerWidth / U) * 0.3) * Math.sin(a + 0.3 * Math.sin(t * 0.21)) + 0.04 * Math.sin(a * 2.3 + t * 0.11);
+          cy[i] = 0.2 * Math.sin(a * 1.6 + t * 0.17) + 0.05 * Math.sin(a * 3 - t * 0.13);
+        }
+        for (let i = 0; i <= M; i++) {
+          const j = Math.min(M, i + 1), k = Math.max(0, i - 1), dx = cx[j] - cx[k], dy = cy[j] - cy[k], l = Math.hypot(dx, dy) || 1;
+          nx[i] = -dy / l; ny[i] = dx / l;
+        }
+      };
+      const uAzar = (pot) => { for (;;) { const u = Math.random(); if (Math.random() < Math.pow(grosor(u) / 0.05, pot)) return u; } };
+      const NH = 18, hilos = Array.from({ length: NH }, () => ({ u: uAzar(2), lado: Math.random() < 0.5 ? -1 : 1, len: 0.04 + 0.1 * Math.random() * Math.random() * 2, rizo: (Math.random() - 0.5) * 1.6, ph: Math.random() * 6.28 }));
+      const PH = 64;
+      const g = Array.from({ length: N }, (_, i) => {
+        const b = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, t0: 0, s: 0, k: 0.8 + 0.5 * Math.random(), ph: Math.random() * 6.28 };
+        if (i < NH * PH) { const h = hilos[Math.floor(i / PH)]; return { ...b, h, u: h.u, q: (i % PH) / PH, j: (Math.random() - 0.5) }; }
+        return { ...b, h: null, u: uAzar(1), o: Math.random() + Math.random() - 1, j: Math.random() - 0.5 };
+      });
+      g.sort((a, b) => a.u - b.u);
+
+      const PALABRAS = (Q.get("p") || "Hola,Proyectos,Contacto").split(",");
+      let nPal = 0, U = 1, rw = 2;
+      const escribir = () => {
+        const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height;
+        const x = c.getContext("2d", { willReadFrequently: true }), txt = PALABRAS[nPal];
+        const fam = '700 100px "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif';
+        x.font = fam; const px = Math.min((Math.min(cv.width * 0.84, U * DPR * 1.25)) / x.measureText(txt).width * 100, U * DPR * 0.3);
+        x.font = fam.replace("100px", px + "px"); x.textAlign = "center"; x.textBaseline = "alphabetic"; x.fillStyle = "#fff";
+        const mt = x.measureText(txt); x.fillText(txt, c.width / 2, c.height / 2 + (mt.actualBoundingBoxAscent - mt.actualBoundingBoxDescent) / 2);
+        gl.bindTexture(gl.TEXTURE_2D, textoT);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c);
+        const y0 = Math.max(0, Math.floor(c.height / 2 - px)), hh = Math.min(c.height - y0, Math.ceil(px * 2)), im = x.getImageData(0, y0, c.width, hh).data, pts = [];
+        let tinta = 0; for (let k = 3; k < im.length; k += 4) if (im[k] > 140) tinta++;
+        const paso = Math.max(1, Math.sqrt(tinta / N) * 0.96);
+        for (let yy = paso / 2; yy < hh; yy += paso) for (let xx = paso / 2 + ((Math.round(yy / paso) % 2) * paso) / 2; xx < c.width; xx += paso) {
+          const jx = Math.min(c.width - 1, Math.round(xx)), jy = Math.min(hh - 1, Math.round(yy));
+          if (im[(jy * c.width + jx) * 4 + 3] > 140) pts.push(jx, jy + y0);
+        }
+        const n = pts.length / 2, el = [];
+        for (let i = 0; i < N; i++) { const j = i < n ? i : Math.floor(Math.random() * n); el.push([(pts[j * 2] - c.width / 2) / DPR, -(pts[j * 2 + 1] - c.height / 2) / DPR]); }
+        el.sort((a, b) => a[0] - b[0]);
+        g.forEach((p, i) => { p.tx = el[i][0]; p.ty = el[i][1]; });
+        rw = (paso / DPR) * 2.1;
+      };
+
+      const st = { raw: [0, 0], inside: false, pres: 0, dk: dark ? 1 : 0, c: [0, 0], vc: [0, 0], modo: 0, tc: -99, ini: false, toca: 0 };
+      const size = () => {
+        cv.width = Math.round(cv.clientWidth * DPR); cv.height = Math.round(cv.clientHeight * DPR);
+        U = Math.min(innerHeight, innerWidth * 1.4) * 0.72;
+        gl.bindTexture(gl.TEXTURE_2D, campo.tx);
+        gl.texImage2D(gl.TEXTURE_2D, 0, flo ? gl.R16F : gl.RGBA8, cv.width, cv.height, 0, flo ? gl.RED : gl.RGBA, flo ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, campo.fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, campo.tx, 0);
+        escribir();
+      };
+      new ResizeObserver(size).observe(cv); size();
+
+      const at = (e) => [e.clientX - innerWidth / 2, -(e.clientY - innerHeight / 2)];
+      addEventListener("pointermove", (e) => { st.raw = at(e); st.inside = true; });
+      addEventListener("pointerdown", (e) => { if (e.target === cv) { st.raw = at(e); st.inside = true; } });
+      addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") st.inside = false; });
+      document.documentElement.addEventListener("pointerleave", () => (st.inside = false));
+      cv.addEventListener("click", () => {
+        const t = performance.now() / 1000;
+        if (t - st.tc < 1.2) return;
+        st.tc = t;
+        if (st.modo === 0) { st.modo = 1; g.forEach((p, i) => (p.t0 = t + (i / N) * 0.75 + Math.random() * 0.06)); }
+        else { st.modo = 0; g.forEach((p, i) => (p.t0 = t + (1 - i / N) * 0.55 + Math.random() * 0.06)); nPal = (nPal + 1) % PALABRAS.length; st.toca = t + 1.8; }
+      });
+
+      let last = performance.now();
+      (function loop(now) {
+        requestAnimationFrame(loop);
+        const dt = Math.min(0.033, (now - last) / 1000), t = now / 1000;
+        last = now;
+        const sm = (a, b, v) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
+        st.pres += ((st.inside && st.modo === 0 ? 1 : 0) - st.pres) * (1 - Math.exp(-3 * dt));
+        st.dk += ((dark ? 1 : 0) - st.dk) * (1 - Math.exp(-6 * dt));
+        if (st.toca && t > st.toca) { st.toca = 0; escribir(); }
+        // El trazo vaga y se acerca un poco al dedo; además, la tinta se aparta de donde está el dedo
+        const w = [0.05 * U * Math.sin(t * 0.23), 0.04 * U * Math.sin(t * 0.31 + 1)];
+        for (let a = 0; a < 2; a++) {
+          const obj = w[a] + (st.raw[a] * 0.45 - w[a]) * st.pres;
+          st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 20 * dt) * Math.exp(-6 * dt);
+          st.c[a] += st.vc[a] * dt;
+        }
+        curva(t);
+        const RD = 0.15 * U;
+        for (let i = 0; i < N; i++) {
+          const p = g[i]; let hx, hy, k, d, r0, a0;
+          const enPalabra = st.modo === 1 ? t >= p.t0 : t < p.t0;
+          if (enPalabra) { hx = p.tx; hy = p.ty; k = 38 * p.k; d = 9.5; }
+          else {
+            const f = p.u * M, i0 = Math.min(M - 1, Math.floor(f)), fr = f - i0;
+            const X = cx[i0] + (cx[i0 + 1] - cx[i0]) * fr, Y = cy[i0] + (cy[i0 + 1] - cy[i0]) * fr, NX = nx[i0], NY = ny[i0], gr = grosor(p.u);
+            let ox, oy;
+            if (p.h) { // hilo: sale del trazo, se afina y se riza; se mece despacio
+              const h = p.h, q = p.q, al = gr * 0.6 + q * h.len, la = (h.rizo + 0.5 * Math.sin(t * 0.7 + h.ph)) * h.len * q * q + p.j * 0.004 * (1 - q);
+              ox = NX * h.lado * al - NY * la; oy = NY * h.lado * al + NX * la;
+            } else { const la = p.j * 0.012; ox = NX * p.o * gr - NY * la; oy = NY * p.o * gr + NX * la; }
+            hx = st.c[0] + (X + ox) * U + 0.002 * U * Math.sin(t * p.k + p.ph); hy = st.c[1] + (Y + oy) * U + 0.002 * U * Math.cos(t * p.k * 1.3 + p.ph);
+            const ex = hx - st.raw[0], ey = hy - st.raw[1], el = Math.hypot(ex, ey);
+            if (el < RD && el > 0.01) { const e = ((RD - el) / el) * 0.7 * st.pres; hx += ex * e; hy += ey * e; }
+            k = 30 * p.k; d = 8;
+          }
+          if (!st.ini) { p.x = hx; p.y = hy; }
+          // Muelle hacia su sitio; al salir, un empujón de lado para que el camino sea una curva, como tinta en agua
+          const ax = (hx - p.x) * k, ay = (hy - p.y) * k, gir = 0.8 * Math.sin(p.u * 11 + 0.6) * Math.exp(-Math.max(0, t - p.t0) * 3.2);
+          const f = Math.exp(-d * dt);
+          p.vx = (p.vx + (ax - ay * gir) * dt) * f; p.vy = (p.vy + (ay + ax * gir) * dt) * f;
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          p.s += ((enPalabra ? 1 : 0) - p.s) * (1 - Math.exp(-(enPalabra ? 9 : 6) * dt));
+          if (p.h) { r0 = 0.007 * U * (1 - p.q) + 1.7; a0 = 0.62; } else { r0 = 0.011 * U; a0 = 0.16; }
+          data[i * 4] = p.x * DPR; data[i * 4 + 1] = p.y * DPR; const vu = Math.min(1.6, Math.hypot(p.vx, p.vy) / (0.9 * U)); // en vuelo la gota se abre, como tinta que se corre
+          data[i * 4 + 2] = (r0 + (rw - r0) * p.s) * (1 + vu) * DPR; data[i * 4 + 3] = (a0 + (0.34 - a0) * p.s) * (1 + 0.5 * vu);
+        }
+        st.ini = true;
+        const dtc = t - st.tc, set = st.modo === 1 ? sm(1.45, 2.0, dtc) : 1 - sm(0, 0.12, dtc);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+        gl.viewport(0, 0, cv.width, cv.height);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, campo.fb);
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(gotaP.p);
+        gl.uniform2f(gotaP.u("uRes"), cv.width, cv.height);
+        gl.drawArrays(gl.POINTS, 0, N);
+        gl.disable(gl.BLEND);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.useProgram(tintaP.p);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, campo.tx); gl.uniform1i(tintaP.u("uF"), 0);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, textoT); gl.uniform1i(tintaP.u("uTx"), 1);
+        gl.uniform2f(tintaP.u("uRes"), cv.width, cv.height);
+        gl.uniform1f(tintaP.u("uDark"), st.dk);
+        gl.uniform1f(tintaP.u("uSet"), set);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      })(last);
+    </script>
+  </body>
+</html>
