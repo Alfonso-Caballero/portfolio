@@ -41,28 +41,27 @@
       // ── El cuerpo: masa negra y brillante que se eriza hacia quien la mira ─────────
       const cuerpo = program("#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }", `#version 300 es
 precision highp float;
-uniform vec2 uRes; uniform vec3 uC, uM; uniform float uT, uAmp, uBody, uDark; out vec4 o;
+uniform vec2 uRes; uniform vec3 uC, uM; uniform vec4 uL[8]; uniform float uK[8]; uniform float uT, uAmp, uCore, uBound, uDark; out vec4 o;
 float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
+float cap(vec3 p, vec3 b, float r1, float r2){ float h=clamp(dot(p,b)/max(dot(b,b),1e-5),0.,1.); return length(p-b*h)-mix(r1,r2,h); }
 float map(vec3 p){
-  vec3 q=p-uC; float t=uT, B=uBody;
-  float d=length(q*vec3(1.,1.06,1.))-.33*B;
-  for(int i=0;i<5;i++){ float k=float(i);
-    vec3 c=.29*B*vec3(sin(t*.47+k*2.1), cos(t*.39+k*1.7), .6*sin(t*.33+k*3.1));
-    d=smin(d, length(q-c)-(.14+.035*sin(t*.8+k*4.))*B, .2); }
-  d+=.012*B*sin(q.x*9.+t*1.2)*sin(q.y*8.-t)*sin(q.z*7.+t*.8);
+  vec3 q=p-uC; float t=uT;
+  float d=length(q*vec3(1.,1.06,1.))-uCore;
+  for(int i=0;i<8;i++){ d=smin(d, length(q-uL[i].xyz)-uL[i].w, .2); if(uK[i]>.004) d=smin(d, cap(q, uL[i].xyz, uK[i]*1.5, uK[i]*.75), .13); }
+  d+=.012*sin(q.x*9.+t*1.2)*sin(q.y*8.-t)*sin(q.z*7.+t*.8);
   vec3 dir=normalize(q+1e-5); float al=dot(dir,uM);
   vec3 a=normalize(cross(uM,vec3(.01,1.,.02))), b=cross(uM,a);
   vec2 s=vec2(dot(dir,a),dot(dir,b))/(1.+al+1e-3)*8.;
   vec2 r=vec2(1.,1.7320508), h=r*.5, ga=mod(s,r)-h, gb=mod(s-h,r)-h; vec2 g=dot(ga,ga)<dot(gb,gb)?ga:gb;
   float cone=pow(max(0.,1.-length(g)*1.85),1.5);
-  d-=smoothstep(.25,.95,al)*uAmp*B*cone;
+  d-=smoothstep(.25,.95,al)*uAmp*cone;
   return d*mix(.8,.3,min(1.,uAmp*9.));
 }
 void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uRes.y;
   vec3 ro=vec3(0.,0.,3.4), rd=normalize(vec3(P,-1.9));
   vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark), col=bg;
-  vec3 oc=ro-uC; float bb=dot(oc,rd), cc=dot(oc,oc)-.92*.92, disc=bb*bb-cc;
-  if(disc>0. && uBody>.02){ float sq=sqrt(disc), tt=-bb-sq, tEnd=-bb+sq, d=1., near=1e3, fac=mix(.8,.3,min(1.,uAmp*9.)); bool hit=false;
+  vec3 oc=ro-uC; float bb=dot(oc,rd), cc=dot(oc,oc)-uBound*uBound, disc=bb*bb-cc;
+  if(disc>0.){ float sq=sqrt(disc), tt=-bb-sq, tEnd=-bb+sq, d=1., near=1e3, fac=mix(.8,.3,min(1.,uAmp*9.)); bool hit=false;
     for(int i=0;i<130;i++){ d=map(ro+rd*tt); if(d<.0012){ hit=true; break; } near=min(near, d/fac/tt); tt+=d; if(tt>tEnd) break; }
     vec3 ink=vec3(.03)+vec3(.25)*uDark;
     if(hit){ vec3 p=ro+rd*tt; vec2 e=vec2(.0015,0.);
@@ -76,38 +75,31 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uRes.y;
     } else col=mix(bg, ink, smoothstep(1.6,0.,near*1.9*uRes.y)); }
   o=vec4(col,1.); }`);
 
-      // ── Los granos: lo que queda de ella cuando se deshace ─────────────────────────
-      const N = 36000;
-      const granos = program(`#version 300 es
-uniform float uT, uPulse, uN, uAsp, uSize; uniform vec3 uC; out float vA;
-float h1(float n){ return fract(sin(n*12.9898)*43758.5453); }
-void main(){ float i=float(gl_VertexID), u=(i+.5)/uN, ph=i*2.399963, y=1.-2.*u, rr=sqrt(1.-y*y);
-  vec3 dir=vec3(cos(ph)*rr, y, sin(ph)*rr); float t=uT, hs=h1(i), k=uPulse;
-  float wob=.3*sin(dir.x*3.+t*.9)*sin(dir.y*3.4-t*.7)+.2*sin(dir.z*4.+t*1.1+dir.x*2.);
-  vec3 p=dir*.36*(1.+wob*.7)*mix(.25,1.,pow(hs,.4));
-  p*=1.+k*k*(.35+2.3*h1(i+7.));
-  float a=k*(1.2+1.6*h1(i+5.)); p.xy=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xy;
-  p+=.02*k*vec3(sin(t*3.+i),cos(t*2.7+i*1.3),sin(t*3.3+i*.7));
-  p+=uC;
-  float z=3.4-p.z; gl_Position=vec4(p.x*1.9/z*2./uAsp, p.y*1.9/z*2., 0., 1.);
-  gl_PointSize=uSize*(.8+.9*h1(i+11.))*(3.4/z)*(3.4/z);
-  vA=mix(.3,1.,smoothstep(-.7,.6,p.z-uC.z))*smoothstep(0.,.22,k); }`, `#version 300 es
-precision highp float; in float vA; uniform float uDark; out vec4 o;
-void main(){ vec2 c=gl_PointCoord-.5; float a=smoothstep(.5,.28,length(c))*vA;
-  o=vec4(mix(vec3(.043,.043,.047),vec3(.945,.941,.925),uDark), a); }`);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      // ── Las gotas: de lo que está hecha. Giran pegadas al cuerpo; al pulsar salen despedidas,
+      //    estiran un cuello hasta que se corta y vuelven a fundirse
+      const NG = 8;
+      const gotas = Array.from({ length: NG }, (_, i) => ({ p: [0, 0, 0], v: [0, 0, 0], r: 0.085 + 0.075 * ((i * 0.618 + 0.3) % 1), o: 0.24 + 0.1 * ((i * 0.37) % 1), ini: false }));
+      const casa = (i, t) => { const g = gotas[i], k = i * 1.0; return [g.o * Math.sin(t * 0.47 + k * 2.1), g.o * Math.cos(t * 0.39 + k * 1.7), g.o * 0.6 * Math.sin(t * 0.33 + k * 3.1)]; };
+      const uL = new Float32Array(NG * 4), uK = new Float32Array(NG);
+      const romper = () => {
+        const t = performance.now() / 1000;
+        gotas.forEach((g, i) => {
+          const h = casa(i, t), a = Math.atan2(h[1], h[0]) + (Math.random() - 0.5) * 0.9, v = 0.8 + 1.1 * Math.random();
+          g.v[0] += Math.cos(a) * v; g.v[1] += Math.sin(a) * v; g.v[2] += (Math.random() - 0.5) * 0.4;
+        });
+      };
 
       const size = () => { cv.width = Math.round(cv.clientWidth * DPR); cv.height = Math.round(cv.clientHeight * DPR); };
       new ResizeObserver(size).observe(cv); size();
 
       // Puntero en unidades del plano de la criatura
-      const st = { raw: [0, 0], ptr: [0, 0], inside: false, pres: 0, dk: dark ? 1 : 0, click: -99, c: [0, 0, 0], m: [0, 0.4, 0.9] };
+      const st = { raw: [0, 0], ptr: [0, 0], inside: false, pres: 0, suelta: 0, dk: dark ? 1 : 0, c: [0, 0, 0], m: [0, 0.4, 0.9] };
       const at = (e) => [((e.clientX - innerWidth / 2) / innerHeight) * (3.4 / 1.9), (-(e.clientY - innerHeight / 2) / innerHeight) * (3.4 / 1.9)];
       addEventListener("pointermove", (e) => { st.raw = at(e); st.inside = true; });
       addEventListener("pointerdown", (e) => { if (e.target === cv) { st.raw = at(e); st.inside = true; } });
       addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") st.inside = false; });
       document.documentElement.addEventListener("pointerleave", () => (st.inside = false));
-      cv.addEventListener("click", () => { if (performance.now() / 1000 - st.click > 1.2) st.click = performance.now() / 1000; });
+      cv.addEventListener("click", romper);
 
       let last = performance.now();
       (function loop(now) {
@@ -118,11 +110,20 @@ void main(){ vec2 c=gl_PointCoord-.5; float a=smoothstep(.5,.28,length(c))*vA;
         st.ptr[0] += (st.raw[0] - st.ptr[0]) * k; st.ptr[1] += (st.raw[1] - st.ptr[1]) * k;
         st.pres += ((st.inside ? 1 : 0) - st.pres) * (1 - Math.exp(-2.6 * dt));
         st.dk += ((dark ? 1 : 0) - st.dk) * (1 - Math.exp(-6 * dt));
-        // Se deshace deprisa y se rehace despacio
-        const x = t - st.click;
-        const pulse = x < 0 ? 0 : Math.min(1, x / 0.16) ** 2 * Math.exp(-1.5 * Math.max(0, x - 0.16));
         const sm = (a, b, v) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
-        const body = 1 - sm(0.03, 0.5, pulse);
+        // Cada gota es un peso con un muelle a su órbita: sale, se frena, vuelve y se pasa un poco
+        let lejos = 0, fuera = 0;
+        gotas.forEach((g, i) => {
+          const h = casa(i, t);
+          if (!g.ini) { g.p = h.slice(); g.ini = true; }
+          const damp = Math.exp(-1.7 * dt);
+          for (let a = 0; a < 3; a++) { g.v[a] = (g.v[a] + (h[a] - g.p[a]) * 3.6 * dt) * damp; g.p[a] += g.v[a] * dt; }
+          const d = Math.hypot(g.p[0], g.p[1], g.p[2]);
+          lejos = Math.max(lejos, d + g.r); fuera += sm(0.42, 0.75, d) / NG;
+          uK[i] = g.r * 0.5 * sm(0.3, 0.42, d) * (1 - sm(0.5, 0.82, d));
+          uL.set([g.p[0], g.p[1], g.p[2], g.r * (1 + 0.12 * Math.sin(t * 0.8 + i * 4))], i * 4);
+        });
+        const obj = sm(0.54, 0.7, lejos); st.suelta += (obj - st.suelta) * (1 - Math.exp(-(obj > st.suelta ? 14 : 1.6) * dt)); const suelta = st.suelta;
         // Vaga por el centro y se inclina hacia el puntero
         const lean = 0.16 * st.pres;
         st.c = [0.2 * Math.sin(t * 0.23) + st.ptr[0] * lean, 0.13 * Math.sin(t * 0.31 + 1) + 0.03 * Math.sin(t * 1.1) + st.ptr[1] * lean, 0];
@@ -132,7 +133,8 @@ void main(){ vec2 c=gl_PointCoord-.5; float a=smoothstep(.5,.28,length(c))*vA;
         const m = idle.map((v, i) => v + (to[i] - v) * st.pres), ml = Math.hypot(...m);
         st.m = m.map((v) => v / ml);
         const near = 1 - sm(0.5, 1.9, Math.hypot(to[0], to[1]));
-        const amp = 0.045 * sm(-0.2, 0.9, Math.sin(t * 0.41)) * (1 - st.pres) + st.pres * (0.05 + 0.085 * near) * (0.93 + 0.07 * Math.sin(t * 2.3));
+        const amp = 0.045 * sm(-0.2, 0.9, Math.sin(t * 0.41)) * (1 - st.pres) + st.pres * (0.05 + 0.07 * near) * (0.93 + 0.07 * Math.sin(t * 2.3));
+        const ampl = amp * (1 - suelta);
 
         gl.viewport(0, 0, cv.width, cv.height);
         gl.disable(gl.BLEND);
@@ -141,22 +143,13 @@ void main(){ vec2 c=gl_PointCoord-.5; float a=smoothstep(.5,.28,length(c))*vA;
         gl.uniform3fv(cuerpo.u("uC"), st.c);
         gl.uniform3fv(cuerpo.u("uM"), st.m);
         gl.uniform1f(cuerpo.u("uT"), t);
-        gl.uniform1f(cuerpo.u("uAmp"), amp);
-        gl.uniform1f(cuerpo.u("uBody"), body);
+        gl.uniform1f(cuerpo.u("uAmp"), ampl);
+        gl.uniform1f(cuerpo.u("uCore"), 0.33 * (1 - 0.22 * fuera) * (1 + 0.02 * Math.sin(t * 1.4)));
+        gl.uniform1f(cuerpo.u("uBound"), Math.max(0.92, lejos + 0.3));
+        gl.uniform4fv(cuerpo.u("uL"), uL);
+        gl.uniform1fv(cuerpo.u("uK"), uK);
         gl.uniform1f(cuerpo.u("uDark"), st.dk);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-        if (pulse > 0.004) {
-          gl.enable(gl.BLEND);
-          gl.useProgram(granos.p);
-          gl.uniform1f(granos.u("uT"), t);
-          gl.uniform1f(granos.u("uPulse"), pulse);
-          gl.uniform1f(granos.u("uN"), N);
-          gl.uniform1f(granos.u("uAsp"), cv.width / cv.height);
-          gl.uniform1f(granos.u("uSize"), (cv.height / 900) * 2.4);
-          gl.uniform3fv(granos.u("uC"), st.c);
-          gl.uniform1f(granos.u("uDark"), st.dk);
-          gl.drawArrays(gl.POINTS, 0, N);
-        }
       })(last);
     </script>
   </body>
