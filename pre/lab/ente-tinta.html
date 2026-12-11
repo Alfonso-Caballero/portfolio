@@ -26,14 +26,10 @@
       const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.8;
       // Destinos
       const masa = new Float32Array(NP * 4), torre = new Float32Array(NP * 4);
-      const EJES = [[0.2, 1, 0.3], [1, 0.3, -0.4], [-0.5, 0.6, 0.7], [0.3, -0.2, 1]].map((v) => { const l = Math.hypot(...v); return v.map((x) => x / l); });
       for (let i = 0; i < NP; i++) {
-        const j = Math.random() < 0.16 ? 0 : 1 + ((Math.random() * 3) | 0), w = (j + Math.random() * 0.999) / 4; let p;
-        if (j === 0) p = [gauss() * 0.12, gauss() * 0.12, gauss() * 0.12];
-        else { const n = EJES[j], u = [n[1], -n[0], 0].map((x) => x / Math.hypot(n[1], n[0])), v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
-          const g = 6.2832 * Math.random(), r = 0.2 + 0.52 * Math.random() ** 1.3 + gauss() * 0.02, h = gauss() * (0.012 + 0.05 * (r - 0.2));
-          p = [0, 1, 2].map((a) => (u[a] * Math.cos(g) + v[a] * Math.sin(g)) * r + n[a] * h); }
-        masa.set([p[0], p[1], p[2], w], i * 4);
+        const z = 1 - 2 * Math.random(), a = 6.2832 * Math.random(), s = Math.sqrt(1 - z * z), d = [s * Math.cos(a), s * Math.sin(a), z];
+        const r = (0.4 + 0.07 * Math.sin(d[0] * 5) * Math.sin(d[1] * 4 + 1) * Math.sin(d[2] * 4.5)) * (1 - 0.35 * Math.random() ** 3);
+        masa.set([d[0] * r, d[1] * r, d[2] * r, Math.random()], i * 4);
       }
       const anchoMundo = Math.min(2.5, (innerWidth / unidad()) * (3.4 / 1.9) * 0.84);
       const hacerTexto = (pal) => { const texto = new Float32Array(NP * 4), c = document.createElement("canvas"); c.width = 1024; c.height = 256; const x = c.getContext("2d", { willReadFrequently: true });
@@ -54,21 +50,17 @@
       const TRI = "#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }";
       const sim = program(gl, TRI, `#version 300 es
 precision highp float;
-uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uGiro, uMa, uMb; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
+uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uGiro, uMa, uMb, uRep; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
 void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texelFetch(uVel,c,0), a=texelFetch(uA,c,0), b=texelFetch(uB,c,0);
   float sd=a.w, m=step(sd*.55, uK); vec3 tg=mix(a.xyz,b.xyz,m), p=P.xyz, v=V.xyz;
   float cs=cos(uGiro), sn=sin(uGiro); tg=vec3(cs*tg.x+sn*tg.z, tg.y, -sn*tg.x+cs*tg.z);
   // en reposo la masa respira, le salen lóbulos y va tras el puntero
-  float viva=mix(uMa,uMb,m); if(viva>.5){ float j=floor(P.w*4.), r=length(tg); vec3 ax=normalize(j<1.?vec3(.2,1.,.3):j<2.?vec3(1.,.3,-.4):j<3.?vec3(-.5,.6,.7):vec3(.3,-.2,1.));
-    // cada corriente gira en su plano, más deprisa cerca del centro; una onda la recorre hacia fuera
-    float an=uT*(.18+.42/(r*3.+.4))*(mod(j,2.)<1.?1.:-1.), ca=cos(an), sa=sin(an);
-    tg=tg*ca+cross(ax,tg)*sa+ax*dot(ax,tg)*(1.-ca);
-    tg*=1.+.1*sin(uT*1.3-r*11.)+.05*sin(uT*.6); tg.xy+=uC.xy; }
+  float viva=mix(uMa,uMb,m); tg.xy+=viva*uC.xy;
   // en tránsito la corriente manda; al llegar, queda un temblor fino
   float viaje=smoothstep(.0,.25,uK-sd*.55)*(1.-smoothstep(.45,1.,uK-sd*.55));
   vec3 f=vec3(sin(p.y*4.+uT)+sin(p.z*3.1-uT*.7), sin(p.z*4.+uT*1.1)+sin(p.x*3.3+uT*.5), sin(p.x*4.-uT*.9)+sin(p.y*3.7+uT*.8));
   vec3 acc=(tg-p)*mix(mix(22.,12.,viva),5.,viaje)+f*(.12+.2*viva+1.6*viaje);
-  vec2 dq=p.xy-uPtr.xy; acc.xy+=dq/(dot(dq,dq)+.02)*.5*uPres*exp(-dot(dq,dq)*3.);
+  vec2 dq=p.xy-uPtr.xy; acc.xy+=dq/(dot(dq,dq)+.02)*uRep*uPres*exp(-dot(dq,dq)*3.);
   v=(v+acc*uDt)*exp(-mix(5.,2.2,viaje)*uDt); p+=v*uDt;
   oP=vec4(p,P.w); oV=vec4(v,sd); }`);
       // ── El material: las partículas no se ven. Dejan su densidad y su empuje, y lo que se ve es un tinte continuo
@@ -124,8 +116,8 @@ void main(){ float d=texture(uD, gl_FragCoord.xy/uRes).r, a=1.-exp(-d*3.2), b=1.
         gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, N, N); gl.useProgram(sim.p);
         [A.pos, A.vel, destinos[st.desde], destinos[st.modo]].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(sim.u(["uPos", "uVel", "uA", "uB"][i]), i); });
-        gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform3fv(sim.u("uPtr"), st.p);
-        gl.uniform1f(sim.u("uGiro"), st.modo === 0 ? 0 : st.modo === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
+        gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
+        gl.uniform1f(sim.u("uGiro"), st.modo === 0 ? t * 0.25 : st.modo === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
         const w = [0.22 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1)];
         for (let a = 0; a < 2; a++) { const obj = w[a] + (ptr.raw[a] * 0.7 - w[a]) * st.pres; st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 30 * dt) * Math.exp(-7 * dt); st.c[a] += st.vc[a] * dt; }
         gl.uniform3fv(sim.u("uC"), st.c); gl.uniform1f(sim.u("uMa"), st.desde === 0 ? 1 : 0); gl.uniform1f(sim.u("uMb"), st.modo === 0 ? 1 : 0);
@@ -138,7 +130,7 @@ void main(){ float d=texture(uD, gl_FragCoord.xy/uRes).r, a=1.-exp(-d*3.2), b=1.
         for (let a = 0; a < 2; a++) { const np = pm[a] + (ptr.raw[a] - pm[a]) * (1 - Math.exp(-14 * dt)); pv[a] = Math.max(-4, Math.min(4, (np - pm[a]) / Math.max(dt, 0.001))); pm[a] = np; }
         // El agua
         uso(pAdv, vel[1].f, SW, SH); tx(pAdv, "uV", 0, vel[0].t); tx(pAdv, "uF", 1, empuje.t);
-        gl.uniform2f(pAdv.u("uSz"), SW, SH); gl.uniform2f(pAdv.u("uDom"), hx * 2, hy * 2); gl.uniform2fv(pAdv.u("uPtr"), pm); gl.uniform2fv(pAdv.u("uPv"), pv);
+        gl.uniform2f(pAdv.u("uSz"), SW, SH); gl.uniform2f(pAdv.u("uDom"), hx * 2, hy * 2); gl.uniform2fv(pAdv.u("uPtr"), pm); gl.uniform2fv(pAdv.u("uPv"), pv.map((x) => x * (Q.has("rem") ? +Q.get("rem") : 0.3)));
         gl.uniform1f(pAdv.u("uDt"), dt); gl.uniform1f(pAdv.u("uT"), t); gl.uniform1f(pAdv.u("uPres"), st.pres); gl.uniform1f(pAdv.u("uKf"), +Q.get("kf") || 6); tri();
         uso(pRot, rot.f, SW, SH); tx(pRot, "uX", 0, vel[1].t); tri();
         uso(pRem, vel[0].f, SW, SH); tx(pRem, "uX", 0, rot.t); tx(pRem, "uV", 1, vel[1].t); gl.uniform1f(pRem.u("uDt"), dt); gl.uniform1f(pRem.u("uE"), Q.has("e") ? +Q.get("e") : 6); tri();
