@@ -151,7 +151,10 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
       };
       const pal = { w: 1, px: 1, gotas: [] }, uD = new Float32Array(28); let nPal = 0; escribir(PALABRAS[0]);
 
-      const size = () => { cv.width = Math.round(cv.clientWidth * DPR); cv.height = Math.round(cv.clientHeight * DPR); };
+      // El coste es por píxel: en una pantalla grande hay muchos más que en un móvil. Se pinta con un tope de píxeles
+      // y, si aun así el equipo no llega, se baja la resolución poco a poco hasta que vaya fluido
+      const TOPE = (+Q.get("mpx") || 0.9) * 1e6; let cal = 1, lento = 0, espera = 40;
+      const size = () => { const w = cv.clientWidth, h = cv.clientHeight, e = Math.min(DPR, Math.sqrt(TOPE / Math.max(1, w * h))) * cal; cv.width = Math.round(w * e); cv.height = Math.round(h * e); };
       new ResizeObserver(size).observe(cv); size();
 
       // Puntero en unidades del plano de la criatura
@@ -169,6 +172,7 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
       (function loop(now) {
         requestAnimationFrame(loop);
         const dt = Math.min(0.04, (now - last) / 1000), t = now / 1000;
+        if (espera > 0 || Q.has("fijo")) espera--; else { lento += (now - last > 30 ? 1 : -0.5); lento = Math.max(0, lento); if (lento > 14 && cal > 0.6) { cal *= 0.82; lento = 0; espera = 30; size(); } }
         last = now;
         const k = 1 - Math.exp(-4 * dt);
         st.ptr[0] += (st.raw[0] - st.ptr[0]) * k; st.ptr[1] += (st.raw[1] - st.ptr[1]) * k;
