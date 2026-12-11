@@ -45,14 +45,18 @@
       // ── El cuerpo: masa negra y brillante que se eriza hacia quien la mira ─────────
       const cuerpo = program("#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }", `#version 300 es
 precision highp float;
-uniform vec2 uRes; uniform vec3 uC, uM; uniform vec4 uL[8], uMd[8]; uniform float uK[8]; uniform float uT, uAmp, uCore, uBound, uDark, uU, uWhite; out vec4 o;
+uniform vec2 uRes; uniform vec3 uC, uM; uniform vec4 uL[8], uA[8], uB[8], uSa[4], uSb[4], uV; uniform float uK[8]; uniform float uAgit; uniform float uT, uAmp, uCore, uBound, uDark, uU, uWhite; out vec4 o;
 float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
 float cap(vec3 p, vec3 a, vec3 b, float r1, float r2){ vec3 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-5),0.,1.); return length(pa-ba*h)-mix(r1,r2,h); }
 float map(vec3 p){
   vec3 q=p-uC; float t=uT;
-  float d=length(q*vec3(1.,1.06,1.))-uCore;
-  for(int i=0;i<8;i++){ float w=cap(q, uMd[i].xyz, uL[i].xyz, uMd[i].w, uL[i].w); if(uK[i]>.004) w=smin(w, cap(q, vec3(0.), uMd[i].xyz, uK[i], uMd[i].w), .06); d=smin(d, w, .17); }
-  d+=.012*sin(q.x*9.+t*1.2)*sin(q.y*8.-t)*sin(q.z*7.+t*.8);
+  vec3 qc=q-uV.xyz*dot(q,uV.xyz)*uV.w/(1.+uV.w);
+  float d=length(qc*vec3(1.,1.06,1.))-uCore*(1.-.16*uV.w);
+  for(int i=0;i<8;i++){ float w=cap(q, uB[i].xyz, uL[i].xyz, uB[i].w, uL[i].w); w=smin(w, cap(q, uA[i].xyz, uB[i].xyz, uA[i].w, uB[i].w), .05);
+    if(uK[i]>.004) w=smin(w, cap(q, vec3(0.), uA[i].xyz, uK[i], uA[i].w), .05); d=smin(d, w, .17); }
+  for(int j=0;j<4;j++){ float rs=uSa[j].w; if(rs>.002){ vec3 pa=q-uSa[j].xyz, ba=uSb[j].xyz-uSa[j].xyz; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-5),0.,1.);
+    d=smin(d, length(pa-ba*h)-rs*(.4+2.4*(h-.5)*(h-.5)), .08); } }
+  d+=(.012+.016*uAgit)*sin(q.x*9.+t*1.2)*sin(q.y*8.-t)*sin(q.z*7.+t*.8)+.012*uAgit*sin(q.x*5.-t*4.3+q.z*3.)*sin(q.y*6.+t*3.7);
   vec3 dir=normalize(q+1e-5); float al=dot(dir,uM);
   vec3 a=normalize(cross(uM,vec3(.01,1.,.02))), b=cross(uM,a);
   vec2 s=vec2(dot(dir,a),dot(dir,b))/(1.+al+1e-3)*8.;
@@ -85,9 +89,9 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
       // ── Los brazos: en reposo son bultos del cuerpo; al pulsar salen como látigos, afinándose,
       //    y solo el que llega muy lejos se arranca, como un jirón con cola, antes de volver
       const NG = 8;
-      const gotas = Array.from({ length: NG }, (_, i) => ({ p: [0, 0, 0], v: [0, 0, 0], m: [0, 0, 0], vm: [0, 0, 0], att: 1, cut: false, r: 0.085 + 0.075 * ((i * 0.618 + 0.3) % 1), o: 0.24 + 0.1 * ((i * 0.37) % 1), ini: false }));
+      const gotas = Array.from({ length: NG }, (_, i) => ({ p: [0, 0, 0], v: [0, 0, 0], m: [0, 0, 0], vm: [0, 0, 0], att: 1, cut: false, ks: 3.5 + 2.6 * ((i * 0.53 + 0.1) % 1), kd: 1.5 + 1.1 * ((i * 0.29 + 0.6) % 1), r: 0.085 + 0.075 * ((i * 0.618 + 0.3) % 1), o: 0.24 + 0.1 * ((i * 0.37) % 1), ini: false }));
       const casa = (i, t) => { const g = gotas[i], k = i * 1.0; return [g.o * Math.sin(t * 0.47 + k * 2.1), g.o * Math.cos(t * 0.39 + k * 1.7), g.o * 0.6 * Math.sin(t * 0.33 + k * 3.1)]; };
-      const uL = new Float32Array(NG * 4), uMd = new Float32Array(NG * 4), uK = new Float32Array(NG);
+      const uL = new Float32Array(NG * 4), uA = new Float32Array(NG * 4), uB = new Float32Array(NG * 4), uSa = new Float32Array(16), uSb = new Float32Array(16), uK = new Float32Array(NG);
       const romper = () => {
         const t = performance.now() / 1000, com = Math.random() * 6.283, fuerte = Math.floor(Math.random() * NG);
         gotas.forEach((g, i) => {
@@ -95,6 +99,7 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
           const dx = Math.cos(a0) + 0.6 * Math.cos(com), dy = Math.sin(a0) + 0.6 * Math.sin(com), dl = Math.hypot(dx, dy) || 1;
           const v = (1.3 + 1.7 * Math.random()) * (i === fuerte ? 1.7 : 1) * (innerWidth < innerHeight ? 0.75 : 1);
           g.v[0] += (dx / dl) * v; g.v[1] += (dy / dl) * v; g.v[2] += (Math.random() - 0.5) * 0.4;
+          const vl = Math.hypot(...g.v), tope = i === fuerte ? 5 : 3.3; if (vl > tope) g.v = g.v.map((x) => (x * tope) / vl);
         });
       };
 
@@ -102,7 +107,7 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
       new ResizeObserver(size).observe(cv); size();
 
       // Puntero en unidades del plano de la criatura
-      const st = { raw: [0, 0], ptr: [0, 0], inside: false, pres: 0, suelta: 0, dk: dark ? 1 : 0, wh: white ? 1 : 0, vc: [0, 0], c: [0, 0, 0], m: [0, 0.4, 0.9] };
+      const st = { raw: [0, 0], ptr: [0, 0], inside: false, pres: 0, suelta: 0, agit: 0, dk: dark ? 1 : 0, wh: white ? 1 : 0, vc: [0, 0], c: [0, 0, 0], m: [0, 0.4, 0.9] };
       const unidad = () => Math.min(innerHeight, innerWidth * 1.4) * 0.72;
       const at = (e) => [((e.clientX - innerWidth / 2) / unidad()) * (3.4 / 1.9), (-(e.clientY - innerHeight / 2) / unidad()) * (3.4 / 1.9)];
       addEventListener("pointermove", (e) => { st.raw = at(e); st.inside = true; });
@@ -123,12 +128,12 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
         st.wh += ((white ? 1 : 0) - st.wh) * (1 - Math.exp(-6 * dt));
         const sm = (a, b, v) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
         // Cada gota es un peso con un muelle a su órbita: sale, se frena, vuelve y se pasa un poco
-        let lejos = 0, fuera = 0;
+        let lejos = 0, fuera = 0; const P2 = [], EX = [];
         gotas.forEach((g, i) => {
           const h = casa(i, t).map((v, a) => v + st.c[a]);
           if (!g.ini) { g.p = h.slice(); g.ini = true; }
-          const damp = Math.exp(-2.0 * dt);
-          const lj = Math.hypot(g.p[0] - st.c[0], g.p[1] - st.c[1], g.p[2] - st.c[2]), ks = 4.6 * (1 + 2.2 * sm(0.95, 1.5, lj));
+          const damp = Math.exp(-g.kd * dt);
+          const lj = Math.hypot(g.p[0] - st.c[0], g.p[1] - st.c[1], g.p[2] - st.c[2]), ks = g.ks * (1 + 2.2 * sm(0.95, 1.5, lj));
           for (let a = 0; a < 3; a++) { g.v[a] = (g.v[a] + (h[a] - g.p[a]) * ks * dt) * damp; g.p[a] += g.v[a] * dt; }
           const rel = g.p.map((v, a) => v - st.c[a]), d = Math.hypot(...rel);
           lejos = Math.max(lejos, d + g.r); fuera += sm(0.42, 1.1, d) / NG;
@@ -136,15 +141,29 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
           if (d > 1.3) g.cut = true; else if (d < 0.6) g.cut = false;
           g.att += ((g.cut ? 0 : 1) - g.att) * (1 - Math.exp(-(g.cut ? 16 : 5) * dt));
           // El codo: a medio brazo, con vaivén y retraso; si el brazo se arranca, es su cola
-          const f = 0.5 * g.att + (1 - 0.22 / Math.max(d, 0.23)) * (1 - g.att), sw = (0.3 * ext * Math.sin(t * 1.7 + i * 2.3)) / Math.max(d, 0.05);
+          const f = 0.5 * g.att + (1 - 0.34 / Math.max(d, 0.35)) * (1 - g.att), sw = (0.3 * ext * Math.sin(t * 1.7 + i * 2.3)) / Math.max(d, 0.05);
           const hm = [st.c[0] + rel[0] * f - rel[1] * sw, st.c[1] + rel[1] * f + rel[0] * sw, st.c[2] + rel[2] * f];
           if (!g.mi) { g.m = hm.slice(); g.mi = true; }
-          const dm = Math.exp(-7 * dt);
-          for (let a = 0; a < 3; a++) { g.vm[a] = (g.vm[a] + (hm[a] - g.m[a]) * 45 * dt) * dm; g.m[a] += g.vm[a] * dt; }
-          uK[i] = g.r * 1.25 * (1 - 0.6 * ext) * g.att;
-          uMd.set([g.m[0] - st.c[0], g.m[1] - st.c[1], g.m[2] - st.c[2], g.r * (0.95 - 0.7 * ext) * (0.3 + 0.7 * g.att)], i * 4);
-          uL.set([rel[0], rel[1], rel[2], g.r * (1 - 0.72 * ext) * (1 + 0.12 * Math.sin(t * 0.8 + i * 4))], i * 4);
+          const dm = Math.exp(-4.5 * dt);
+          for (let a = 0; a < 3; a++) { g.vm[a] = (g.vm[a] + (hm[a] - g.m[a]) * 20 * dt) * dm; g.m[a] += g.vm[a] * dt; }
+          // El brazo es una curva (raíz, codo, punta) partida en tres tramos que se afinan hasta la punta
+          const A = g.att, mr = g.m.map((v, a) => v - st.c[a]), ctl = mr.map((v, a) => 2 * v - 0.5 * rel[a]);
+          const bz = (u) => ctl.map((c, a) => 2 * (1 - u) * u * c + u * u * rel[a]), b1 = bz(1 / 3), b2 = bz(2 / 3);
+          const p1 = b1.map((v, a) => v * A + mr[a] * (1 - A)), p2 = b2.map((v, a) => v * A + (mr[a] + (rel[a] - mr[a]) * 0.7) * (1 - A));
+          uK[i] = g.r * 1.25 * (1 - 0.6 * ext) * A;
+          uA.set([p1[0], p1[1], p1[2], g.r * ((0.95 - 0.62 * ext) * A + 0.1 * (1 - A))], i * 4);
+          uB.set([p2[0], p2[1], p2[2], g.r * ((0.9 - 0.74 * ext) * A + 0.5 * (1 - A))], i * 4);
+          uL.set([rel[0], rel[1], rel[2], Math.max(0.011, g.r * ((1 - 0.93 * ext) * A + 0.48 * (1 - A))) * (1 + 0.12 * (1 - ext) * Math.sin(t * 0.8 + i * 4))], i * 4);
+          P2[i] = p2; EX[i] = ext * A;
         });
+        // Hilos: entre brazos vecinos que están fuera queda una hebra que adelgaza y se corta al separarse
+        const pares = [];
+        for (let i = 0; i < NG; i++) for (let j = i + 1; j < NG; j++) {
+          const dd = Math.hypot(P2[i][0] - P2[j][0], P2[i][1] - P2[j][1], P2[i][2] - P2[j][2]), r = 0.03 * Math.min(EX[i], EX[j]) * (1 - sm(0.4, 0.8, dd));
+          if (r > 0.002) pares.push([dd, i, j, r]);
+        }
+        pares.sort((a, b) => a[0] - b[0]); uSa.fill(0); uSb.fill(0);
+        pares.slice(0, 4).forEach(([, i, j, r], n) => { uSa.set([P2[i][0], P2[i][1], P2[i][2], r], n * 4); uSb.set([P2[j][0], P2[j][1], P2[j][2], 0], n * 4); });
         const obj = sm(0.54, 0.7, lejos); st.suelta += (obj - st.suelta) * (1 - Math.exp(-(obj > st.suelta ? 14 : 1.6) * dt)); const suelta = st.suelta;
         // Vaga por el centro y se inclina hacia el puntero
         // Vaga sola; con el dedo encima va tras él con un muelle, y las gotas la siguen con retraso
@@ -154,6 +173,9 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
           st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 34 * dt) * Math.exp(-7.5 * dt);
           st.c[a] += st.vc[a] * dt;
         }
+        // Al moverse deprisa el cuerpo se alarga en la dirección del movimiento y la piel se agita
+        const vel = Math.hypot(st.vc[0], st.vc[1]), est = sm(0.3, 3.5, vel) * 0.45;
+        st.agit += (Math.max(Math.min(1, est * 3), suelta) - st.agit) * (1 - Math.exp(-5 * dt));
         // El imán: da vueltas solo, o es el puntero
         const idle = [Math.sin(t * 0.37) * 0.8, 0.35 + Math.cos(t * 0.29) * 0.6, 0.9];
         const to = [st.ptr[0] - st.c[0], st.ptr[1] - st.c[1], 0.55];
@@ -174,7 +196,12 @@ void main(){ vec2 P=(gl_FragCoord.xy-.5*uRes)/uU;
         gl.uniform1f(cuerpo.u("uCore"), 0.33 * (1 - 0.22 * fuera) * (1 + 0.02 * Math.sin(t * 1.4)));
         gl.uniform1f(cuerpo.u("uBound"), Math.max(0.92, lejos + 0.3));
         gl.uniform4fv(cuerpo.u("uL"), uL);
-        gl.uniform4fv(cuerpo.u("uMd"), uMd);
+        gl.uniform4fv(cuerpo.u("uA"), uA);
+        gl.uniform4fv(cuerpo.u("uB"), uB);
+        gl.uniform4fv(cuerpo.u("uSa"), uSa);
+        gl.uniform4fv(cuerpo.u("uSb"), uSb);
+        gl.uniform4f(cuerpo.u("uV"), st.vc[0] / (vel || 1), st.vc[1] / (vel || 1), 0, est);
+        gl.uniform1f(cuerpo.u("uAgit"), st.agit);
         gl.uniform1fv(cuerpo.u("uK"), uK);
         gl.uniform1f(cuerpo.u("uDark"), st.dk);
         gl.uniform1f(cuerpo.u("uWhite"), st.wh);
