@@ -139,7 +139,7 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float a=smoothstep(1.,.35,dot(q,q)); o=
         [A.pos, A.vel, destinos[st.desde], destinos[st.modo]].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(sim.u(["uPos", "uVel", "uA", "uB"][i]), i); });
         gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uBul"), Q.has("bul") ? +Q.get("bul") : 0.26); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
         gl.uniform1f(sim.u("uGm"), t * 0.25); gl.uniform1f(sim.u("uGiro"), st.modo === NTORRE || st.desde === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
-        gl.uniform1f(sim.u("uBarr"), barr); gl.uniform1f(sim.u("uTxt"), inf ? 1 : 0); gl.uniform1f(sim.u("uEsc"), st.esc); gl.uniform1f(sim.u("uHilo"), Q.has("hilo") ? +Q.get("hilo") : 1);
+        gl.uniform1f(sim.u("uBarr"), barr); gl.uniform1f(sim.u("uTxt"), inf ? 1 : 0); gl.uniform1f(sim.u("uEsc"), st.esc); gl.uniform1f(sim.u("uHilo"), Q.has("hilo") ? +Q.get("hilo") : 0);
         const w = [0.22 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1)];
         for (let a = 0; a < 2; a++) { const obj = w[a] * 0.5 + (a === 1 && INFO[st.modo] ? INFO[st.modo].y : 0); st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 30 * dt) * Math.exp(-7 * dt); st.c[a] += st.vc[a] * dt; }
         gl.uniform3fv(sim.u("uC"), st.c); gl.uniform1f(sim.u("uMa"), st.desde === 0 ? 1 : 0); gl.uniform1f(sim.u("uMb"), st.modo === 0 ? 1 : 0);
