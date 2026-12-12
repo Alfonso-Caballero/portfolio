@@ -111,10 +111,10 @@ void main(){ vec2 uv=gl_FragCoord.xy/uSz, v=texture(uV,uv).xy; v=texture(uV, uv-
       // El tinte: el agua lo arrastra y tiende, con retraso, a la huella de la materia
       const pTin = program(gl, TRI, H + `uniform sampler2D uD, uV, uS; uniform vec2 uSz, uDom; uniform float uDt, uTau; out vec4 o;
 void main(){ vec2 uv=gl_FragCoord.xy/uSz; float d=texture(uD, uv-texture(uV,uv).xy*uDt/uDom).r, k=1.-exp(-uDt/uTau); o=vec4(min(mix(d, texture(uS,uv).r, k),6.)); }`);
-      const pVer = program(gl, TRI, H + `uniform sampler2D uD; uniform vec2 uRes; uniform float uDark; out vec4 o;
+      const pVer = program(gl, TRI, H + `uniform sampler2D uD; uniform vec2 uRes; uniform float uDark, uAire; out vec4 o;
 void main(){ float d=texture(uD, gl_FragCoord.xy/uRes).r, a=1.-exp(-d*3.2), b=1.-exp(-d*1.1);
   vec3 bg=mix(vec3(.969,.965,.949), vec3(.031,.031,.039), uDark), fina=mix(vec3(.2,.21,.24), vec3(.8), uDark), densa=mix(vec3(.02), vec3(.98), uDark);
-  o=vec4(mix(bg, mix(fina,densa,b), a),1.); }`);
+  o=vec4(mix(bg, mix(fina,densa,b), a*uAire),1.); }`);
       // Las partículas que escriben: salen de la tinta y se ven como granos, igual que en el ente de partículas
       const pGrn = program(gl, H + `uniform sampler2D uPos, uVel; uniform vec2 uRes; uniform float uU, uPs; uniform vec3 uVen; out float vG, vS;
 ${CAM}
@@ -126,15 +126,29 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float a=smoothstep(1.,.35,dot(q,q)); o=
       const tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3), IT = +Q.get("it") || 16; const pm = [0, 0], pv = [0, 0];
       const st = window.st = { modo: 0, desde: 0, sig: 1, k: 1.6, tope: 1.6, esc: 1, pres: 0, p: [0, 0, 0], c: [0, 0, 0], vc: [0, 0] };
       cv.addEventListener("click", () => { if (st.k < st.tope - 0.05) return; st.desde = st.modo; if (st.modo) st.modo = 0; else { st.modo = st.sig; st.sig = (st.sig % NTORRE) + 1; } st.k = 0; });
-      // Llegada: viene del fondo, de muy lejos, deprisa, frena pasándose un poco y se asienta. Tecla R o ?llega: repetir
-      const LL = { z0: +Q.get("z0") || 90, v: +Q.get("vel") || 5.5, w: +Q.get("rebote") || 2.2, espera: Q.has("espera") ? +Q.get("espera") : 0.7, dir: (Q.get("dir") || "0.2,0.12").split(",").map(Number) };
-      st.t0 = null; addEventListener("keydown", (e) => { if (e.key === "r" || e.key === "R") st.t0 = null; });
+      // Llegada: viene del fondo de un espacio sin fin. Recorre mucha distancia a la vista, en curva, y frena al llegar. Tecla R: repetir
+      const LL = { D: +Q.get("z0") || 220, T: +Q.get("dura") || 3.2, espera: Q.has("espera") ? +Q.get("espera") : 0.5, dir: (Q.get("dir") || "0.2,0.12").split(",").map(Number), giro: Q.has("curva") ? +Q.get("curva") : 1.1 };
+      st.t0 = null; st.fr = 0; addEventListener("keydown", (e) => { if (e.key === "r" || e.key === "R") { st.t0 = null; st.fr = 40; } });
+      // El espacio: motas dispersas hasta muy al fondo, que derivan despacio hacia quien mira; dan escala y profundidad
+      const NM = Q.has("motas") ? +Q.get("motas") : 2600, ZF = 46;
+      const pMot = program(gl, H + `uniform vec2 uRes, uCam; uniform float uU, uT, uPx; out float vA;
+${CAM}
+float h(float n){ return fract(sin(n*12.9898)*43758.5453); }
+void main(){ float id=float(gl_VertexID), R=${(ZF + 2.7).toFixed(1)}, z=-${ZF.toFixed(1)}+mod(h(id+.3)*R+uT*(.35+.5*h(id+7.1)), R), X=${(hx * 1.25 * (3.4 + ZF) / 3.4).toFixed(2)}, Y=${(hy * 1.25 * (3.4 + ZF) / 3.4).toFixed(2)};
+  vec3 p=vec3((h(id+1.7)*2.-1.)*X, (h(id+3.9)*2.-1.)*Y, z); p.xy+=uCam*(z*.035); float k=3.4/(3.4-z);
+  gl_Position=proy(p,uRes,uU); gl_Position.z=0.; gl_PointSize=max(1., uPx*(1.+7.*k)*(.6+.8*h(id+5.3)));
+  vA=(.1+.5*smoothstep(0.,.5,k))*smoothstep(-${ZF.toFixed(1)},-${(ZF * 0.75).toFixed(1)},z)*(1.-smoothstep(1.2,2.6,z)); }`, H + `in float vA; uniform float uDark; out vec4 o;
+void main(){ vec2 q=gl_PointCoord*2.-1.; o=vec4(mix(vec3(.08), vec3(.9), uDark), vA*smoothstep(1.,.2,dot(q,q))); }`);
       let last = performance.now();
       (function loop(now) {
         requestAnimationFrame(loop);
         const dt = Math.max(0, Math.min(0.033, (now - last) / 1000)), t = now / 1000; last = now;
         st.pres += ((ptr.dentro ? 1 : 0) - st.pres) * (1 - Math.exp(-3 * dt));
-        if (st.t0 === null) st.t0 = t + LL.espera; const tl = t - st.t0, zl = tl < 0 ? -1e4 : -LL.z0 * Math.exp(-LL.v * tl) * Math.cos(LL.w * tl), fl = Math.max(0, -zl), ven = [LL.dir[0] * fl, LL.dir[1] * fl, zl], lejos = Math.min(1, Math.abs(zl) / 1.5);
+        // no arranca hasta que la página lleva unos fotogramas dibujando con soltura
+        st.fr++; if (st.t0 === null && st.fr > 40) st.t0 = t + LL.espera;
+        const u = st.t0 === null ? -1 : (t - st.t0) / LL.T, dl = u < 0 ? 1e5 : u < 1 ? LL.D * (1 - u) ** 3.2 : 0, emp = u < 0 ? 0 : 0.2 * Math.exp(-((((u - 1.04) * LL.T) / 0.42) ** 2));
+        const ag = LL.giro * (dl / LL.D), dx = LL.dir[0] * Math.cos(ag) - LL.dir[1] * Math.sin(ag), dy = LL.dir[0] * Math.sin(ag) + LL.dir[1] * Math.cos(ag);
+        const ven = [dx * dl, dy * dl, -dl + emp], lejos = Math.min(1, dl / 1.5), aire = 1 / (1 + dl * 0.022);
         const inf = INFO[st.modo] || INFO[st.desde], barr = inf ? (Q.has("barr") ? +Q.get("barr") : 1.3) : 0.55; st.tope = 1.05 + barr; st.k = Math.min(st.tope, st.k + dt / 1.5);
         st.esc += ((INFO[st.modo] ? INFO[st.modo].esc : 1) - st.esc) * (1 - Math.exp(-2.5 * dt));
         for (let a = 0; a < 2; a++) st.p[a] += (ptr.raw[a] - st.p[a]) * (1 - Math.exp(-6 * dt));
@@ -167,7 +181,9 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float a=smoothstep(1.,.35,dot(q,q)); o=
         // El tinte y la pantalla
         uso(pTin, tinte[1].f, DW, DH); tx(pTin, "uD", 0, tinte[0].t); tx(pTin, "uV", 1, vel[0].t); tx(pTin, "uS", 2, huella.t);
         gl.uniform2f(pTin.u("uSz"), DW, DH); gl.uniform2f(pTin.u("uDom"), hx * 2, hy * 2); gl.uniform1f(pTin.u("uDt"), dt); gl.uniform1f(pTin.u("uTau"), (+Q.get("tau") || 0.9) * (1 - 0.88 * lejos)); tri(); tinte.reverse();
-        uso(pVer, null, cv.width, cv.height); tx(pVer, "uD", 0, tinte[0].t); gl.uniform2f(pVer.u("uRes"), cv.width, cv.height); gl.uniform1f(pVer.u("uDark"), dark ? 1 : 0); tri();
+        uso(pVer, null, cv.width, cv.height); tx(pVer, "uD", 0, tinte[0].t); gl.uniform2f(pVer.u("uRes"), cv.width, cv.height); gl.uniform1f(pVer.u("uDark"), dark ? 1 : 0); gl.uniform1f(pVer.u("uAire"), aire); tri();
+        if (NM) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(pMot.p); gl.uniform2f(pMot.u("uRes"), cv.width, cv.height); gl.uniform2f(pMot.u("uCam"), st.p[0] * st.pres, st.p[1] * st.pres);
+          gl.uniform1f(pMot.u("uU"), unidad() * (cv.height / innerHeight)); gl.uniform1f(pMot.u("uT"), t); gl.uniform1f(pMot.u("uPx"), 0.55 * (cv.height / innerHeight) * (innerHeight / 900)); gl.uniform1f(pMot.u("uDark"), dark ? 1 : 0); gl.drawArrays(gl.POINTS, 0, NM); gl.disable(gl.BLEND); }
         gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(pGrn.p); tx(pGrn, "uPos", 0, A.pos); tx(pGrn, "uVel", 1, A.vel);
         gl.uniform2f(pGrn.u("uRes"), cv.width, cv.height); gl.uniform1f(pGrn.u("uU"), unidad() * (cv.height / innerHeight)); gl.uniform3fv(pGrn.u("uVen"), ven); gl.uniform1f(pGrn.u("uPs"), (+Q.get("gr") || 2.4) * (cv.height / innerHeight)); gl.uniform1f(pGrn.u("uDark"), dark ? 1 : 0);
         gl.drawArrays(gl.POINTS, 0, NP); gl.disable(gl.BLEND);
