@@ -57,7 +57,7 @@
       const TRI = "#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }";
       const sim = program(gl, TRI, `#version 300 es
 precision highp float;
-uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uGiro, uGm, uMa, uMb, uRep, uMar, uBul, uBarr, uTxt, uEsc, uHilo; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
+uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uGiro, uGm, uMa, uMb, uRep, uMar, uBul, uBarr, uTxt, uEsc, uHilo, uTb; uniform vec2 uCola; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
 void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texelFetch(uVel,c,0), a=texelFetch(uA,c,0), b=texelFetch(uB,c,0);
   // la materia que no sale a escribir (w<0 en el destino) se queda en el ente
   bool qb=b.w<0.&&uMb<.5, qa=a.w<0.&&uMa<.5; float sd=(qa||qb)?0.:mix(b.w,a.w,uMb), m=step(sd*uBarr, uK); vec3 tg=mix(a.xyz,b.xyz,m), p=P.xyz, v=V.xyz;
@@ -66,7 +66,9 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texe
   // en reposo la masa respira, le salen lóbulos y va tras el puntero
   // no persigue al puntero: la materia del lado que le da la cara se inclina hacia él, como una marea
   if(viva>.5){ vec3 d=normalize(tg+1e-5); tg*=uEsc;
-    tg*=1.+uBul*(sin(d.x*5.+uT*.5)*sin(d.y*4.+1.-uT*.37)*sin(d.z*4.5+uT*.43)+.55*sin(d.x*2.3+d.y*1.9-uT*.21)*sin(d.z*2.7-d.x*1.3+uT*.17));
+    tg*=1.+uBul*(sin(d.x*5.+uTb*.5)*sin(d.y*4.+1.-uTb*.37)*sin(d.z*4.5+uTb*.43)+.55*sin(d.x*2.3+d.y*1.9-uTb*.21)*sin(d.z*2.7-d.x*1.3+uTb*.17));
+    // en viaje la materia se estira hacia donde viene
+    tg.xy+=uCola*max(0.,dot(d.xy,uCola))*1.6;
     vec2 e=uPtr.xy-uC.xy; float L=length(e); vec2 n=e/(L+1e-4); float s=max(0.,dot(d.xy,n)); tg.xy+=n*uMar*uPres*s*s*smoothstep(.05,.45,L)/(1.+L*L*1.2)+uC.xy; }
   // en tránsito la corriente manda; al llegar, queda un temblor fino
   float viaje=smoothstep(.0,.25,uK-sd*uBarr)*(1.-smoothstep(.45,1.,uK-sd*uBarr));
@@ -148,6 +150,9 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; o=vec4(mix(vec3(.08), vec3(.9), uDark),
         st.fr++; if (st.t0 === null && st.fr > 40) st.t0 = t + LL.espera;
         const u = st.t0 === null ? -1 : (t - st.t0) / LL.T, dl = u < 0 ? 1e5 : u < 1 ? LL.D * (1 - u) ** 3.2 : 0, emp = u < 0 ? 0 : 0.2 * Math.exp(-((((u - 1.04) * LL.T) / 0.42) ** 2));
         const ag = LL.giro * (dl / LL.D), dx = LL.dir[0] * Math.cos(ag) - LL.dir[1] * Math.sin(ag), dy = LL.dir[0] * Math.sin(ag) + LL.dir[1] * Math.cos(ag);
+        // vivo en viaje: mientras está lejos gira, se revuelve y cambia de forma mucho más deprisa, y se va calmando al llegar
+        const viv = Q.has("vivo") && +Q.get("vivo") === 0 ? 0 : Math.min(1, dl / 6), dn = Math.hypot(dx, dy) || 1, cola = Q.has("cola") ? +Q.get("cola") : 0.55;
+        st.gm = (st.gm || 0) + dt * (0.25 + 2.4 * viv); st.tb = (st.tb || 0) + dt * (1 + 4 * viv);
         const ven = [dx * dl, dy * dl, -dl + emp], lejos = Math.min(1, dl / 1.5), aire = 1 / (1 + dl * 0.022);
         const inf = INFO[st.modo] || INFO[st.desde], barr = inf ? (Q.has("barr") ? +Q.get("barr") : 1.3) : 0.55; st.tope = 1.05 + barr; st.k = Math.min(st.tope, st.k + dt / 1.5);
         st.esc += ((INFO[st.modo] ? INFO[st.modo].esc : 1) - st.esc) * (1 - Math.exp(-2.5 * dt));
@@ -155,8 +160,8 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; o=vec4(mix(vec3(.08), vec3(.9), uDark),
         gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, N, N); gl.useProgram(sim.p);
         [A.pos, A.vel, destinos[st.desde], destinos[st.modo]].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(sim.u(["uPos", "uVel", "uA", "uB"][i]), i); });
-        gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uBul"), Q.has("bul") ? +Q.get("bul") : 0.26); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
-        gl.uniform1f(sim.u("uGm"), t * 0.25); gl.uniform1f(sim.u("uGiro"), st.modo === NTORRE || st.desde === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
+        gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uBul"), (Q.has("bul") ? +Q.get("bul") : 0.26) * (1 + 1.3 * viv)); gl.uniform1f(sim.u("uTb"), st.tb); gl.uniform2f(sim.u("uCola"), dx / dn * cola * viv, dy / dn * cola * viv); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
+        gl.uniform1f(sim.u("uGm"), st.gm); gl.uniform1f(sim.u("uGiro"), st.modo === NTORRE || st.desde === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
         gl.uniform1f(sim.u("uBarr"), barr); gl.uniform1f(sim.u("uTxt"), inf ? 1 : 0); gl.uniform1f(sim.u("uEsc"), st.esc); gl.uniform1f(sim.u("uHilo"), Q.has("hilo") ? +Q.get("hilo") : 0);
         const w = [0.22 * Math.sin(t * 0.23), 0.13 * Math.sin(t * 0.31 + 1)];
         for (let a = 0; a < 2; a++) { const obj = w[a] * 0.5 + (a === 1 && INFO[st.modo] ? INFO[st.modo].y : 0); st.vc[a] = (st.vc[a] + (obj - st.c[a]) * 30 * dt) * Math.exp(-7 * dt); st.c[a] += st.vc[a] * dt; }
