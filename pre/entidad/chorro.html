@@ -54,7 +54,7 @@
       const TRI = "#version 300 es\nvoid main(){ vec2 a=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(a,0.,1.); }";
       const sim = program(gl, TRI, `#version 300 es
 precision highp float;
-uniform vec4 lobulos[3]; uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uGiro, uMa, uMb, uRep, uMar; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
+uniform sampler2D uLetra; uniform float uFase, uAncho, uRetorno; uniform vec4 lobulos[3]; uniform sampler2D uPos, uVel, uA, uB; uniform float uT, uDt, uK, uPres, uGiro, uMa, uMb, uRep, uMar; uniform vec3 uPtr, uC; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
 void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texelFetch(uVel,c,0), a=texelFetch(uA,c,0), b=texelFetch(uB,c,0);
   float sd=a.w, m=step(sd*.55, uK); vec3 tg=mix(a.xyz,b.xyz,m), p=P.xyz, v=V.xyz;
   float cs=cos(uGiro), sn=sin(uGiro); tg=vec3(cs*tg.x+sn*tg.z, tg.y, -sn*tg.x+cs*tg.z);
@@ -74,8 +74,34 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texe
   vec3 f=vec3(sin(p.y*4.+uT)+sin(p.z*3.1-uT*.7), sin(p.z*4.+uT*1.1)+sin(p.x*3.3+uT*.5), sin(p.x*4.-uT*.9)+sin(p.y*3.7+uT*.8));
   vec3 acc=(tg-p)*mix(mix(22.,12.,viva),5.,viaje)+f*(.12+.2*viva+1.6*viaje);
   vec2 dq=p.xy-uPtr.xy; acc.xy+=dq/(dot(dq,dq)+.02)*uRep*uPres*exp(-dot(dq,dq)*3.);
-  v=(v+acc*uDt)*exp(-mix(5.,2.2,viaje)*uDt); p+=v*uDt;
-  oP=vec4(p,P.w); oV=vec4(v,sd); }`);
+  float freno=5.;
+  float nube=0.;
+  // Una fracción del cuerpo conserva su posición y velocidad al pasar de tinta a puntos.
+  if(c.y<${Math.ceil(N*.17)} && (uFase>0. || uRetorno>0.)){
+    vec3 letra=texelFetch(uLetra,c,0).xyz;
+    float orden=letra.x/uAncho+.5;
+    float edad=uFase-.72*sd-.56*orden;
+    float salida=smoothstep(0.,.48,edad);
+    float llegada=smoothstep(.35,1.29,edad);
+    float corriente=salida*(1.-llegada);
+    vec3 pliegue=vec3(.21*sin(uT*2.-p.y*5.+sd*2.),-.46,.1*cos(uT+sd*3.));
+    vec3 centro=pliegue+a.xyz*.39;
+    vec3 destino=letra+vec3(0.,-.77,0.);
+    vec3 objetivo=mix(centro,destino,llegada);
+    vec3 flujo=vec3(sin(6.*p.y+uT*1.6),cos(5.*p.x-uT),sin(uT+4.*p.x));
+    vec3 fuerza=(objetivo-p)*mix(13.,83.,llegada);
+    fuerza+=corriente*(1.55*f+1.9*flujo)+.04*f;
+    acc=mix(acc,fuerza,salida);
+    freno=mix(5.,mix(3.9,15.,llegada),salida);
+    float separacion=smoothstep(.27,.53,length(p.xy-uC.xy));
+    float salidaVisible=smoothstep(.22,.91,edad)*(.25+.75*separacion);
+    // Al volver, el pigmento se reabsorbe a medida que cruza la silueta.
+    float retornoVisible=max(salidaVisible, P.w*exp(-uDt*(1.-separacion)*8.));
+    nube=mix(salidaVisible,retornoVisible,uRetorno);
+  }
+  v=(v+acc*uDt)*exp(-freno*uDt);
+  p+=v*uDt;
+  oP=vec4(p,nube); oV=vec4(v,sd); }`);
       // ── El material: las partículas no se ven. Dejan su densidad y su empuje, y lo que se ve es un tinte continuo
       //    que las sigue con un poco de retraso y que un fluido arrastra, pliega y riza
       const K = 1.78947, hx = (innerWidth / 2 / unidad()) * K, hy = (innerHeight / 2 / unidad()) * K;
@@ -90,11 +116,11 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uPos,c,0), V=texe
         tinte = par(DW, DH, relieve ? gl.RG16F : gl.R16F, relieve ? gl.RG : gl.RED, true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       const H = "#version 300 es\nprecision highp float;\n";
-      const VSP = H + `uniform sampler2D uPos, uVel; uniform vec2 uRes; uniform float uU, uPs; out vec2 vV; out float profundidad;
+      const VSP = H + `uniform sampler2D uPos, uVel; uniform vec2 uRes; uniform float uU, uPs; out vec2 vV; out float profundidad, tinta;
 ${CAM}
-void main(){ ivec2 c=ivec2(gl_VertexID%${N}, gl_VertexID/${N}); vec3 p=texelFetch(uPos,c,0).xyz; profundidad=p.z; vV=texelFetch(uVel,c,0).xy; gl_Position=proy(p,uRes,uU); gl_PointSize=uPs*3.4/(3.4-p.z); }`;
-      const pinta = program(gl, VSP, H + `in vec2 vV; in float profundidad; uniform float uW; out vec4 o; void main(){ vec2 q=gl_PointCoord*2.-1.; float a=max(0.,1.-dot(q,q)); o=a*a*uW*vec4(1.,smoothstep(-.16,.16,profundidad),0.,1.); }`);
-      const pEmp = program(gl, VSP, H + `in vec2 vV; uniform float uW; out vec4 o; void main(){ o=vec4(vV,1.,1.)*uW; }`);
+void main(){ ivec2 c=ivec2(gl_VertexID%${N}, gl_VertexID/${N}); vec4 estado=texelFetch(uPos,c,0); vec3 p=estado.xyz; tinta=1.-estado.w; profundidad=p.z; vV=texelFetch(uVel,c,0).xy; gl_Position=proy(p,uRes,uU); gl_PointSize=uPs*3.4/(3.4-p.z); }`;
+      const pinta = program(gl, VSP, H + `in vec2 vV; in float profundidad, tinta; uniform float uW; out vec4 o; void main(){ vec2 q=gl_PointCoord*2.-1.; float a=max(0.,1.-dot(q,q)); o=tinta*a*a*uW*vec4(1.,smoothstep(-.16,.16,profundidad),0.,1.); }`);
+      const pEmp = program(gl, VSP, H + `in vec2 vV; in float tinta; uniform float uW; out vec4 o; void main(){ o=vec4(vV,1.,1.)*uW*tinta; }`);
       const VEC = `ivec2 c=ivec2(gl_FragCoord.xy), mx=textureSize(uX,0)-1; vec4 L=texelFetch(uX,clamp(c-ivec2(1,0),ivec2(0),mx),0), R=texelFetch(uX,clamp(c+ivec2(1,0),ivec2(0),mx),0), Bq=texelFetch(uX,clamp(c-ivec2(0,1),ivec2(0),mx),0), T=texelFetch(uX,clamp(c+ivec2(0,1),ivec2(0),mx),0);`;
       // El agua: allí donde hay materia, la materia la arrastra; el puntero la remueve; se calma sola
       const pAdv = program(gl, TRI, H + `uniform sampler2D uV, uF; uniform vec2 uSz, uDom, uPtr, uPv; uniform float uDt, uT, uPres, uKf; out vec4 o;
@@ -147,58 +173,39 @@ void main(){
       const tx = (pr, n, i, t) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(pr.u(n), i); };
       const tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3), IT = +Q.get("it") || 16; const pm = [0, 0], pv = [0, 0];
       const st = window.st = { modo: 0, desde: 0, sig: 1, k: 1.6, pres: 0, p: [0, 0, 0], c: [0, 0, 0], vc: [0, 0] };
-      // La nube toma sus puntos de salida de la simulación viva y sus destinos de la palabra.
-      const nube = program(gl, H + `uniform sampler2D cuerpo, palabra;
-uniform float progreso, tiempo, ancho, escala, diametro;
+      const nube = program(gl, H + `uniform sampler2D cuerpo, velocidad;
 uniform vec2 resolucion;
+uniform float escala;
 out float opacidad;
 ${CAM}
 void main(){
   ivec2 id=ivec2(gl_VertexID%${N},gl_VertexID/${N});
-  vec4 origen=texelFetch(cuerpo,id,0);
-  vec4 destino=texelFetch(palabra,id,0);
-  float orden=destino.x/ancho+.5;
-  float edad=progreso-orden*1.35-destino.w*.28;
-  float vuelo=smoothstep(0.,.98,edad);
-  float arco=sin(3.141593*vuelo);
-  vec3 inicio=origen.xyz*vec3(.39,.42,.65)+vec3(0.,-.19,0.);
-  vec3 fin=destino.xyz+vec3(0.,-.79,0.);
-  vec3 pos=mix(inicio,fin,vuelo);
-  float fase=tiempo*3.-vuelo*5.+origen.w*1.8;
-  pos.xy+=arco*(vec2(.13*sin(fase),.075*cos(fase))+.38*origen.xy);
-  gl_Position=proy(pos,resolucion,escala);
-  gl_PointSize=diametro*mix(.8,1.45,origen.w);
-  opacidad=smoothstep(.0,.13,edad)*mix(.42,1.,smoothstep(.76,1.,vuelo));
+  vec4 punto=texelFetch(cuerpo,id,0);
+  vec4 mov=texelFetch(velocidad,id,0);
+  float vuelo=smoothstep(.05,.7,length(mov.xyz));
+  gl_Position=proy(punto.xyz,resolucion,escala);
+  gl_PointSize=max(1.,escala*.0038*(.65+.74*mov.w)*3.4/(3.4-punto.z));
+  opacidad=punto.w*mix(.86,.31,vuelo);
 }`, H + `in float opacidad;
 uniform float oscuro;
 out vec4 color;
 void main(){
   float radio=length(gl_PointCoord-.5);
-  color=vec4(vec3(mix(.022,.96,oscuro)),opacidad*(1.-smoothstep(.22,.5,radio)));
+  color=vec4(vec3(mix(.022,.96,oscuro)),opacidad*(1.-smoothstep(.15,.5,radio)));
 }`);
-      let palabra = 0, progreso = 0, escribiendo = false;
+      let palabra = 0, progreso = 0, escribiendo = false, recogida = 0;
       cv.addEventListener("click", () => { escribiendo = !escribiendo; });
-      function escribir(dt, tiempo) {
-        const anterior = progreso;
-        progreso = Math.max(0, Math.min(2.65, progreso + dt*(escribiendo ? 1 : -1.65)));
-        if (!progreso) {
-          if (anterior) palabra = (palabra+1)%PAL.length;
-          return;
-        }
+      function escribir() {
+        if (!progreso && !recogida) return;
         uso(nube, null, cv.width, cv.height);
         tx(nube,"cuerpo",0,A.pos);
-        tx(nube,"palabra",1,destinos[palabra+1]);
-        gl.uniform1f(nube.u("progreso"), progreso);
-        gl.uniform1f(nube.u("tiempo"), tiempo);
-        gl.uniform1f(nube.u("ancho"), anchos[palabra]);
+        tx(nube,"velocidad",1,A.vel);
         gl.uniform1f(nube.u("oscuro"), dark ? 1 : 0);
         gl.uniform2f(nube.u("resolucion"),cv.width,cv.height);
-        const escala = unidad()*cv.height/innerHeight;
-        gl.uniform1f(nube.u("escala"), escala);
-        gl.uniform1f(nube.u("diametro"), Math.max(1.35,escala*.005));
+        gl.uniform1f(nube.u("escala"), unidad()*cv.height/innerHeight);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-        gl.drawArrays(gl.POINTS,0,Math.min(NP,24000));
+        gl.drawArrays(gl.POINTS,0,N*Math.ceil(N*.17));
         gl.disable(gl.BLEND);
       }
       // Cada zona cambia de posición solo cuando el lóbulo se ha recogido.
@@ -229,6 +236,17 @@ void main(){
         gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, N, N); gl.useProgram(sim.p);
         [A.pos, A.vel, destinos[st.desde], destinos[st.modo]].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform1i(sim.u(["uPos", "uVel", "uA", "uB"][i]), i); });
         gl.uniform1f(sim.u("uT"), t); gl.uniform1f(sim.u("uDt"), dt); gl.uniform1f(sim.u("uK"), st.k); gl.uniform1f(sim.u("uPres"), st.pres); gl.uniform1f(sim.u("uMar"), Q.has("mar") ? +Q.get("mar") : 0.22); gl.uniform1f(sim.u("uRep"), Q.has("rep") ? +Q.get("rep") : 0.16); gl.uniform3fv(sim.u("uPtr"), st.p);
+        const anterior = progreso;
+        progreso = Math.max(0, Math.min(2.85, progreso + dt*(escribiendo ? 1 : -1.32)));
+        if (anterior && !progreso) {
+          palabra = (palabra+1)%PAL.length;
+          recogida = 1.2;
+        }
+        recogida = escribiendo ? 0 : Math.max(0, recogida-dt);
+        gl.uniform1f(sim.u("uRetorno"), !escribiendo && (progreso || recogida) ? 1 : 0);
+        tx(sim,"uLetra",4,destinos[palabra+1]);
+        gl.uniform1f(sim.u("uAncho"), anchos[palabra]);
+        gl.uniform1f(sim.u("uFase"), progreso);
         actualizarLobulos(t);
         gl.uniform1f(sim.u("uGiro"), st.modo === 0 ? t * 0.16 : st.modo === NTORRE ? 0.35 * Math.sin(t * 0.4) : 0);
         const w = [0.065 * Math.sin(t * 0.23), 0.045 * Math.sin(t * 0.31 + 1)];
@@ -267,9 +285,9 @@ void main(){
         uso(pVer, null, cv.width, cv.height);
         gl.uniform1f(pVer.u("uAgua"),agua);
         tx(pVer, "uD", 0, tinte[0].t); gl.uniform2f(pVer.u("uRes"), cv.width, cv.height); gl.uniform1f(pVer.u("uDark"), dark ? 1 : 0); tri();
-        escribir(dt,t);
+        escribir();
       })(last);
-      medidor(gl, () => `tinta sobre ${(NP / 1000).toFixed(0)} mil partículas invisibles, fluido ${SW}×${SH}, tinte ${DW}×${DH} · pulsa para escribir · vuelve a pulsar para recoger la nube`);
+      medidor(gl, () => `tinta sobre ${(NP / 1000).toFixed(0)} mil partículas, fluido ${SW}×${SH}, tinte ${DW}×${DH} · pulsa para escribir · vuelve a pulsar para recoger la nube`);
     </script>
   </body>
 </html>
